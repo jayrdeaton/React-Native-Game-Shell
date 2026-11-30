@@ -1,5 +1,5 @@
 import type { AlignResult } from '@tastic/hud/chrome'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native'
 import { router } from 'expo-router'
 import { createRef, type ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
@@ -22,6 +22,8 @@ const mockStatsScreen = jest.fn()
 const mockFrame = jest.fn()
 const mockPicker = jest.fn()
 const mockTabs = jest.fn()
+// Whether the games' sections come a few at a time, as they do, or all at once, for the tests about anything else
+let mockStages = false
 
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }))
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true } }))
@@ -38,6 +40,10 @@ jest.mock('@tastic/hud/chrome', () => {
       return <RNView testID='frame'>{children}</RNView>
     }
   }
+})
+jest.mock('../components/Staged', () => {
+  const { Staged: RealStaged } = jest.requireActual('../components/Staged')
+  return { Staged: (props: { children: ReactNode }) => (mockStages ? <RealStaged {...props} /> : props.children) }
 })
 // The tabs record their buttons and draw each as a pressable label.
 jest.mock('react-native-paper', () => {
@@ -329,6 +335,70 @@ describe('the screen', () => {
 
     expect(lastStatsScreen().bg).toBeUndefined()
     expect(lastPicker('stats-game').triggerStyle).toBeUndefined()
+  })
+})
+
+// Every game's sections at once froze a budget phone for two seconds as the screen opened (CardTastic's twenty games, 2026-11-30)
+describe("the games' sections", () => {
+  let idle: (() => void) | undefined
+  let frames: FrameRequestCallback[] = []
+  // What's drawn reaching the screen (two frames), then an idle moment
+  const runIdle = async () => {
+    for (let i = 0; i < 2; i++) await act(async () => frames.splice(0).forEach((frame) => frame(0)))
+    await act(async () => idle?.())
+  }
+  const originals = { requestIdleCallback: globalThis.requestIdleCallback, cancelIdleCallback: globalThis.cancelIdleCallback, requestAnimationFrame: globalThis.requestAnimationFrame, cancelAnimationFrame: globalThis.cancelAnimationFrame }
+  const shown = () => ['klondike', 'spider', 'war'].filter((id) => screen.queryByTestId(`stats-${id}`))
+  const war = standInGame('war', { StatsSections: gameSections('war'), AchievementList: undefined, resetStats: undefined })
+
+  beforeEach(() => {
+    mockStages = true
+    idle = undefined
+    frames = []
+    globalThis.requestAnimationFrame = (callback) => frames.push(callback)
+    globalThis.cancelAnimationFrame = jest.fn()
+    globalThis.requestIdleCallback = ((run: () => void) => {
+      idle = run
+      return 1
+    }) as unknown as typeof requestIdleCallback
+    globalThis.cancelIdleCallback = jest.fn()
+  })
+  afterEach(async () => {
+    await cleanup()
+    mockStages = false
+    Object.assign(globalThis, originals)
+  })
+
+  it('come one with the screen and one at each idle moment after it, and over again for another list', async () => {
+    await renderStats({}, standInPack([...games, war]))
+    expect(shown()).toEqual(['klondike'])
+    await runIdle()
+    expect(shown()).toEqual(['klondike', 'spider'])
+    await runIdle()
+    expect(shown()).toEqual(['klondike', 'spider', 'war'])
+
+    // A list taking a game's place is a page of its own, so it starts over too
+    await pick('stats-game', 'spider')
+    expect(shown()).toEqual(['spider'])
+    await pick('stats-game', '__all__')
+    expect(shown()).toEqual(['klondike'])
+  })
+
+  it("start with the pack's own section above them alone on the Stats tab, which fills the screen", async () => {
+    await renderStats({}, standInPack(games, { StatsSections: () => <Text testID='pack-stats'>pack</Text> }))
+    expect(screen.getByTestId('pack-stats')).toBeTruthy()
+    expect(shown()).toEqual([])
+    await runIdle()
+    expect(shown()).toEqual(['klondike'])
+  })
+
+  it('stay as they come for another player', async () => {
+    await renderStats({}, standInPack([...games, war]))
+    await runIdle()
+    await runIdle()
+    await pick('stats-player', 'ada')
+    expect(shown()).toEqual(['klondike', 'spider', 'war'])
+    expect(screen.getByTestId('stats-war')).toHaveTextContent('ada')
   })
 })
 

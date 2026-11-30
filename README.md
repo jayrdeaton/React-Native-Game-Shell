@@ -45,7 +45,7 @@ package ecosystem, on [`@tastic/hud`](https://github.com/jayrdeaton/react-native
   `usePack` and `usePackGame`, `useActiveRound`, `useProfiles`, `useSeatColors`, `useOpponent`,
   `useAppSettings`, `useGameGuide`, `useAtComputer`, `roundModeFor`, `humanSeatsFor`, `seatTwoFor`,
   `MatchChips`, `SettingsDialog`, `safeBack`, `useBackBlock` (Android's and the browser's back
-  mid-match open Quit Match?) and `imageGameIcon` (see [Hooks and helpers](#hooks-and-helpers)).
+  mid-match open Quit Match?), `Staged` (a long page a few parts at a time) and `imageGameIcon` (see [Hooks and helpers](#hooks-and-helpers)).
 
 ## Install
 
@@ -380,6 +380,28 @@ const quit = useBackBlock(hasProgress, requestBack)
   renders.
 - While it's on, the web also asks before the page unloads (expo-router's `usePreventRemove` adds a
   `beforeunload` handler with it). iOS's swipe back is off on every screen anyway.
+
+### A long page a few parts at a time (`Staged`, 0.22.0)
+
+A stats screen's wells or an achievement list's rows, drawn all at once, hold the screen back until the last of them is
+built: seconds on a budget phone, for parts past its bottom edge. `Staged` draws the `first` of its children with the screen
+(default 1) and `step` more (default 1) each time what's drawn has reached the screen and the app has a moment. It draws no
+view of its own, so the parts are flat siblings of what's round it (a stats page's gap still spaces them), and a part never
+renders again as later ones come. Give it a `key` that changes with what's listed (a filter), so a longer list taking a
+shorter one's place is drawn the same way.
+
+`StatsScreen` draws the games' own sections in it, the first with the screen (none, under a pack's own `StatsSections`). Use
+it inside a section of your own that is long: a pack's `AchievementList`, or a tab of its own (`statsTabs`).
+
+```tsx
+import { Staged } from '@tastic/shell'
+
+<Staged first={8} step={3}>
+  {rows.map((row) => (
+    <AchievementRow key={row.id} {...row} />
+  ))}
+</Staged>
+```
 
 ## Peer dependencies
 

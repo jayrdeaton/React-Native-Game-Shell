@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useDispatch } from 'react-redux'
 
 import { SEGMENT_RADIUS, SEGMENT_THEME } from '../components/segmentTheme'
+import { Staged } from '../components/Staged'
 import { useProfiles } from '../hooks/useProfiles'
 import { safeBack } from '../navigation'
 import { usePack } from '../PackContext'
@@ -181,7 +182,20 @@ function StatsContent({ pickerHost }: { pickerHost: PopoverHost }) {
 
       {PackTabContent && <PackTabContent profileId={profileId} gameId={oneGameId} gameIds={gameIds} />}
 
-      {tab === ACHIEVEMENTS && pack.AchievementList ? <pack.AchievementList profileId={profileId} /> : (tab === STATS || tab === ACHIEVEMENTS) && games.map((game) => <GameStats key={game.id} game={game} tab={tab} profileId={profileId} showTitle={games.length > 1 && pack.statsGameTitles !== false} titleColor={fg} />)}
+      {/* Each game's own sections: the first with the screen, unless the pack's own section is above it, and the rest a game at
+      each idle moment after it's shown. Every game's at once held the screen back for seconds on a budget phone, for wells past
+      its bottom edge. The parts are flat siblings on the page, as they were. */}
+      {tab === ACHIEVEMENTS && pack.AchievementList ? (
+        <pack.AchievementList profileId={profileId} />
+      ) : (
+        (tab === STATS || tab === ACHIEVEMENTS) && (
+          <Staged key={`${tab} ${gameId}`} first={tab === STATS && pack.StatsSections ? 0 : 1}>
+            {games.map((game) => (
+              <GameStats key={game.id} game={game} tab={tab} profileId={profileId} showTitle={games.length > 1 && pack.statsGameTitles !== false} titleColor={fg} />
+            ))}
+          </Staged>
+        )
+      )}
     </BaseStatsScreen>
   )
 }

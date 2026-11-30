@@ -32,6 +32,8 @@ jest.mock('@tastic/hud/chrome', () => {
     BaseStatsScreen: ({ children }: { children: ReactNode }) => <RNView testID='stats'>{children}</RNView>
   }
 })
+// Every part at once (statsOptions.test.tsx draws them as they come)
+jest.mock('../components/Staged', () => ({ Staged: ({ children }: { children: ReactNode }) => children }))
 // Seat 1's pick, for the Profile row
 let mockSeatOne: string | null = null
 jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: [{ id: 'ada', name: 'Ada', color: '#ff0000', tag: 'ADA', createdAt: 0, updatedAt: 0 }], lastSelected: { 1: mockSeatOne, 2: null } }) }))
