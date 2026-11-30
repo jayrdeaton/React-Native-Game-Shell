@@ -660,7 +660,7 @@ Jay, on CardTastic's solitaire setup screens: the game's name sat right over the
 
 Jay made a profile's edit screen a real route in `@tastic/profile` (its CLAUDE.md, "The Edit Profile screen"): `ProfilesManager` is the list and calls `onEdit(id)`, and the new `EditProfileScreen` takes the id (or `NEW_PROFILE_ID`, `'new'`) and the roster callbacks, saving on the back arrow, Done, a swipe back and a back button. The shell's half:
 
-- **`EditProfileRoute`** (`screens/EditProfileRoute.tsx`, exported): `EditProfileScreen` for the route's `id` (`useLocalSearchParams`), in hud's `ScreenFrame` with `portalHost` (the delete confirm moved here from Profiles) and the same 640pt column, starting a new profile on `newProfileColor` or auto-paper's first swatch, `safeBack` as its `onBack`, transparent over a pack's Backdrop in its foreground. Deleting still goes through `useProfiles().deleteProfile`, so every game's reducers answer the removal (`onProfileRemoved`).
+- **`EditProfileRoute`** (`screens/EditProfileRoute.tsx`, exported): `EditProfileScreen` for the route's `id` (`useLocalSearchParams`), in hud's `ScreenFrame` with `portalHost` (the delete confirm moved here from Profiles; the same 640pt column until 2026-11-30), starting a new profile on `newProfileColor` or auto-paper's first swatch, `safeBack` as its `onBack`, transparent over a pack's Backdrop in its foreground. Deleting still goes through `useProfiles().deleteProfile`, so every game's reducers answer the removal (`onProfileRemoved`).
 - **`ProfilesRoute`** hands `ProfilesScreen` only the roster, `onEdit` (a push of `profileHref(id)`, `routes.ts`, `/profile/[id]`) and `onBack`; its frame lost `portalHost` (nothing on it portals now).
 - **`PickerAlign` lost its `options` argument** (`maxContentWidth`): only Profiles' color swatch passed it, and there's no swatch popover any more (`@tastic/profile` removed `useColorPickerAlign`). A pack's hook that still takes the argument stays assignable. CardTastic's `useFrameAutoAlign` takes it and can drop it.
 - **What every pack needs, since expo-router only reads routes in the app:** a `src/app/profile/[id].tsx` rendering `EditProfileRoute` (with the app's `generateMetadata`, kept out of search results like `profiles.tsx`; and, for a web build that's a static export, nothing to list: the page is a client route, like `profiles`). The packs with `ProfilesRoute` today: CardTastic, DragonHoard, DuelTastic, Hangman, HellFleet, Labyrinth and PuckTastic. Without the route file, tapping a profile pushes to a page the app doesn't have.
@@ -761,5 +761,18 @@ Jay, on CardTastic's Stats sideways: the header "reserves a bunch of the vertica
 
 - **`StatsScreen`** hands it the tabs (`tabs`: the first line of the page, beside Back, in place of the title naming the picked one) and the 640pt cap (`maxContentWidth`), so its `ScreenFrame` only hosts the reset confirm. The scroller is the window's width now: a swipe on the margins scrolls, and the page's own press-away overlay covers them.
 - **Peer floor:** hud 0.41.0.
-- **Not done:** Profiles and Edit Profile draw the same band themselves (`@tastic/profile`), still capped by their frames.
+- **Profiles and Edit Profile** drew the same band themselves (`@tastic/profile`): see the next section.
 - **Seen** on CardTastic's web build (hud's CLAUDE.md has the sizes). **Tests:** `statsOptions` (the frame and the cap; the tabs through the stand-in).
+
+## Profiles and Edit Profile have no header band in the wide layout (2026-11-30, released in 0.25.0)
+
+`@tastic/profile` 0.30 makes its two screens hud's landscape page, as `BaseStatsScreen` is since 0.41: Back (and Edit Profile's Done) in the window's corners, the page the window's whole height. `ProfilesRoute` hands the 640pt cap to the screen (`maxContentWidth`) and `EditProfileRoute` drops it (the form has its own 480pt column), so neither `ScreenFrame` is capped: a capped frame would bring Back in from the corner, and the delete confirm's backdrop now covers the whole window. Peer floor: profile 0.31.0 (the favorites below), native, so a pack needs a new build to take it. **Tests:** `profilesRoute` (the cap on the screen, not the frame). Seen on CardTastic's web build (profile's CLAUDE.md has the sizes).
+
+## Favorite profiles (2026-11-30, released in 0.25.0)
+
+Jay has 20 nieces and nephews on his phone and wants his own family at the top (`@tastic/profile`'s CLAUDE.md, "Favorites", has the design). Here:
+
+- **Set on Edit Profile** (`@tastic/profile`'s Favorite switch): `ProfileEditPatch` carries it, so `createProfile` and `updateProfile` keep it and write it to the shared roster with nothing changed here.
+- **Stats' player menu** lists the profiles as every other list does (`groupProfiles`: favorites, a divider, the rest, each alphabetical). It listed them in the order they were made until now. Everyone, Guest and Manage stay where they were.
+- **Home's button** sizes its menu from the profiles, so the divider counts.
+- **Tests:** `profiles` (the mark in the shared roster, and one arriving from another game), `statsOptions`.

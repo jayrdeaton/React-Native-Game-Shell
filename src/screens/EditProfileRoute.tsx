@@ -7,7 +7,6 @@ import { useProfiles } from '../hooks/useProfiles'
 import { safeBack } from '../navigation'
 import { usePack } from '../PackContext'
 import { seatParam } from '../routes'
-import { ROSTER_MAX_WIDTH } from './ProfilesRoute'
 
 // One profile's Edit Profile screen (@tastic/profile's EditProfileScreen), the pack's profile/[id]
 // route, pushed from Profiles with the profile's id or 'new'. The back arrow, Done, a swipe back and a
@@ -15,7 +14,8 @@ import { ROSTER_MAX_WIDTH } from './ProfilesRoute'
 // game's reducers listen for the removal (see onProfileRemoved.ts).
 //
 // In hud's ScreenFrame, as Profiles: the delete confirm is a Paper Portal, which lands in a host inside
-// the frame (portalHost), and the column is capped in the wide layout. A new profile starts on the
+// the frame (portalHost). It isn't capped: the form holds itself to its own column, with Back and Done
+// in the window's corners in the wide layout (@tastic/profile 0.30). A new profile starts on the
 // pack's newProfileColor, or auto-paper's first swatch. Over a pack's Backdrop the screen is
 // transparent, drawn in the pack's foreground. A saved profile's screen also draws the pack's own
 // ProfileSections (its online play's, say) under Color.
@@ -32,7 +32,7 @@ export function EditProfileRoute() {
   const { Backdrop, foreground, newProfileColor, ProfileSections } = usePack()
 
   return (
-    <ScreenFrame portalHost maxContentWidth={ROSTER_MAX_WIDTH}>
+    <ScreenFrame portalHost>
       <EditProfileScreen
         profileId={id}
         profiles={profiles}

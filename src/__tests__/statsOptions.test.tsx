@@ -135,6 +135,25 @@ describe("a guest's own stats (guestStats)", () => {
     expect(screen.getByTestId('stats-klondike')).toHaveTextContent('null')
   })
 
+  it('are in the order every list of profiles has: the favorites, then the rest under a divider', async () => {
+    const named = (name: string, favorite?: boolean) => ({ ...ADA, id: name.toLowerCase(), name, favorite })
+    mockProfiles = [named('Nora'), named('Kid', true), named('Amy'), named('Jay', true)]
+    await renderStats({ guestStats: true })
+
+    const rows = lastPicker('stats-player').options as { label: string; dividerBefore?: boolean }[]
+    expect(rows.map(({ label }) => label)).toEqual(['Everyone', 'Guest', 'Jay', 'Kid', 'Amy', 'Nora', 'Manage'])
+    expect(rows.filter(({ dividerBefore }) => dividerBefore).map(({ label }) => label)).toEqual(['Amy', 'Manage'])
+  })
+
+  it('draw no divider among the profiles with no favorites', async () => {
+    mockProfiles = [{ ...ADA, id: 'bo', name: 'Bo' }, ADA]
+    await renderStats()
+
+    const rows = lastPicker('stats-player').options as { label: string; dividerBefore?: boolean }[]
+    expect(rows.map(({ label }) => label)).toEqual(['Everyone', 'Ada', 'Bo', 'Manage'])
+    expect(rows.filter(({ dividerBefore }) => dividerBefore).map(({ label }) => label)).toEqual(['Manage'])
+  })
+
   it('are left out by default: no Guest, and the screen opens on Everyone', async () => {
     mockSeatOne = 'ada'
     await renderStats()

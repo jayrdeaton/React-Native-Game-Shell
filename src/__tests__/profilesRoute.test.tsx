@@ -8,7 +8,8 @@ import { shellWrapper, standInGame, standInPack, standInStore } from '../testUti
 import type { PackDefinition } from '../types'
 
 // The Profiles screen and a profile's Edit Profile screen in every pack (hud's ScreenFrame: the
-// delete confirm portaled into the frame, the column capped in the wide layout), a new profile's
+// delete confirm portaled into the frame; the wide layout's cap the screen's own, so Back stays in the
+// window's corner), a new profile's
 // color, the list opening a profile's route, and both drawn over a pack's Backdrop. The frame and
 // @tastic/profile's screens record what they're handed.
 
@@ -64,10 +65,10 @@ beforeEach(() => {
 })
 
 describe('the Profiles screen', () => {
-  it('turns with the phone, its insets in the frame, its roster capped in the wide layout', async () => {
-    await renderProfiles()
+  it("caps its roster in the wide layout itself, in a frame as wide as the window, so Back stays in the window's corner", async () => {
+    expect((await renderProfiles()).maxContentWidth).toBe(640)
 
-    expect(mockFrame).toHaveBeenLastCalledWith(expect.objectContaining({ maxContentWidth: 640 }))
+    expect(mockFrame.mock.lastCall![0]).not.toHaveProperty('maxContentWidth')
   })
 
   it("opens a profile's Edit Profile screen, the pack's profile/[id] route", async () => {
@@ -85,10 +86,10 @@ describe('the Profiles screen', () => {
 })
 
 describe("a profile's Edit Profile screen", () => {
-  it('turns with the phone, its insets and delete confirm in the frame, its column capped in the wide layout', async () => {
+  it("draws its delete confirm in the frame, as wide as the window, so Back and Done stay in the window's corners", async () => {
     await renderEditProfile('abc')
 
-    expect(mockFrame).toHaveBeenLastCalledWith(expect.objectContaining({ portalHost: true, maxContentWidth: 640 }))
+    expect(mockFrame.mock.lastCall![0]).toEqual({ portalHost: true })
   })
 
   it("edits the profile its route names, 'new' for a new one", async () => {

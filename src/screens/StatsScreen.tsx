@@ -1,6 +1,6 @@
 import { useAutoPaperTheme } from '@rific/auto-paper'
 import { BaseStatsScreen, type PopoverHost, PressAwayOverlay, ScreenFrame, usePopoverHost } from '@tastic/hud/chrome'
-import { getOptionPickerContentSize, OptionPicker, type OptionPickerOption } from '@tastic/profile'
+import { getOptionPickerContentSize, groupProfiles, OptionPicker, type OptionPickerOption, type Profile } from '@tastic/profile'
 import { router } from 'expo-router'
 import { type ReactNode, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
@@ -126,9 +126,14 @@ function StatsContent({ pickerHost }: { pickerHost: PopoverHost }) {
   // One achievement list across the pack's games doesn't narrow to a game, so the game picker goes.
   const showGamePicker = !(tab === ACHIEVEMENTS && pack.AchievementList)
 
-  // Always there (Jay, 2026-11-19), with no profile yet too: Everyone, then each profile, then Manage, which
-  // opens the Profiles screen to make one.
-  const playerOptions = useMemo<OptionPickerOption<string>[]>(() => [{ value: EVERYONE, label: 'Everyone', icon: 'account-group' }, ...(pack.guestStats && profiles.length > 0 ? [{ value: GUEST_PLAYER_ID, label: 'Guest', icon: 'account-outline' }] : []), ...profiles.map((p) => ({ value: p.id, label: p.name, icon: 'account', color: pack.previewColor ? pack.previewColor(p.color, dark) : p.color })), MANAGE_OPTION], [profiles, pack, dark])
+  // Always there (Jay, 2026-11-19), with no profile yet too: Everyone, then each profile in the order every
+  // list of them has (the favorites, then the rest under a divider), then Manage, which opens the Profiles
+  // screen to make one.
+  const playerOptions = useMemo<OptionPickerOption<string>[]>(() => {
+    const { favorites, others } = groupProfiles(profiles)
+    const option = (p: Profile) => ({ value: p.id, label: p.name, icon: 'account', color: pack.previewColor ? pack.previewColor(p.color, dark) : p.color })
+    return [{ value: EVERYONE, label: 'Everyone', icon: 'account-group' }, ...(pack.guestStats && profiles.length > 0 ? [{ value: GUEST_PLAYER_ID, label: 'Guest', icon: 'account-outline' }] : []), ...favorites.map(option), ...others.map((p, index) => ({ ...option(p), dividerBefore: favorites.length > 0 && index === 0 })), MANAGE_OPTION]
+  }, [profiles, pack, dark])
   const gameOptions = useMemo<OptionPickerOption<string>[]>(() => {
     const all = { value: ALL_GAMES, label: 'All Games', icon: 'view-grid-outline' }
     const option = (g: PackGameDefinition) => ({ value: g.id, label: g.title, icon: 'cards-playing-outline' })

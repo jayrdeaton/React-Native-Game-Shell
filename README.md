@@ -352,7 +352,7 @@ Home's scrollers fade out at an edge with more past it (auto-paper's `FadingScro
 anywhere on the stats screen (its header and margins too) closes a picker's menu, the stats screen's
 column is capped at 640pt in the wide layout, with Back in the window's corner and no header band, the tabs
 beside Back (hud 0.41's `BaseStatsScreen`), and Profiles' roster is capped at 640pt in the wide
-layout (hud's `ScreenFrame`, `RotatedFrame` before hud 0.34). Every hud import goes through `@tastic/hud/chrome`,
+layout, it and Edit Profile with no header band there either (profile 0.30). Every hud import goes through `@tastic/hud/chrome`,
 `/guide` or `/lobby`, so an app with no Skia can install the shell; a pack's own imports don't change.
 The shell's routes are handed to expo-router as plain `Href`s, so an app with typed routes type-checks
 the shell before its own routes match.
@@ -464,7 +464,7 @@ what the shell started using (noted in the table).
 | `@rific/toaster` | >=0.10.1 | toasts |
 | `@tastic/core` | >=0.16.0 | the seat mode from the window's shape, the root background, the test for a computer behind `useAtComputer` (0.16.0's `useIsTouchPrimaryDevice`) |
 | `@tastic/hud` | >=0.41.0 | Settings, the stats screen, the loadout's panels (its Skia-free `/lobby` entry, new in 0.26.0; 0.27.1's options for a pack drawn on its own backdrop; 0.28.0's Ready pill; 0.29.0's leading Settings sections), How to Play, and `ScreenFrame` around the stats screen, Profiles, Edit Profile and the toaster (0.34.0, where `RotatedFrame` became `ScreenFrame`), a pack's lettering (0.35.0's `LetteringProvider`), Settings' Profile row (0.37.0's `profilesRow`), the stats screen with no header band in a landscape window (0.41.0's `tabs` and `maxContentWidth`) |
-| `@tastic/profile` | >=0.26.0 | profiles and the shared roster, the seat buttons, seat colors, the dividers in player 1's opponent menu (0.18.0's `dividerBefore`), and each profile's Edit Profile screen (0.22.0's `EditProfileScreen`, behind `EditProfileRoute`, with a pack's sections from 0.25.0) |
+| `@tastic/profile` | >=0.31.0 | profiles and the shared roster, the seat buttons, seat colors, the dividers in player 1's opponent menu (0.18.0's `dividerBefore`), and each profile's Edit Profile screen (0.22.0's `EditProfileScreen`, behind `EditProfileRoute`, with a pack's sections from 0.25.0), the seat buttons' captions (0.29.0), Profiles and Edit Profile with no header band in a landscape window (0.30.0's `maxContentWidth`), favorites (0.31.0's `groupProfiles` and Edit Profile's Favorite switch) |
 | `@tastic/achievements` | >=0.6.0 | `createGameStats`, `forgetProfileAchievements` |
 | `@tastic/split-screen` | >=0.5.5 | the 2 Player loadout's two halves |
 | `@tastic/edge-guard` | >=0.2.0 | Edge Guard during play (`useEdgeGestureGuard` on iOS, `edgeGuardScreenOptions` on Android) |

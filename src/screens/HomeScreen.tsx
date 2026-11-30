@@ -188,7 +188,7 @@ function HomeMenu() {
   // The pack's own placement for the menu (PackDefinition.usePickerAlign), sized from the same rows
   // and color page the picker draws; hud's own without one. The pack never changes while it runs.
   const usePickerAlign = pack.usePickerAlign ?? noPickerAlign
-  const pickerSize = getProfilePickerContentSize(profiles.length, true, colorSection)
+  const pickerSize = getProfilePickerContentSize(profiles, true, colorSection)
   const pickerAlign = usePickerAlign(pickerHost.openId === `${SEAT_ONE_PICKER}-profile`, pickerSize.width, pickerSize.height)
 
   // A pack can leave seat 1's button off Home (PackDefinition.homePlayerPicker)

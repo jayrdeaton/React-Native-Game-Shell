@@ -1,10 +1,10 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit'
 import { type Profile as BaseProfile, profilesReducer } from '@tastic/profile'
-import { act, render } from '@testing-library/react-native'
-import { AppState } from 'react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { AppState, Pressable } from 'react-native'
 import { Provider } from 'react-redux'
 
-import { ProfilesProvider } from '../hooks/useProfiles'
+import { ProfilesProvider, useProfiles } from '../hooks/useProfiles'
 import { onProfileRemoved } from '../redux/onProfileRemoved'
 import profileSelection from '../redux/profileSelectionSlice'
 import { emitAppState } from '../testUtils/appState'
@@ -69,11 +69,19 @@ async function mountProfiles(local: BaseProfile[], selection: Record<Seat, strin
   })
   await render(
     <Provider store={store}>
-      <ProfilesProvider>{null}</ProfilesProvider>
+      <ProfilesProvider>
+        <StarBo />
+      </ProfilesProvider>
     </Provider>
   )
   await act(async () => {})
   return store
+}
+
+// A button that makes Bo a favorite, as Edit Profile's save does.
+function StarBo() {
+  const { updateProfile } = useProfiles()
+  return <Pressable testID='star' onPress={() => updateProfile(bo.id, { favorite: true })} />
 }
 
 // Returning to the foreground is when useSharedProfilesSync rereads the shared roster.
@@ -119,5 +127,26 @@ describe('ProfilesProvider seat selection', () => {
     expect(store.getState().profiles).toEqual([ada, bo])
     expect(store.getState().profileSelection).toEqual({ 1: ada.id, 2: bo.id })
     expect(store.getState().gameControls).toEqual({ [bo.id]: 'keys' })
+  })
+})
+
+describe('a favorite', () => {
+  it('is kept on the profile in the shared roster, for every game, with the rest of the roster as it was', async () => {
+    writeShared([ada, bo])
+    const store = await mountProfiles([ada, bo], { 1: ada.id, 2: null })
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('star'))
+    })
+
+    expect(store.getState().profiles).toEqual([ada, expect.objectContaining({ id: bo.id, favorite: true })])
+    expect(JSON.parse(mockSharedStore.json!)).toEqual([ada, expect.objectContaining({ id: bo.id, name: 'bo', favorite: true })])
+  })
+
+  it('marked in another game arrives with the roster', async () => {
+    writeShared([ada, bo])
+    const store = await mountProfiles([ada, bo], { 1: null, 2: null })
+    writeShared([{ ...ada, favorite: true }, bo])
+    await returnToForeground()
+    expect(store.getState().profiles[0].favorite).toBe(true)
   })
 })
