@@ -31,9 +31,22 @@ export function PlayRoute() {
   const { game: id } = useLocalSearchParams<{ game: string }>()
   const game = usePackGame(id)
   useResumePoint(game?.resumable ? game.id : null)
+  useResumeUp()
   if (!game) return <Redirect href='/' />
   const { PlayScreen } = game
   return <PlayScreen key={game.id} />
+}
+
+// Tells a launch going back into a game that its play screen is mounted (by the second frame after this one
+// commits), which is what the splash waits for. Nothing for any other play screen.
+function useResumeUp() {
+  const { playScreenUp } = useLastActiveGame()
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(playScreenUp)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [playScreenUp])
 }
 
 // A resumable game's play screen (GameDefinition.resumable) is where a cold launch comes back to:

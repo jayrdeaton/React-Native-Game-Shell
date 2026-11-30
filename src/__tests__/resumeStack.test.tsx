@@ -4,7 +4,7 @@ import { AppState, BackHandler, Text } from 'react-native'
 
 import { safeBack } from '../navigation'
 import { PlayRoute } from '../screens/GameRoute'
-import { HomeScreen } from '../screens/HomeScreen'
+import { HomeScreen, RESUME_SHOWN_MAX_MS } from '../screens/HomeScreen'
 import { shellWrapper, standInGame, standInPack, standInStore } from '../testUtils/pack'
 import type { PackDefinition } from '../types'
 
@@ -90,7 +90,9 @@ describe('a cold launch back into a game', () => {
     expect(rendered.getPathname()).toBe('/play/solitaire')
     expect(stack(rendered).map((route) => route.name)).toEqual(['index', 'loadout/[game]', 'play/[game]'])
     expect(screen.getByTestId('play-solitaire')).toBeTruthy()
-    // Home drew its menu beneath once the game covered it, ready for the way back.
+    // Home draws its menu beneath only once the game has come in, ready for the way back.
+    expect(screen.queryByText('Home menu', { includeHiddenElements: true })).toBeNull()
+    await act(async () => jest.advanceTimersByTime(RESUME_SHOWN_MAX_MS))
     expect(screen.getByText('Home menu', { includeHiddenElements: true })).toBeTruthy()
   })
 

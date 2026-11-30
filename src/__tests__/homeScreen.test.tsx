@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { router } from 'expo-router'
+import { useEffect } from 'react'
 import { AppState, type AppStateStatus, View } from 'react-native'
 
+import { useLastActiveGame } from '../hooks/useLastActiveGame'
 import { LoadoutRoute, PlayRoute } from '../screens/GameRoute'
 import { computeHomeLayout, PREVIEW_ASPECT, ROW_PREVIEW_WIDTH } from '../screens/homeLayout'
-import { HomeScreen, ROW_BLURB_LINES } from '../screens/HomeScreen'
+import { HomeScreen, RESUME_SHOWN_MAX_MS, ROW_BLURB_LINES } from '../screens/HomeScreen'
 import { shellWrapper, standInGame, standInPack, standInStore } from '../testUtils/pack'
 import type { GameDefinition, GamePreviewProps, HeroTitleProps, PackDefinition } from '../types'
 
@@ -157,9 +159,14 @@ describe('a resume', () => {
     expect(router.replace).not.toHaveBeenCalled()
     expect(mockHero).not.toHaveBeenCalled()
 
-    // Once the game covers it, Home draws its menu beneath, for the way back.
+    // Covered isn't enough: on a slow phone a menu drawn then beat the game's own screen to the glass.
     mockFocused = false
     await screen.rerender(<HomeScreen key='launch' />)
+    expect(mockHero).not.toHaveBeenCalled()
+
+    // Once the game's screen has come in (or has had long enough to), Home draws its menu beneath, for the
+    // way back.
+    await act(async () => jest.advanceTimersByTime(RESUME_SHOWN_MAX_MS))
     expect(mockHero).toHaveBeenCalled()
     expect(jest.mocked(router.push).mock.calls).toEqual([[playHref]])
 
@@ -178,6 +185,49 @@ describe('a resume', () => {
     expect(store.getState().lastActiveGame.gameId).toBeNull()
     expect(router.push).not.toHaveBeenCalled()
     expect(mockHero).toHaveBeenCalled()
+  })
+
+  it('draws the menu at once for a player back on Home before the game came in', async () => {
+    const wrapper = shellWrapper(pack, standInStore(pack, 'klondike'))
+    await render(<HomeScreen />, { wrapper })
+    mockFocused = false
+    await screen.rerender(<HomeScreen />)
+    expect(mockHero).not.toHaveBeenCalled()
+
+    mockFocused = true
+    await screen.rerender(<HomeScreen />)
+    expect(mockHero).toHaveBeenCalled()
+  })
+
+  it('says the game is up once its play screen has mounted and two frames have gone by', async () => {
+    let state: ReturnType<typeof useLastActiveGame>['resumeState'] = () => 'idle'
+    const Reader = () => {
+      const value = useLastActiveGame()
+      useEffect(() => {
+        state = value.resumeState
+      }, [value])
+      return null
+    }
+    const wrapper = shellWrapper(pack, standInStore(pack, 'klondike'))
+    mockParams = { game: 'klondike' }
+    await render(
+      <>
+        <Reader />
+        <HomeScreen />
+      </>,
+      { wrapper }
+    )
+    expect(state()).toBe('opening')
+
+    await screen.rerender(
+      <>
+        <Reader />
+        <HomeScreen />
+        <PlayRoute />
+      </>
+    )
+    await act(async () => jest.advanceTimersByTime(100))
+    expect(state()).toBe('up')
   })
 
   it("puts a game's setup screen beneath it", async () => {

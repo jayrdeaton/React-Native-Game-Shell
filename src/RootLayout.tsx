@@ -21,7 +21,7 @@ import { Theme } from './components/Theme'
 import { UpdateDialog } from './components/UpdateDialog'
 import { WindowControlsInsets } from './components/WindowControlsInsets'
 import { useAppSettings } from './hooks/useAppSettings'
-import { LastActiveGameProvider } from './hooks/useLastActiveGame'
+import { LastActiveGameProvider, useLastActiveGame } from './hooks/useLastActiveGame'
 import { ProfilesProvider, useProfiles } from './hooks/useProfiles'
 import { PackProvider, usePack } from './PackContext'
 import type { PackStore } from './redux/createPackStore'
@@ -88,18 +88,53 @@ const noScreenOptions = () => ({})
 // Stylo 6, CardTastic). The stack's layout comes with that commit, whatever screen it opens on, and by the
 // second frame after it Android has mounted it (nothing under a held splash is drawn), so the splash fades
 // straight to the screen.
+//
+// A launch going back into a game (HomeScreen's resume) holds it until that game's play screen is mounted, or
+// the splash would lift on an empty table first. Mounted, not come in: Android draws nothing under a held
+// splash, so a transition waited for here would never run.
 function useFirstScreenGate() {
+  const { resumeState, subscribeResume } = useLastActiveGame()
   const marked = useRef(false)
   return useCallback(() => {
     if (marked.current) return
     marked.current = true
-    requestAnimationFrame(() => requestAnimationFrame(() => markSplashReady('screen')))
-  }, [])
+    const mark = () => requestAnimationFrame(() => requestAnimationFrame(() => markSplashReady('screen')))
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (resumeState() !== 'opening') {
+          markSplashReady('screen')
+          return
+        }
+        const unsubscribe = subscribeResume(() => {
+          if (resumeState() === 'opening') return
+          unsubscribe()
+          mark()
+        })
+      })
+    )
+  }, [resumeState, subscribeResume])
 }
+
+// Tells a resume that its game's screen has come in (the end of the play screen's transition), so Home may
+// draw its menu beneath it.
+function useResumeShown() {
+  const { endResume } = useLastActiveGame()
+  return useCallback(
+    ({ route }: { route: { name: string } }) => ({
+      transitionEnd: (event: { data?: { closing?: boolean } }) => {
+        if (route.name === PLAY_ROUTE && !event.data?.closing) endResume()
+      }
+    }),
+    [endResume]
+  )
+}
+
+const PLAY_ROUTE = 'play/[game]'
 
 function AppStack() {
   const pack = usePack()
   const onFirstLayout = useFirstScreenGate()
+  const screenListeners = useResumeShown()
   const { Backdrop } = pack
   const { dark } = useAutoPaperTheme()
   // Over a backdrop the root stays dark whatever the mode: a backdrop is a dark table (the felt), and a
@@ -134,9 +169,9 @@ function AppStack() {
     <View style={styles.root} onLayout={onFirstLayout}>
       {Backdrop && <Backdrop />}
       <NavigationThemeProvider value={navigationTheme}>
-        <Stack screenOptions={{ ...rootBackground, statusBarStyle, ...REPLACE_AS_BACK, ...backdropOptions, ...packOptions }}>
+        <Stack screenListeners={screenListeners} screenOptions={{ ...rootBackground, statusBarStyle, ...REPLACE_AS_BACK, ...backdropOptions, ...packOptions }}>
           <Stack.Screen name='index' />
-          <Stack.Screen name='play/[game]' options={playOptions} />
+          <Stack.Screen name={PLAY_ROUTE} options={playOptions} />
         </Stack>
       </NavigationThemeProvider>
     </View>

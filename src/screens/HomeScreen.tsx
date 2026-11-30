@@ -3,7 +3,7 @@ import { IconButton, Pressable } from '@rific/feedback-press'
 import { PressAwayOverlay, usePopoverHost, useWellColors, WELL_SHADOW } from '@tastic/hud/chrome'
 import { getProfilePickerContentSize, type Profile, ProfilePicker, type ProfilePickerColorSection } from '@tastic/profile'
 import { router, useFocusEffect, useIsFocused } from 'expo-router'
-import { createContext, memo, type ReactNode, startTransition, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, memo, type ReactNode, startTransition, useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { AppState, type AppStateStatus, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Platform, type ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Icon, Portal, SegmentedButtons, Text } from 'react-native-paper'
 
@@ -73,16 +73,37 @@ function useResume(game: PackGameDefinition | null) {
   )
 }
 
-// Whether Home draws its menu. A Home resuming a game draws nothing until the game covers it (Home no
-// longer focused), so a launch never shows the menu ahead of the game, and then draws it at low priority
-// (useDeferredValue), behind the game's own first renders. From then on it's mounted beneath the game like
-// any Home that opened one, so going back to it is quick.
+// Whether Home draws its menu. A Home resuming a game draws nothing until the game's screen has come in
+// (RootLayout's stack says so, or RESUME_SHOWN_MAX_MS is up), so a launch never shows the menu ahead of the
+// game, and then draws it at low priority (useDeferredValue), behind the game's own first renders. Home losing
+// focus isn't enough: that comes as the navigation starts, and a menu drawn then beat the game's own screen to
+// the glass by half a second on a slow phone, seen through the game's transparent screen. A player who is back
+// on Home sooner gets the menu there and then. From then on it's mounted beneath the game like any Home that
+// opened one, so going back to it is quick.
 function useMenuShown(resuming: boolean): boolean {
+  const { beginResume, endResume, resumeState, subscribeResume } = useLastActiveGame()
   const isFocused = useIsFocused()
   const [covered, setCovered] = useState(false)
   if (resuming && !covered && !isFocused) setCovered(true)
-  return useDeferredValue(!resuming || covered)
+  // A layout effect, so the hold is on before anything waiting on the first screen's layout looks.
+  useLayoutEffect(() => {
+    if (!resuming) return
+    beginResume()
+    const id = setTimeout(endResume, RESUME_SHOWN_MAX_MS)
+    return () => {
+      clearTimeout(id)
+      endResume()
+    }
+  }, [resuming, beginResume, endResume])
+  const onItsWay = useSyncExternalStore(subscribeResume, resumeState, resumeState) !== 'idle'
+  // Before the layout effect a resume isn't on its way yet, so `covered` is what a first render waits for.
+  const gameShown = covered && !onItsWay
+  return useDeferredValue(!resuming || gameShown || (covered && isFocused))
 }
+
+// The longest a resume is waited for, should the stack never say the game's screen came in (the web's says
+// nothing): a game that never opened would hold the splash, and Home's menu, for good.
+export const RESUME_SHOWN_MAX_MS = 4000
 
 function HomeMenu() {
   const pack = usePack()

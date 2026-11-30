@@ -1,11 +1,12 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native'
-import type { ReactNode } from 'react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
+import { type ReactNode, useLayoutEffect } from 'react'
 import { Platform, Text, View } from 'react-native'
 import * as RNPaper from 'react-native-paper'
 import { Provider as ReduxProvider } from 'react-redux'
 import type { Persistor } from 'redux-persist'
 
 import { SettingsDialog } from '../components/SettingsDialog'
+import { useLastActiveGame } from '../hooks/useLastActiveGame'
 import { PackProvider } from '../PackContext'
 import { appSettingsActions } from '../redux/appSettingsSlice'
 import { RootLayout } from '../RootLayout'
@@ -21,6 +22,7 @@ import type { PackDefinition, StackScreenOptions } from '../types'
 
 let mockDark = false
 const mockStack = jest.fn((_options: StackScreenOptions) => {})
+let mockListeners: (args: { route: { name: string } }) => { transitionEnd: (event: { data: { closing: boolean } }) => void }
 const mockScreen = jest.fn((_props: { name: string; options?: unknown }) => {})
 const mockNavigationTheme = jest.fn((_value: { dark: boolean; colors: { background: string } }) => {})
 const mockRootBackground = jest.fn((dark: boolean) => ({ contentStyle: { backgroundColor: dark ? 'black' : 'white' } }))
@@ -31,8 +33,9 @@ const mockBaseSettings = jest.fn((_props: object) => {})
 
 jest.mock('expo-router', () => {
   const { View: RNView } = require('react-native')
-  const Stack = ({ screenOptions, children }: { screenOptions: StackScreenOptions; children: ReactNode }) => {
+  const Stack = ({ screenOptions, screenListeners, children }: { screenOptions: StackScreenOptions; screenListeners: typeof mockListeners; children: ReactNode }) => {
     mockStack(screenOptions)
+    mockListeners = screenListeners
     return <RNView testID='stack'>{children}</RNView>
   }
   Stack.Screen = (props: { name: string; options?: unknown }) => {
@@ -152,6 +155,69 @@ describe("the splash waits for the stack's first screen", () => {
     frame()
     frame()
     expect(mockMarkSplashReady).toHaveBeenCalledTimes(1)
+  })
+})
+
+// A launch going back into a game holds the splash until that game's play screen is mounted: it lifted on Home's
+// menu for half a second first (a slow phone, 0.21.0). Mounted, not its transition's end: Android draws nothing
+// under a held splash, so no transition runs (a launch that waited for it sat on the splash for seconds).
+describe('a launch going back into a game', () => {
+  let frames: FrameRequestCallback[] = []
+  const frame = () => frames.splice(0).forEach((callback) => callback(0))
+  // Stands in for the Home that resumes, which is on the stack.
+  let resume: ReturnType<typeof useLastActiveGame>
+  const Resuming = () => {
+    const value = useLastActiveGame()
+    useLayoutEffect(() => {
+      value.beginResume()
+      resume = value
+    }, [value])
+    return null
+  }
+  const ended = (name: string, closing: boolean) => act(async () => mockListeners({ route: { name } }).transitionEnd({ data: { closing } }))
+
+  beforeEach(async () => {
+    frames = []
+    jest.spyOn(global, 'requestAnimationFrame').mockImplementation((callback) => frames.push(callback))
+    mockMarkSplashReady.mockClear()
+    await renderRoot({ Backdrop: Resuming })
+    await fireEvent(screen.getByTestId('navigation-theme').parent!, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 874 } } })
+    for (let i = 0; i < 4; i++) frame()
+  })
+  afterEach(() => jest.restoreAllMocks())
+
+  it("holds the splash past the stack's first layout, until the play screen is mounted, then two frames", async () => {
+    expect(mockMarkSplashReady).not.toHaveBeenCalled()
+
+    await act(async () => resume.playScreenUp())
+    expect(resume.resumeState()).toBe('up')
+    frame()
+    expect(mockMarkSplashReady).not.toHaveBeenCalled()
+    frame()
+    expect(mockMarkSplashReady.mock.calls).toEqual([['screen']])
+  })
+
+  it('lets Home draw its menu only once the play screen has come in, whatever else comes or goes', async () => {
+    await act(async () => resume.playScreenUp())
+    await ended('index', false)
+    await ended('loadout/[game]', false)
+    await ended('play/[game]', true)
+    expect(resume.resumeState()).toBe('up')
+
+    await ended('play/[game]', false)
+    expect(resume.resumeState()).toBe('idle')
+  })
+
+  it('lifts the splash, once, when Home gives up waiting', async () => {
+    await act(async () => resume.endResume())
+    frame()
+    frame()
+    await act(async () => resume.playScreenUp())
+    await ended('play/[game]', false)
+    frame()
+    frame()
+    expect(mockMarkSplashReady.mock.calls).toEqual([['screen']])
+    expect(resume.resumeState()).toBe('idle')
   })
 })
 
