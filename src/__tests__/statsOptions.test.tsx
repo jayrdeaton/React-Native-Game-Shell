@@ -31,9 +31,14 @@ jest.mock('@tastic/hud/chrome', () => {
   const { View: RNView } = require('react-native')
   return {
     ...jest.requireActual('@tastic/hud/chrome'),
-    BaseStatsScreen: ({ children, ...props }: { children: ReactNode }) => {
+    BaseStatsScreen: ({ children, tabs, ...props }: { children: ReactNode; tabs?: ReactNode }) => {
       mockStatsScreen(props)
-      return <RNView testID='stats'>{children}</RNView>
+      return (
+        <RNView testID='stats'>
+          {tabs}
+          {children}
+        </RNView>
+      )
     },
     ScreenFrame: ({ children, ...props }: { children: ReactNode }) => {
       mockFrame(props)
@@ -317,10 +322,12 @@ describe("closing a picker's menu", () => {
 })
 
 describe('the screen', () => {
-  it('keeps its reset confirm in the frame and its column capped in the wide layout', async () => {
+  // A frame's cap would bring Back in from the window's corner with the page
+  it('keeps its reset confirm in the frame, the page capping its own column in the wide layout', async () => {
     await renderStats()
 
-    expect(mockFrame).toHaveBeenLastCalledWith(expect.objectContaining({ portalHost: true, maxContentWidth: 640 }))
+    expect(mockFrame).toHaveBeenLastCalledWith({ portalHost: true })
+    expect(lastStatsScreen()).toEqual(expect.objectContaining({ maxContentWidth: 640 }))
   })
 
   it("draws over the pack's Backdrop in its foreground, its tabs and pickers on a surface", async () => {

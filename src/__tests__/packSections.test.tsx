@@ -29,7 +29,12 @@ jest.mock('@tastic/hud/chrome', () => {
         </RNView>
       )
     },
-    BaseStatsScreen: ({ children }: { children: ReactNode }) => <RNView testID='stats'>{children}</RNView>
+    BaseStatsScreen: ({ children, tabs }: { children: ReactNode; tabs?: ReactNode }) => (
+      <RNView testID='stats'>
+        {tabs}
+        {children}
+      </RNView>
+    )
   }
 })
 // Every part at once (statsOptions.test.tsx draws them as they come)

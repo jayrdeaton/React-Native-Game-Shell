@@ -754,3 +754,12 @@ Jay, told where each app opens its first-time cards, on HexFleet's (over the boa
 ## One icon set, not the whole barrel (2026-11-30, released in 0.23.1)
 
 `Fonts.tsx` took `MaterialCommunityIcons` from `@expo/vector-icons`' barrel, which requires every icon set it has, so each pack carried all of their fonts and glyph tables for the one it loads. It imports `@expo/vector-icons/MaterialCommunityIcons` now, the entry Paper's own icons come from, so nothing else in a pack pulled the barrel in. Measured in PuckTastic's Android bundle (the same tree, this line alone swapped): 58 assets to 40 and 4.65 MB of them to 1.88, the JavaScript 4.71 MB to 4.43 and the Hermes bytecode 6.57 to 6.39. Six cold launches each on the LG Stylo 6: the longest JS stall 970 ms to 630 (median), the JavaScript thread's total the same. Pinned by `iconImports.test.ts` (a source scan). `@expo/vector-icons` stays a peer.
+
+## The stats screen has no header band in the wide layout (2026-11-30, released in 0.24.0)
+
+Jay, on CardTastic's Stats sideways: the header "reserves a bunch of the vertical space unnecessarily", and upstream if possible, for any other game that turns. hud 0.41's `BaseStatsScreen` drops the band in a window wider than tall (its CLAUDE.md): Back stands in the window's corner, where Home's, the loadout's and the games' are, and the page runs the whole height.
+
+- **`StatsScreen`** hands it the tabs (`tabs`: the first line of the page, beside Back, in place of the title naming the picked one) and the 640pt cap (`maxContentWidth`), so its `ScreenFrame` only hosts the reset confirm. The scroller is the window's width now: a swipe on the margins scrolls, and the page's own press-away overlay covers them.
+- **Peer floor:** hud 0.41.0.
+- **Not done:** Profiles and Edit Profile draw the same band themselves (`@tastic/profile`), still capped by their frames.
+- **Seen** on CardTastic's web build (hud's CLAUDE.md has the sizes). **Tests:** `statsOptions` (the frame and the cap; the tabs through the stand-in).

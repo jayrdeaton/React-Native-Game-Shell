@@ -60,13 +60,14 @@ const STATS_MAX_WIDTH = 640
 // can't be told apart. A pack for one player at a time (PackDefinition.guestStats) keeps a guest's
 // stats under GUEST_PLAYER_ID, offers Guest in the picker and opens on whoever is in seat 1.
 //
-// In hud's ScreenFrame: it hosts the reset confirm's portal inside the frame, and caps the column in the
-// wide layout.
+// In hud's ScreenFrame, which hosts the reset confirm's portal inside the frame. The page caps its own column in the wide layout
+// (BaseStatsScreen's maxContentWidth), leaving Back in the window's corner, where every screen's is, and no header above it: the
+// tabs are beside Back (Jay, 2026-11-30).
 export function StatsScreen() {
   const pickerHost = usePopoverHost()
   return (
     <StatsPressAway host={pickerHost}>
-      <ScreenFrame portalHost maxContentWidth={STATS_MAX_WIDTH}>
+      <ScreenFrame portalHost>
         <StatsContent pickerHost={pickerHost} />
       </ScreenFrame>
     </StatsPressAway>
@@ -74,8 +75,8 @@ export function StatsScreen() {
 }
 
 // Closes the pickers' open menu on a press anywhere on the screen that nothing else takes: the header
-// (its title and blank space) and, in the wide layout, the frame either side of the capped column. The
-// page's own press-away overlay only covers the scrolling content, which neither is part of. A press
+// (its title and blank space) and whatever the page leaves of the screen below a short one. The page's own
+// press-away overlay only covers the scrolling content, which neither is part of. A press
 // only reaches this when no control under the finger claims it, so the back button, the menu's rows and
 // everything else still work.
 function StatsPressAway({ host, children }: { host: PopoverHost; children: ReactNode }) {
@@ -161,13 +162,12 @@ function StatsContent({ pickerHost }: { pickerHost: PopoverHost }) {
   const PackTabContent = packTab?.Content
 
   return (
-    <BaseStatsScreen title={title} titleStyle={pack.titleStyle} onBack={safeBack} insets={insets} onReset={reset.onReset} resetLabel={reset.label} resetConfirmTitle={reset.title} resetConfirmBody={reset.body} fg={pack.foreground} bg={pack.Backdrop ? 'transparent' : undefined}>
+    <BaseStatsScreen title={title} titleStyle={pack.titleStyle} onBack={safeBack} insets={insets} maxContentWidth={STATS_MAX_WIDTH} tabs={<SegmentedButtons value={tab} onValueChange={setTab} buttons={tabButtons} theme={SEGMENT_THEME} style={[styles.tabs, surface]} />} onReset={reset.onReset} resetLabel={reset.label} resetConfirmTitle={reset.title} resetConfirmBody={reset.body} fg={pack.foreground} bg={pack.Backdrop ? 'transparent' : undefined}>
       {/* Inside the page, not before it: BaseStatsScreen paints an opaque full-screen container that
       would hide a tap catcher placed underneath it. Over the stat sections and under the open
       filters (pressAway's zIndex sits below filtersOpen's), so a tap anywhere on the page but a
-      menu closes it. Off the page (the header, the margins) StatsPressAway closes it. */}
+      menu closes it. Off the page (the header, below a short page) StatsPressAway closes it. */}
       <PressAwayOverlay active={pickerHost.openId !== null} onPress={pickerHost.close} style={styles.pressAway} />
-      <SegmentedButtons value={tab} onValueChange={setTab} buttons={tabButtons} theme={SEGMENT_THEME} style={[styles.tabs, surface]} />
 
       {/* Takes a press on its own blank parts (the gap, an open menu's padding) while a menu is open, so
       it never reaches StatsPressAway. */}
