@@ -2,6 +2,7 @@ import { Redirect, useLocalSearchParams } from 'expo-router'
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
 
+import { StartGuide } from '../components/StartGuide'
 import { useLastActiveGame } from '../hooks/useLastActiveGame'
 import { usePackGame } from '../PackContext'
 import { playHref } from '../routes'
@@ -27,14 +28,21 @@ function hasLoadout(game: PackGameDefinition): game is LoadoutGame {
   return !!game.useLoadout
 }
 
-export function PlayRoute() {
+// `guide` false opens no How to Play over this play of the game, and holds nothing for it: a game whose
+// clock can't be held (CardTastic's Daily Deals, timed by the server from the tap that starts one). The
+// cards stay unseen, for the next play without it.
+export function PlayRoute({ guide = true }: { guide?: boolean } = {}) {
   const { game: id } = useLocalSearchParams<{ game: string }>()
   const game = usePackGame(id)
   useResumePoint(game?.resumable ? game.id : null)
   useResumeUp()
   if (!game) return <Redirect href='/' />
   const { PlayScreen } = game
-  return <PlayScreen key={game.id} />
+  return (
+    <StartGuide key={game.id} game={game} enabled={guide}>
+      <PlayScreen />
+    </StartGuide>
+  )
 }
 
 // Tells a launch going back into a game that its play screen is mounted (by the second frame after this one

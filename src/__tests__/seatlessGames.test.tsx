@@ -23,7 +23,7 @@ jest.mock('expo-router', () => {
     useFocusEffect: (effect: () => void) => useEffect(effect, [effect])
   }
 })
-jest.mock('../components/GuideHost', () => ({ ...jest.requireActual('../components/GuideHost'), useGameGuide: () => ({ openFirstTime: jest.fn(), openFor: jest.fn(), openPack: jest.fn(), autoShowPack: jest.fn() }) }))
+jest.mock('../components/GuideHost', () => ({ ...jest.requireActual('../components/GuideHost'), useGameGuide: () => ({ openFirstTime: jest.fn(), openFor: jest.fn(), openPack: jest.fn() }) }))
 jest.mock('../components/SettingsDialog', () => ({ SettingsDialog: () => null }))
 jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: [], lastSelected: { 1: null, 2: null }, selectProfile: jest.fn() }) }))
 jest.mock('../hooks/useSeatColors', () => ({ useSeatColors: () => ({ p1Color: '#2196f3', p2Color: '#f44336', handleP1ColorChange: jest.fn(), handleP2ColorChange: jest.fn() }) }))
@@ -114,7 +114,7 @@ describe('a game with seat 2 but no CPU', () => {
   })
 
   it('describes a solo round in its How to Play on a fresh install', async () => {
-    const { GuideHost } = jest.requireActual('../components/GuideHost') as typeof import('../components/GuideHost')
+    const { GuideCards } = jest.requireActual('../components/GuideCards') as typeof import('../components/GuideCards')
     const getSteps = jest.fn(() => [])
     const guide: GameGuide = { version: 1, selectVersionSeen: () => 1, markSeen: () => ({ type: 'test/markSeen' }), selectInput: () => ({}), getSteps }
     const pack = standInPack([standInGame('maze', { seatTwo: NO_CPU, guide })])
@@ -124,7 +124,7 @@ describe('a game with seat 2 but no CPU', () => {
 
     await render(
       <Wrapper>
-        <GuideHost>{null}</GuideHost>
+        <GuideCards subject='maze' visible />
       </Wrapper>
     )
 
@@ -202,7 +202,7 @@ describe('useActiveRound', () => {
 })
 
 describe("a game's How to Play", () => {
-  const { GuideHost } = jest.requireActual('../components/GuideHost') as typeof import('../components/GuideHost')
+  const { GuideCards } = jest.requireActual('../components/GuideCards') as typeof import('../components/GuideCards')
 
   it('describes a solo round in a game with no seat 2, whatever seat 2 was last set to', async () => {
     const getSteps = jest.fn(() => [])
@@ -214,7 +214,7 @@ describe("a game's How to Play", () => {
 
     await render(
       <Wrapper>
-        <GuideHost>{null}</GuideHost>
+        <GuideCards subject='freecell' visible />
       </Wrapper>
     )
 

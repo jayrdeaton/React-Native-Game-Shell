@@ -16,7 +16,7 @@ let mockWindow = { width: 402, height: 874 }
 let mockFocused = true
 const mockTabs = jest.fn()
 // One object for good, as the real host's is: its callbacks reach the memoized lists.
-const mockGuide = { openFirstTime: jest.fn(), openFor: jest.fn(), openPack: jest.fn(), autoShowPack: jest.fn() }
+const mockGuide = { openFirstTime: jest.fn(), openFor: jest.fn(), openPack: jest.fn() }
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ ...mockWindow, scale: 1, fontScale: 1 }) }))
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }))

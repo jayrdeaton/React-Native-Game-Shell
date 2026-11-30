@@ -1,5 +1,4 @@
 import { act, render } from '@testing-library/react-native'
-import type { ReactNode } from 'react'
 import type { UnknownAction } from 'redux'
 
 import { GuideHost, useGameGuide } from '../components/GuideHost'
@@ -7,32 +6,32 @@ import type { ShellState } from '../redux/shellState'
 import { shellWrapper, standInGame, standInPack, standInStore } from '../testUtils/pack'
 import type { GameGuide, PackDefinition, PackGuide } from '../types'
 
-// The pack's own How to Play (PackDefinition.guide, Solitaire's three cards that teach every game):
-// shown by itself once per session while unseen, replayed from Home's Settings, and alongside games
-// that have no cards of their own (GameDefinition.guide optional) or still do (Ratscrew). The real
-// GuideHost over the real store; hud's GuideProvider is a stand-in that records which cards it holds
-// and whether they're open.
+// How to Play as Home and the loadouts open it: a game's cards on its tile's first tap (or not, where they
+// open over its board), a replay from a rules button or a Settings row, and the pack's own cards
+// (PackDefinition.guide, Solitaire's three that teach every game) from Home's Settings. The real GuideHost
+// over the real store; hud's dialog is a stand-in that records which cards it holds and whether it's open.
+// The cards over a board are startGuide.test.tsx's.
 
-type GuideState = { steps: { title: string }[]; currentVersion: number; seenVersion: number; isOpen: boolean }
-let mockGuide: GuideState = { steps: [], currentVersion: 0, seenVersion: 0, isOpen: false }
-let mockClose: () => void = () => {}
-
-jest.mock('@tastic/hud/guide', () => {
-  const { createContext, useContext, useState } = require('react')
-  const GuideContext = createContext({ isOpen: false, open: () => {} })
-  return {
-    GuideProvider: ({ steps, currentVersion, seenVersion, onSeen, children }: { steps: { title: string }[]; currentVersion: number; seenVersion: number; onSeen: (version: number) => void; children: ReactNode }) => {
-      const [isOpen, setOpen] = useState(false)
-      mockGuide = { steps, currentVersion, seenVersion, isOpen }
-      mockClose = () => {
-        setOpen(false)
-        if (seenVersion < currentVersion) onSeen(currentVersion)
-      }
-      return <GuideContext.Provider value={{ isOpen, open: () => setOpen(true) }}>{children}</GuideContext.Provider>
-    },
-    useGuide: () => useContext(GuideContext)
+type DialogProps = { visible: boolean; steps: { title: string }[]; onFinish: () => void; onSkip: () => void }
+// What's on screen: the open dialog, or null.
+let shown: DialogProps | null = null
+function mockShow(props: DialogProps | null) {
+  shown = props
+}
+jest.mock('@tastic/hud/guide', () => ({
+  HowToPlayDialog: (props: DialogProps) => {
+    const { useEffect } = require('react')
+    useEffect(() => {
+      mockShow(props.visible ? props : null)
+      return () => mockShow(null)
+    })
+    return null
   }
+}))
+beforeEach(() => {
+  shown = null
 })
+const titles = () => shown?.steps.map((step) => step.title)
 
 // A key of the pack's own for the pack guide's seen version, and one for a game's.
 const seenReducer =
@@ -46,6 +45,7 @@ const RATSCREW_GUIDE: GameGuide = { version: 1, selectVersionSeen: selectSeen('r
 
 const klondike = standInGame('klondike', { guide: undefined, useLoadout: undefined, seatTwo: undefined })
 const ratscrew = standInGame('ratscrew', { guide: RATSCREW_GUIDE })
+const speed = standInGame('speed', { guide: { ...RATSCREW_GUIDE, atStart: true, getSteps: () => [{ title: 'No Turns' } as never] } })
 
 let guide: ReturnType<typeof useGameGuide>
 function Probe() {
@@ -53,10 +53,9 @@ function Probe() {
   return null
 }
 
-async function renderHost(overrides: Partial<PackDefinition> = { guide: PACK_GUIDE }, seen = 0) {
-  const pack = standInPack([klondike, ratscrew], { reducers: { packGuide: seenReducer('pack'), ratscrewGuide: seenReducer('ratscrew') }, ...overrides })
+async function renderHost(overrides: Partial<PackDefinition> = { guide: PACK_GUIDE }) {
+  const pack = standInPack([klondike, ratscrew, speed], { reducers: { packGuide: seenReducer('pack'), ratscrewGuide: seenReducer('ratscrew') }, ...overrides })
   const store = standInStore(pack)
-  if (seen) store.dispatch({ type: 'pack/markSeen', payload: seen })
   const Wrapper = shellWrapper(pack, store)
   await render(
     <Wrapper>
@@ -68,64 +67,91 @@ async function renderHost(overrides: Partial<PackDefinition> = { guide: PACK_GUI
   return store
 }
 
-describe("a pack's own How to Play", () => {
-  it('shows by itself once per session while this player has not seen it', async () => {
-    await renderHost()
-    await act(async () => guide.autoShowPack())
-
-    expect(mockGuide).toEqual(expect.objectContaining({ isOpen: true, currentVersion: 1, seenVersion: 0 }))
-    expect(mockGuide.steps.map((step) => step.title)).toEqual(['Tap to Play'])
-
-    await act(async () => mockClose())
-    await act(async () => guide.autoShowPack())
-    expect(mockGuide.isOpen).toBe(false)
-  })
-
-  it('marks it seen when it closes, so it never shows by itself again', async () => {
+describe('a tile tap', () => {
+  it("shows a game's own cards the first time it's picked, and goes on once they close", async () => {
     const store = await renderHost()
-    await act(async () => guide.autoShowPack())
-    await act(async () => mockClose())
+    const next = jest.fn()
+    await act(async () => guide.openFirstTime('ratscrew', next))
 
-    expect(selectSeen('packGuide')(store.getState() as never)).toBe(1)
+    expect(next).not.toHaveBeenCalled()
+    expect(shown?.visible).toBe(true)
+    expect(titles()).toEqual(['Slap'])
+    await act(async () => shown!.onSkip())
+    expect(next).toHaveBeenCalledTimes(1)
+    expect(selectSeen('ratscrewGuide')(store.getState() as never)).toBe(1)
+    expect(shown).toBeNull()
   })
 
-  it('stays shut once seen, until opened from Settings', async () => {
-    await renderHost(undefined, 1)
-    await act(async () => guide.autoShowPack())
-    expect(mockGuide.isOpen).toBe(false)
+  it('goes straight on once they have been seen', async () => {
+    const store = await renderHost()
+    store.dispatch({ type: 'ratscrew/markSeen', payload: 1 })
+    const next = jest.fn()
+    await act(async () => guide.openFirstTime('ratscrew', next))
 
-    await act(async () => guide.openPack())
-    expect(mockGuide.isOpen).toBe(true)
-    expect(mockGuide.steps.map((step) => step.title)).toEqual(['Tap to Play'])
+    expect(next).toHaveBeenCalledTimes(1)
+    expect(shown).toBeNull()
   })
 
-  it('opens a game with no cards of its own straight away, and its rules button shows nothing', async () => {
+  it('goes straight on in a game whose cards open over its board, unseen or not', async () => {
+    await renderHost()
+    const next = jest.fn()
+    await act(async () => guide.openFirstTime('speed', next))
+
+    expect(next).toHaveBeenCalledTimes(1)
+    expect(shown).toBeNull()
+  })
+
+  it('goes straight on in a game with no cards of its own, and its rules button shows nothing', async () => {
     await renderHost()
     const next = jest.fn()
     await act(async () => guide.openFirstTime('klondike', next))
     expect(next).toHaveBeenCalledTimes(1)
 
     await act(async () => guide.openFor('klondike'))
-    expect(mockGuide.isOpen).toBe(false)
+    expect(shown).toBeNull()
+  })
+})
+
+describe('a replay', () => {
+  it("shows a game's cards seen or not, wherever they open the first time, and counts as having seen them", async () => {
+    const store = await renderHost()
+    await act(async () => guide.openFor('speed'))
+    expect(titles()).toEqual(['No Turns'])
+    await act(async () => shown!.onFinish())
+    expect(selectSeen('ratscrewGuide')(store.getState() as never)).toBe(1)
+
+    expect(shown).toBeNull()
+    await act(async () => guide.openFor('speed'))
+    expect(titles()).toEqual(['No Turns'])
   })
 
-  it("still shows a game's own cards the first time it's picked", async () => {
+  it('marks nothing when they had been seen already', async () => {
+    const store = await renderHost()
+    store.dispatch({ type: 'ratscrew/markSeen', payload: 1 })
+    const dispatch = jest.spyOn(store, 'dispatch')
+    await act(async () => guide.openFor('ratscrew'))
+    await act(async () => shown!.onFinish())
+
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it("shows the pack's own cards from Home's Settings, and nothing in a pack without them", async () => {
     await renderHost()
-    const next = jest.fn()
-    await act(async () => guide.openFirstTime('ratscrew', next))
-
-    expect(next).not.toHaveBeenCalled()
-    expect(mockGuide.isOpen).toBe(true)
-    expect(mockGuide.steps.map((step) => step.title)).toEqual(['Slap'])
-    await act(async () => mockClose())
-    expect(next).toHaveBeenCalledTimes(1)
-  })
-
-  it('does nothing in a pack without one', async () => {
-    await renderHost({})
-    await act(async () => guide.autoShowPack())
     await act(async () => guide.openPack())
+    expect(titles()).toEqual(['Tap to Play'])
+    await act(async () => shown!.onFinish())
 
-    expect(mockGuide.isOpen).toBe(false)
+    await renderHost({})
+    await act(async () => guide.openPack())
+    expect(shown).toBeNull()
   })
+})
+
+it("draws every set of cards in the pack's own dialog, where it has one", async () => {
+  const PackDialog = jest.fn((_props: DialogProps) => null)
+  await renderHost({ guide: PACK_GUIDE, HowToPlay: PackDialog as never })
+  await act(async () => guide.openPack())
+
+  expect(PackDialog.mock.lastCall![0]).toEqual(expect.objectContaining({ visible: true, steps: [{ title: 'Tap to Play' }] }))
+  expect(shown).toBeNull()
 })

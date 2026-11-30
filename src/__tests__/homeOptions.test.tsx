@@ -18,7 +18,7 @@ import type { GameRulesProps, PackDefinition } from '../types'
 // auto-paper's fading scroller and the corner buttons, which record what they're handed.
 
 let mockWindow = { width: 402, height: 874 }
-const mockGuide = { openFirstTime: jest.fn((_id: string, next: () => void) => next()), openFor: jest.fn(), openPack: jest.fn(), autoShowPack: jest.fn() }
+const mockGuide = { openFirstTime: jest.fn((_id: string, next: () => void) => next()), openFor: jest.fn(), openPack: jest.fn() }
 const mockSettings = jest.fn((_props: { onShowHowToPlay?: () => void }) => null)
 const mockPicker = jest.fn()
 const mockIconColors: Record<string, string> = {}
@@ -88,14 +88,9 @@ beforeEach(() => {
 })
 
 describe("a pack's own How to Play on Home", () => {
-  it('shows by itself as Home opens, but never over a game a cold launch resumes', async () => {
+  it('never shows by itself: it opens over the first game started (startGuide.test.tsx)', async () => {
     await renderHome({ guide: { version: 1, selectVersionSeen: () => 0, markSeen: () => ({ type: 'seen' }), getSteps: () => [] } })
-    expect(mockGuide.autoShowPack).toHaveBeenCalledTimes(1)
-
-    mockGuide.autoShowPack.mockClear()
-    await renderHome({ guide: { version: 1, selectVersionSeen: () => 0, markSeen: () => ({ type: 'seen' }), getSteps: () => [] }, games: [standInGame('klondike', { resumable: true })] }, 'klondike')
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/play/[game]', params: { game: 'klondike' } })
-    expect(mockGuide.autoShowPack).not.toHaveBeenCalled()
+    expect(mockGuide.openPack).not.toHaveBeenCalled()
   })
 
   it("is Home's Settings How to Play row, where the pack has one", async () => {

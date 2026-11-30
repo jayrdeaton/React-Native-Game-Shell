@@ -98,7 +98,7 @@ step 3's additions.
 | `navigation.ts` | `safeBack`, `@rific/core`'s with expo-router's `router` injected at import. |
 | `routes.ts` | The shell's own hrefs (`playHref`, `loadoutHref`, `STATS_HREF`, `PROFILES_HREF`), as plain `Href`s. Internal. |
 | `splashGate.ts` | The shell's four splash gates: `theme`, `fonts`, `profiles`, and `screen` (the stack's first screen is mounted). Internal. |
-| `components/` | `Providers` (Redux, PersistGate, Edge Guard, feedback-press with the UI sounds, Keep Awake), `Theme` (auto-paper's Provider over the `theme` key), `Fonts`, `GuideHost`/`useGameGuide` (each game's How to Play), `SettingsDialog`, `OpponentPicker`, `UpdateDialog`, `imageGameIcon`. |
+| `components/` | `Providers` (Redux, PersistGate, Edge Guard, feedback-press with the UI sounds, Keep Awake), `Theme` (auto-paper's Provider over the `theme` key), `Fonts`, `GuideHost`/`useGameGuide` (How to Play from Home and the loadouts), `StartGuide`/`useGuideCovering` (over a board, see "How to Play over the board"), `GuideCards` (one set of cards, internal), `SettingsDialog`, `OpponentPicker`, `UpdateDialog`, `imageGameIcon`. |
 | `hooks/` | `useActiveRound`, `useAppSettings`, `useOpponent`, `useProfiles`/`ProfilesProvider`, `useSeatColors`, `useLastActiveGame`/`LastActiveGameProvider` (the resume, internal), `useFrozenWhileHidden`. |
 | `redux/` | `createPackStore`, `createShellReducers`/`ShellState`, and the shell's slices (`appSettings`, `liveplay`, `opponent`, `profileSelection`, `seatColors`, and `lastActiveGame` in a pack with a resumable game), `createGameGuideSlice`, `onProfileRemoved`/`forgetProfileAchievements`. |
 | `screens/` | `HomeScreen` (and `homeLayout.ts`, its tiles' geometry), `LoadoutScreen` (with `LoadoutRoute` and `PlayRoute` in `GameRoute.tsx`), `ProfilesRoute`, `EditProfileRoute`, `StatsScreen`. |
@@ -234,7 +234,7 @@ same screens, but for six fixes Solitaire had already made to the same screens, 
   `seatTheme(seatColors, appearance === 'dark')`. `previewColor` is mounted as `ProfileColorProvider`
   inside the theme, and Home hands it to seat 1's button (`color`, `colorSection.previewValue`) and the
   stats screen's player rows, which don't read the provider.
-- **The pack's guide (item 6).** `GuideHost` shows one subject at a time, the pack's (`__pack__`) or a
+- **The pack's guide (item 6; over the board since 2026-11-30, see "How to Play over the board", so `autoShowPack` is gone).** `GuideHost` shows one subject at a time, the pack's (`__pack__`) or a
   game's. Home's `autoShowPack()` runs from an effect above the resume `Redirect`, so it never opens over
   a game a cold launch is dropping into; once per session, like hud's `useAutoShowGuide`, which reads
   whichever subject is current and so couldn't be used. **`GameDefinition.guide` stays required**: the
@@ -544,7 +544,7 @@ plus what jest-expo needs (`expo`, `jest-expo`, `@react-native/jest-preset`, `@b
   since 0.3.1 the root following the app's theme, light and dark: the status bar's style, the root
   background and the navigation theme's background, and the pack's style winning over the shell's),
   `feedbackSounds` (the real `Providers`: the shell's two wavs or the pack's), `seatTheme`
-  (`useSeatColors` with and without one), `packGuide` (the real `GuideHost`: shown once per session while
+  (`useSeatColors` with and without one), `startGuide` (How to Play over a board, under the real `PlayRoute`), `packGuide` (the real `GuideHost`: shown once per session while
   unseen, marked seen on close, `openPack`, games without cards and with them), `homeOptions` (rules
   sheets, seat 1's labels and color preview, the pack's guide on Home and in Settings, the press-away
   overlay's place in both layouts, closing on a turn, the fading scrollers, a backdrop), `statsOptions`
@@ -736,3 +736,17 @@ Jay, in CardTastic: its Stats screen was slow to open. On his LG Stylo 6 it took
 - **In the shell rather than hud** (where it was first written): `AchievementCatalogSection` could use it too, but hud's working tree held another session's unreleased four-player work that day. Every per-game achievement list is staged a game at a time through the screen anyway.
 - **Tests:** `staged.test.tsx` (the parts as they come, the two frames, nothing rendered twice, nested and empty children, a new key, what's pending cancelled, no idle callbacks) and `statsOptions.test.tsx`' "the games' sections". Suites about anything else stand `Staged` in with its children, or its frames land outside `act`.
 - **Release:** a minor (0.22.0): a new export.
+
+## How to Play over the board (2026-11-30, released in 0.23.0)
+
+Jay, told where each app opens its first-time cards, on HexFleet's (over the board at the start): "is the only one that has it right then imo". Then, asked which way a card should face in a 2 Player match face to face: "Ugh I hadn't considered this. Maybe they should be on the loadout screen afterall for those games... I just meant pucktastic and dueltastic. I'm on the fence now. I'm waffling". So it's a choice per game, off by default, and **DuelTastic and PuckTastic are unchanged** (the tile's first tap) until Jay decides.
+
+- **`GameGuide.atStart`** opens a game's cards over its board the first time it's started (`StartGuide`, around the play screen in `PlayRoute`), 0.7 s after it comes up (`GUIDE_DELAY_MS`, HexFleet's), however the player got there. `openFirstTime` goes straight on for such a game. CardTastic's nine table games and AlphaTastic's four set it.
+- **The pack's own cards** (`PackDefinition.guide`) open the same way, over the first game started that has none of its own (CardTastic's solitaire games; Jay's pick), where they opened on Home's first launch. `autoShowPack` is gone, and Home opens no cards by itself. Home's Settings still replays them.
+- **`useGuideCovering()`** is true from the play screen's first frame until the cards are closed. The game ORs it into whatever holds it under its Settings. The shell holds nothing itself, so a game that sets `atStart` without reading it plays on under the cards.
+- **`<PlayRoute guide={false} />`** opens none over that play and holds nothing: a CardTastic Daily Deal's seconds are the server's and count from the tap that started it. They stay unseen, for the next ordinary deal.
+- **Upright, one card,** as Quit Match?, Paused and Settings are over a match (the packs' `uprightDialogs` tests). hud's `useAutoShowGuide` comment gives the other view: Home is the one screen with a single reader.
+- **hud's `GuideProvider` is gone from here**: closing it always marked the cards seen, so leaving a game with them up couldn't count as nothing seen, and one provider couldn't draw a pack's own dialog. `GuideCards` draws hud's `HowToPlayDialog` (or `PackDefinition.HowToPlay`, AlphaTastic's) itself; `GuideHost` mounts it only while it's open. hud's `useGuide()` therefore reads closed under the shell; nothing in the packs read it.
+- **Labyrinth, DragonHoard and HellFleet** are on older shells. Their guides have no `atStart`, so nothing moves for them when they update.
+- **Tests:** `startGuide` (the real `PlayRoute`: the delay, the hold from the first frame, finish and skip, a game on its tile's tap, the pack's, a play turned off, leaving early and late, unfocused, no route) and `packGuide` (tile tap, replays, the pack's dialog). **Checked live** in the web preview, sound off (375x667): CardTastic's Home with no cards on a fresh install, Klondike's deal with the pack's cards over it, a resumed Klondike, a Daily and Golf, Speed against the CPU (nothing played in 11 s under the cards, then playing), War; AlphaTastic's Hangman (typing ignored until closed), a Cryptogram Pass & Play turn card waiting for them, and a replay from the setup page in the pack's dialog. Not on a device.
+- **Release:** a minor (0.23.0): a new hook, option, prop and pack field, and `autoShowPack` gone from `useGameGuide()`.

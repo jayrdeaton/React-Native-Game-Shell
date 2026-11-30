@@ -43,7 +43,7 @@ package ecosystem, on [`@tastic/hud`](https://github.com/jayrdeaton/react-native
   kept per player), `createGameStats` (its stats and achievements), `createGameGuideSlice` (which
   version of its How to Play a player has seen), `onProfileRemoved` (forget a deleted profile),
   `usePack` and `usePackGame`, `useActiveRound`, `useProfiles`, `useSeatColors`, `useOpponent`,
-  `useAppSettings`, `useGameGuide`, `useAtComputer`, `roundModeFor`, `humanSeatsFor`, `seatTwoFor`,
+  `useAppSettings`, `useGameGuide`, `useGuideCovering`, `useAtComputer`, `roundModeFor`, `humanSeatsFor`, `seatTwoFor`,
   `MatchChips`, `SettingsDialog`, `safeBack`, `useBackBlock` (Android's and the browser's back
   mid-match open Quit Match?), `Staged` (a long page a few parts at a time) and `imageGameIcon` (see [Hooks and helpers](#hooks-and-helpers)).
 
@@ -136,7 +136,8 @@ PuckTastic and DuelTastic draw what they always did:
 | `edgeGuard?` | `false` leaves Edge Guard out of Settings (no edge controls, no Edge Guard plugin), and out of the play screens' options on Android. |
 | `seatTheme?` | `(colors, dark) => ({ color, harmony })`: the theme the seats' colors make (a muted seed from seat 1's color), applied whenever they or dark mode change and as a fresh install's theme, in place of a triad of the raw colors. With it, `useSeatColors` reads each seat's color from where it's remembered (`seatColors`) rather than from the theme. |
 | `previewColor?` | `(hex, dark) => string`: how every profile color is drawn (the seat buttons and their swatches on Home and in the loadouts, a loadout's Ready button and seat controls, each `ProfileChip`), mounted as `@tastic/profile`'s `ProfileColorProvider`. Saved colors stay as picked. |
-| `guide?` | The pack's own How to Play (`PackGuide`: `version`, `selectVersionSeen`, `markSeen`, `getSteps({ touch })`), for cards that teach every game at once: shown on Home's first launch (never while a cold launch resumes a game), replayed from Home's Settings, never in a play screen. Its seen version is a key of the pack's own. |
+| `guide?` | The pack's own How to Play (`PackGuide`: `version`, `selectVersionSeen`, `markSeen`, `getSteps({ touch })`), for cards that teach every game with none of its own at once: shown over the board the first time any of those games is started (0.23.0; on Home's first launch before), and replayed from Home's Settings. Each of those games' play screens holds while `useGuideCovering()` is true (see [How to Play](#how-to-play)). Its seen version is a key of the pack's own. |
+| `HowToPlay?` | The dialog every set of How to Play cards is drawn in (hud's `HowToPlayDialogProps`), in place of hud's `HowToPlayDialog`: a pack's own around it, such as a theme that keeps its titles readable (0.23.0). |
 | `guestLabel?`, `nullLabel?` | Seat 1's button on Home and in every loadout: the chip's label for a guest (default `'P1'`) and the guest row's in its menu. A 2 Player loadout's seat 2 button takes the same two (its guest default `'P2'`). |
 | `guestStats?` | The stats screen keeps a guest's stats under `GUEST_PLAYER_ID` (`'guest'`): a Guest entry between Everyone and the profiles once a profile exists, and the screen opens on seat 1's player. Without it the screen opens on Everyone, where guests count. |
 | `useStatsPlayer?` | A hook returning the profile id the stats screen opens on, for a pack that keeps its own idea of who is playing (AlphaTastic's active player). Null, or an id not on the roster, opens on Everyone. Takes precedence over `guestStats`' opening on seat 1. |
@@ -167,14 +168,14 @@ What a game can leave out or add, each optional, so a two-seat game sets none of
 | --- | --- |
 | no `seatTwo` (nor `sideBySideWhenWide`) | A game for one player: its loadout has no opponent button, every round is solo (`useActiveRound` falls back to `'solo'`), and its How to Play describes a solo round. |
 | no `'cpu'` in `seatTwo` | A game with no CPU, such as `['nobody', 'person']`. Seat 2's saved choice is the whole pack's and starts on the CPU, so `seatTwoFor` reads a choice a game doesn't offer as the CPU where it has one, and as its first choice where it has none: a fresh install opens this game's loadout on that choice, its How to Play describes it, and `useActiveRound` falls back to it. The saved choice only changes when player 1 picks another. |
-| no `useLoadout` | Nothing to set up first: Home opens its play screen straight away, after its How to Play the first time, and a link to its loadout plays it. Its rule variants go in its play screen's Settings: `<SettingsDialog>` takes `children`. |
+| no `useLoadout` | Nothing to set up first: Home opens its play screen straight away, after its How to Play the first time (where that isn't over its board), and a link to its loadout plays it. Its rule variants go in its play screen's Settings: `<SettingsDialog>` takes `children`. |
 | no `cpuDifficulty` (in `GameLoadout`) | A CPU with no levels: player 1's opponent menu offers one plain CPU. |
 | `resumable` | A cold launch drops the player back into its play screen if they left the app there rather than backing out of it, with its loadout (when it has one) and Home beneath it, as if they'd walked there, so every way back is a pop. The shell remembers only which game (`lastActiveGame`); the game saves and restores its own board. |
 | `Preview` | Drawn on Home in place of the icon (`GamePreviewProps`: `width`, `height`, the seats' colors, `dark`), in a box of `PREVIEW_ASPECT` (360:200), a frame after Home first paints. While any game has one, Home shows tiles: rows upright, and on a wide screen a grid beside the hero and seat 1's button. A game without one keeps its icon. |
 | no `icon` | Only with a `Preview`, which Home draws in its place. |
 | no `Provider` | A game whose stats live in the pack's own `Provider`. |
 | no `AchievementList`, no `resetStats` | A game whose achievements are in the pack's one list, and whose stats the pack resets (`PackDefinition.AchievementList`, `resetStats`). |
-| no `guide` (`GuidelessGameDefinition`) | A game the pack's own `guide` teaches: its tile opens without cards the first time. A `GameDefinition` keeps `guide` required, so a pack's code that reads its games' cards keeps compiling; `PackDefinition.games` takes either (`PackGameDefinition`). |
+| no `guide` (`GuidelessGameDefinition`) | A game the pack's own `guide` teaches: its tile opens without cards, and the pack's open over its board the first time any such game is started. A `GameDefinition` keeps `guide` required, so a pack's code that reads its games' cards keeps compiling; `PackDefinition.games` takes either (`PackGameDefinition`). |
 | `Rules` | Its tile's rules button opens this sheet (`GameRulesProps`: `visible`, `onDismiss`) in place of its How to Play. It portals into a host inside Home's frame, so it's laid out against Home's safe area. |
 | `keepStatusBar` | Its play screen keeps the status bar. Unset, every play screen hides it for the whole round. |
 
@@ -199,7 +200,8 @@ A game's `guide` (`GameGuide`) builds its How to Play cards from the live settin
 `selectVersionSeen(state)` and `markSeen(version)` (from `createGameGuideSlice`), `selectInput(state)`
 (the settings the cards read, as a flat object, compared shallowly) and `getSteps(input, { touch,
 mode })`, hud's `GuideStep`s for a touch-first device or not and the round (`RoundMode`) seat 2's
-saved choice makes in this game (`seatTwoFor`).
+saved choice makes in this game (`seatTwoFor`). `atStart` (optional) opens them over the board
+instead of on the tile's first tap (see [How to Play](#how-to-play)).
 
 ### `createPackStore`
 
@@ -291,10 +293,12 @@ actions and defaults are exported for a pack's own code and its tests.
 - `useAppSettings()`: `{ settings, setSettings(patch) }`, the pack-wide settings (`AppSettings`). A
   patch changes only the fields it names.
 - `useGameGuide()`: How to Play. `openFirstTime(gameId, next)` shows a game's cards if this player
-  hasn't finished or skipped this version, then runs `next` once they close (at once otherwise);
-  `openFor(gameId)` shows them now; `openPack()` shows the pack's own `guide`; `autoShowPack()` shows
-  it once per session while unseen (Home's first launch). A game with no cards of its own opens
-  nothing.
+  hasn't finished or skipped this version, then runs `next` once they close (at once otherwise, and
+  for a game whose cards open over its board); `openFor(gameId)` shows them now; `openPack()` shows
+  the pack's own `guide`. A game with no cards of its own opens nothing.
+- `useGuideCovering()`: true from a play screen's first frame until its How to Play cards are closed,
+  the first time the game is started, in a game whose cards open over its board (see [How to
+  Play](#how-to-play)); false everywhere else.
 - `useAtComputer()`: true on the web without a touch-first screen (`@tastic/core`'s
   `useIsTouchPrimaryDevice`), where `sideBySideAtComputer` and `MatchChips` see a computer.
 - `roundModeFor(seatTwo)`: `'cpu'` is `'vsCpu'`, `'person'` `'twoPlayer'` and `'nobody'` `'solo'`.
@@ -307,6 +311,37 @@ actions and defaults are exported for a pack's own code and its tests.
   screen's own rows). The pack's `useSettingsRules` goes above the shell's rows, and `children` and
   then the pack's `SettingsSections` under them.
 - `safeBack()`: back, or Home (`/`) where there's nothing to go back to.
+
+### How to Play
+
+A game's cards open by themselves once for each version, in one of two places:
+
+- **On its tile's first tap on Home**, before its loadout (the default). Home has one reader, before
+  anyone is seated, so it suits a game two people play face to face on one phone, and nothing in the
+  game has to wait.
+- **Over its board, the first time it's started** (0.23.0): a `guide` with `atStart: true`, or a game
+  with no cards of its own in a pack with a `guide`. They come up 0.7 seconds after the board
+  (`PlayRoute`), however the player got there: Ready, a link, a relaunch into the board. The card is
+  upright, as Quit Match?, Paused and Settings are over a match. Leaving before they're closed counts
+  as nothing seen.
+
+Over a board the game has to hold itself: `useGuideCovering()` is true from the play screen's first
+frame until the cards are closed, and whatever stops the game under its Settings stops for it too (its
+clock, its countdown, its CPU, its input, any card of its own such as a hand-off).
+
+```tsx
+import { useGuideCovering } from '@tastic/shell'
+
+const covered = useGuideCovering()
+const paused = settingsOpen || confirmVisible || backgroundPaused || covered
+```
+
+`<PlayRoute guide={false} />` opens none over a play whose clock can't be held (CardTastic's Daily
+Deals, timed by the server from the tap that starts one): they stay unseen, for the next play.
+
+Either way they replay from the tile's rules button (in a game without `Rules`) and its loadout's
+Settings, and the pack's own from Home's Settings; finishing or skipping a replay counts as having seen
+them.
 
 ### On every pack (0.2.0)
 

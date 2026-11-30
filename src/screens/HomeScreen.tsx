@@ -24,18 +24,16 @@ import { HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_TILE_PADDING, HOME_TOP_B
 // pack as a row in a fixed order, Solitaire's list: each game on its own well, its small app icon
 // (or its preview, GameDefinition.Preview) beside its name and blurb. A tap opens that game's
 // loadout, or its play screen in a game without one, after its How to Play cards the first time it's
-// picked. Seat 2 is chosen in the loadout, from player 1's opponent button. A pack with tabs
-// (PackDefinition.homeTabs) shows one tab's games at a time, from a switch over the rows.
+// picked (a game whose cards open over its board goes straight in, GameGuide.atStart). Seat 2 is chosen in
+// the loadout, from player 1's opponent button. A pack with tabs (PackDefinition.homeTabs) shows one tab's
+// games at a time, from a switch over the rows.
 //
 // A cold launch that finds the player left the app inside a resumable game's play screen
 // (GameDefinition.resumable) goes straight back there instead, before the menu ever paints, with the
-// game's setup screen and this Home beneath it (useResume). The
-// pack's own How to Play (PackDefinition.guide) shows by itself on a first launch, held back while
-// that launch is about to drop into a game: it must never open over a game in progress.
+// game's setup screen and this Home beneath it (useResume).
 export function HomeScreen() {
   const pack = usePack()
   const { consumeResumeGame } = useLastActiveGame()
-  const { autoShowPack } = useGameGuide()
   // A one-shot cold-launch decision, read exactly once at this instance's mount (see
   // hooks/useLastActiveGame.tsx), never a live value this screen re-renders from. Reading it live made
   // every Home in the stack swap its whole menu for a Redirect while a game was on top and rebuild it
@@ -45,9 +43,6 @@ export function HomeScreen() {
     const id = consumeResumeGame()
     return pack.games.find((g) => g.id === id && g.resumable) ?? null
   })
-  useEffect(() => {
-    if (!resumeGame) autoShowPack()
-  }, [resumeGame, autoShowPack])
   useResume(resumeGame)
   return useMenuShown(!!resumeGame) ? <HomeMenu /> : null
 }

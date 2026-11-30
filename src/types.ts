@@ -1,6 +1,6 @@
 import type { ThemeAppearance, ThemeSettings } from '@rific/auto-paper'
 import type { AlignResult, PopoverHost } from '@tastic/hud/chrome'
-import type { GuideStep } from '@tastic/hud/guide'
+import type { GuideStep, HowToPlayDialogProps } from '@tastic/hud/guide'
 import type { MenuOption } from '@tastic/hud/lobby'
 import type { Profile } from '@tastic/profile'
 import type { FontSource } from 'expo-font'
@@ -117,6 +117,10 @@ export interface GameGuide {
   // Returns a value compared with shallowEqual, so keep it a flat object of the settings read.
   selectInput: (state: ShellState) => object
   getSteps: (input: object, context: { touch: boolean; mode: RoundMode }) => GuideStep[]
+  // The cards open over the board the first time the game is started, however the player got there, in
+  // place of its tile's first tap on Home. Only for a game whose play screen holds while useGuideCovering()
+  // is true: the cards come up over a board that's already there, its clock and its CPU with it.
+  atStart?: boolean
 }
 
 // A game's icon on Home, drawn in the seats' colors (seat 1's from Home's button, seat 2's from
@@ -141,8 +145,9 @@ export interface GamePreviewProps {
   dark: boolean
 }
 
-// The pack's own How to Play (PackDefinition.guide): cards that teach every game in the pack at once,
-// shown on Home's first launch and replayed from Home's Settings. Its seen version is a key of the
+// The pack's own How to Play (PackDefinition.guide): cards that teach every game with none of its own at
+// once, shown over the board the first time any of them is started and replayed from Home's Settings. Each
+// of those games' play screens holds while useGuideCovering() is true. Its seen version is a key of the
 // pack's own (hud's createGuideSlice), so a pack keeps whatever it already saved.
 export interface PackGuide {
   version: number
@@ -191,8 +196,8 @@ export interface GameDefinition {
   // a game whose stats live in the pack's own (PackDefinition.Provider).
   Provider?: ComponentType<{ children: ReactNode }>
   // Left out by a game with nothing to set up before it starts: Home opens its play screen
-  // straight away (after its How to Play the first time), and its rule variants are rows in its
-  // play screen's own Settings (SettingsDialog's children).
+  // straight away (after its How to Play the first time, where that isn't over its board), and its rule
+  // variants are rows in its play screen's own Settings (SettingsDialog's children).
   useLoadout?: (mode: RoundMode) => GameLoadout
   PlayScreen: ComponentType
   // A cold launch drops the player back into this game's play screen if that's where they left the
@@ -211,15 +216,16 @@ export interface GameDefinition {
   // Clears the game's stats and achievements (the stats screen's Reset). Left out by a game whose stats
   // the pack resets itself (PackDefinition.resetStats).
   resetStats?: () => Action
-  // The game's own How to Play cards: shown the first time its tile is picked, and from its rules
-  // button and its loadout's Settings.
+  // The game's own How to Play cards: shown the first time its tile is picked, or over its board the first
+  // time it's started (GameGuide.atStart), and from its rules button and its loadout's Settings.
   guide: GameGuide
   // The rules sheet its tile's rules button opens, in place of its How to Play cards.
   Rules?: ComponentType<GameRulesProps>
 }
 
-// A game with no How to Play cards of its own, taught by the pack's own (PackDefinition.guide): its
-// tile opens without cards the first time, and its rules button shows its Rules or nothing. Its own type
+// A game with no How to Play cards of its own, taught by the pack's own (PackDefinition.guide): those open
+// over its board the first time any such game is started, its tile opens without cards, and its rules
+// button shows its Rules or nothing. Its own type
 // rather than an optional `guide` on GameDefinition, so a pack's code that reads its own games' cards
 // (DuelTastic's packGuides test) keeps compiling.
 export type GuidelessGameDefinition = Omit<GameDefinition, 'guide'> & { guide?: undefined }
@@ -376,9 +382,12 @@ export interface PackDefinition {
   // swatches, a loadout's Ready button, each ProfileChip): mounted as @tastic/profile's
   // ProfileColorProvider. The saved colors stay as picked.
   previewColor?: (hex: string, dark: boolean) => string
-  // The pack's own How to Play: shown on Home's first launch (held back while a cold launch resumes a
-  // game) and from Home's Settings, never in a play screen.
+  // The pack's own How to Play: shown over the board the first time a game with no cards of its own is
+  // started, and from Home's Settings.
   guide?: PackGuide
+  // The dialog every set of How to Play cards is drawn in, in place of hud's HowToPlayDialog: a pack's own
+  // around it (a theme that keeps its titles readable).
+  HowToPlay?: ComponentType<HowToPlayDialogProps>
   // Seat 1's button, on Home and in every loadout: the chip's label for a guest (default 'P1') and the
   // guest row's in its menu (default @tastic/profile's). A 2 Player loadout's seat 2 button takes the
   // same two, its guest label defaulting to 'P2'.
