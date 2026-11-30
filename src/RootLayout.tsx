@@ -7,7 +7,7 @@ import { DialogHeaderStyleProvider, LetteringProvider, ScreenFrame } from '@tast
 import { ProfileColorProvider } from '@tastic/profile'
 import * as Haptics from 'expo-haptics'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router'
-import { ReactNode, useCallback, useMemo } from 'react'
+import { ReactNode, useCallback, useMemo, useRef } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import * as RNPaper from 'react-native-paper'
@@ -25,7 +25,7 @@ import { LastActiveGameProvider } from './hooks/useLastActiveGame'
 import { ProfilesProvider, useProfiles } from './hooks/useProfiles'
 import { PackProvider, usePack } from './PackContext'
 import type { PackStore } from './redux/createPackStore'
-import { SplashGate } from './splashGate'
+import { markSplashReady, SplashGate } from './splashGate'
 import type { PackDefinition, PackGameDefinition } from './types'
 
 // The pack's root: every provider the shell needs, the pack's games' own providers, and the stack.
@@ -82,8 +82,24 @@ const TRANSPARENT_CONTENT = { backgroundColor: 'transparent' }
 // empty object without them.
 const noScreenOptions = () => ({})
 
+// Holds the splash until the stack's first screen is on the glass. The other gates open in the very commit
+// that starts mounting the stack, and on a slow phone React Native draws that commit a second or more later:
+// the splash faded to the theme's plain background and the first screen landed on it after 1 to 1.4 s (an LG
+// Stylo 6, CardTastic). The stack's layout comes with that commit, whatever screen it opens on, and by the
+// second frame after it Android has mounted it (nothing under a held splash is drawn), so the splash fades
+// straight to the screen.
+function useFirstScreenGate() {
+  const marked = useRef(false)
+  return useCallback(() => {
+    if (marked.current) return
+    marked.current = true
+    requestAnimationFrame(() => requestAnimationFrame(() => markSplashReady('screen')))
+  }, [])
+}
+
 function AppStack() {
   const pack = usePack()
+  const onFirstLayout = useFirstScreenGate()
   const { Backdrop } = pack
   const { dark } = useAutoPaperTheme()
   // Over a backdrop the root stays dark whatever the mode: a backdrop is a dark table (the felt), and a
@@ -114,19 +130,15 @@ function AppStack() {
     const base = darkRoot ? DarkTheme : DefaultTheme
     return { ...base, colors: { ...base.colors, background: navigationBackground } }
   }, [darkRoot, navigationBackground])
-  const stack = (
-    <NavigationThemeProvider value={navigationTheme}>
-      <Stack screenOptions={{ ...rootBackground, statusBarStyle, ...REPLACE_AS_BACK, ...backdropOptions, ...packOptions }}>
-        <Stack.Screen name='index' />
-        <Stack.Screen name='play/[game]' options={playOptions} />
-      </Stack>
-    </NavigationThemeProvider>
-  )
-  if (!Backdrop) return stack
   return (
-    <View style={styles.root}>
-      <Backdrop />
-      {stack}
+    <View style={styles.root} onLayout={onFirstLayout}>
+      {Backdrop && <Backdrop />}
+      <NavigationThemeProvider value={navigationTheme}>
+        <Stack screenOptions={{ ...rootBackground, statusBarStyle, ...REPLACE_AS_BACK, ...backdropOptions, ...packOptions }}>
+          <Stack.Screen name='index' />
+          <Stack.Screen name='play/[game]' options={playOptions} />
+        </Stack>
+      </NavigationThemeProvider>
     </View>
   )
 }

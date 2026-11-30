@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { Platform, ScrollView, StyleSheet, View } from 'react-native'
 
-import { HomeScreen } from '../screens/HomeScreen'
+import { HomeScreen, OTHER_PANES_DELAY_MS, OTHER_PANES_STEP_MS } from '../screens/HomeScreen'
 import { shellWrapper, standInGame, standInPack, standInStore } from '../testUtils/pack'
 import type { HomeTab, PackDefinition, PackGameDefinition } from '../types'
 
@@ -15,11 +15,13 @@ import type { HomeTab, PackDefinition, PackGameDefinition } from '../types'
 let mockWindow = { width: 402, height: 874 }
 let mockFocused = true
 const mockTabs = jest.fn()
+// One object for good, as the real host's is: its callbacks reach the memoized lists.
+const mockGuide = { openFirstTime: jest.fn(), openFor: jest.fn(), openPack: jest.fn(), autoShowPack: jest.fn() }
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ ...mockWindow, scale: 1, fontScale: 1 }) }))
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }))
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }, useIsFocused: () => mockFocused, useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]) }))
-jest.mock('../components/GuideHost', () => ({ useGameGuide: () => ({ openFirstTime: jest.fn(), openFor: jest.fn(), openPack: jest.fn(), autoShowPack: jest.fn() }) }))
+jest.mock('../components/GuideHost', () => ({ useGameGuide: () => mockGuide }))
 jest.mock('../components/SettingsDialog', () => ({ SettingsDialog: () => null }))
 jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: [], lastSelected: { 1: null, 2: null }, selectProfile: jest.fn() }) }))
 jest.mock('../hooks/useSeatColors', () => ({ useSeatColors: () => ({ p1Color: '#2196f3', p2Color: '#f44336', handleP1ColorChange: jest.fn() }) }))
@@ -63,7 +65,7 @@ async function renderHome(overrides: Partial<PackDefinition> = {}, games: readon
   return render(<HomeScreen />, { wrapper: shellWrapper(pack, standInStore(pack)) })
 }
 
-// The games on screen, in order: a hidden one is out of the layout and out of a screen reader's way.
+// The games on screen, in order: a hidden tab's are out of a screen reader's way.
 const shown = () => screen.queryAllByRole('button').flatMap((button) => (/^Game \w+$/.test(button.props.accessibilityLabel) ? [button.props.accessibilityLabel] : []))
 const lastTabs = () => mockTabs.mock.lastCall![0]
 const pressTab = (label: string) => act(async () => fireEvent.press(screen.getByText(label)))
@@ -149,6 +151,113 @@ describe("a pack's tabs", () => {
 
     expect(lastTabs().value).toBe('Two Player')
     expect(shown()).toEqual(['Game ratslap'])
+  })
+})
+
+// A hidden tab stays mounted, so a switch makes no native views, and is memoized, so one renders no game:
+// in Solitaire a switch that did both froze a slow phone for 0.4 to 0.8 s.
+describe("the tab that isn't shown", () => {
+  const built = () => screen.queryAllByRole('button', { includeHiddenElements: true }).flatMap((button) => (/^Game \w+$/.test(button.props.accessibilityLabel) ? [button.props.accessibilityLabel] : []))
+  // The pane holding a game: the host view told whether a screen reader may read it.
+  const paneOf = (label: string) => {
+    let node = screen.getByLabelText(label, { includeHiddenElements: true })
+    while (node.props['aria-hidden'] === undefined && node.props.accessibilityElementsHidden === undefined) node = node.parent!
+    return node
+  }
+  const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms))
+
+  beforeEach(() => jest.useFakeTimers())
+  afterEach(() => {
+    jest.useRealTimers()
+    jest.restoreAllMocks()
+  })
+
+  it('is built once Home has been up a while, not with the first tab', async () => {
+    await renderHome({ homeTabs: TABS })
+    expect(built()).toEqual(['Game klondike', 'Game spider'])
+
+    await wait(OTHER_PANES_DELAY_MS - 1)
+    expect(built()).toEqual(['Game klondike', 'Game spider'])
+    await wait(1)
+    expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap'])
+    expect(shown()).toEqual(['Game klondike', 'Game spider'])
+  })
+
+  it('is built a game at a time, so Home never freezes over it', async () => {
+    await renderHome({ homeTabs: TABS }, [klondike, ratslap, spider, standInGame('war'), standInGame('speed')])
+
+    await wait(OTHER_PANES_DELAY_MS)
+    expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap'])
+    await wait(OTHER_PANES_STEP_MS)
+    expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap', 'Game war'])
+    await wait(OTHER_PANES_STEP_MS)
+    expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap', 'Game war', 'Game speed'])
+  })
+
+  it('is whole the moment it is picked, however far its building had got', async () => {
+    await renderHome({ homeTabs: TABS }, [klondike, ratslap, spider, standInGame('war'), standInGame('speed')])
+    await wait(OTHER_PANES_DELAY_MS)
+    await pressTab('Two Player')
+
+    expect(shown()).toEqual(['Game ratslap', 'Game war', 'Game speed'])
+  })
+
+  it('is built there and then when it is picked sooner, and the one left behind stays built', async () => {
+    await renderHome({ homeTabs: TABS })
+    await pressTab('Two Player')
+
+    expect(shown()).toEqual(['Game ratslap'])
+    expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap'])
+  })
+
+  it('waits while Home is covered (a launch back into a game)', async () => {
+    mockFocused = false
+    const view = await renderHome({ homeTabs: TABS })
+    await wait(OTHER_PANES_DELAY_MS * 2)
+    expect(built()).toEqual(['Game klondike', 'Game spider'])
+
+    mockFocused = true
+    await act(async () => view.rerender(<HomeScreen />))
+    await wait(OTHER_PANES_DELAY_MS)
+    expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap'])
+  })
+
+  it('is built at once on the web, whose static page names every game', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web')
+    await renderHome({ homeTabs: TABS })
+
+    expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap'])
+  })
+
+  it('is drawn at opacity 0 out of the layout, never display none, in a view of its own that takes no touches', async () => {
+    await renderHome({ homeTabs: TABS })
+    await wait(OTHER_PANES_DELAY_MS)
+
+    const hidden = paneOf('Game ratslap')
+    expect(StyleSheet.flatten(hidden.props.style)).toMatchObject({ opacity: 0, position: 'absolute', pointerEvents: 'none' })
+    expect(StyleSheet.flatten(hidden.props.style).display).toBeUndefined()
+    expect(hidden.props.collapsable).toBe(false)
+    const visible = StyleSheet.flatten(paneOf('Game klondike').props.style)
+    expect(visible.opacity).toBeUndefined()
+    expect(visible.position).toBeUndefined()
+  })
+
+  it('renders no game as the tabs switch, upright or wide', async () => {
+    for (const window of [PHONE, PHONE_SIDEWAYS]) {
+      mockWindow = window
+      const draws = jest.fn(() => <View />)
+      const view = await renderHome(
+        { homeTabs: TABS },
+        GAMES.map((game) => ({ ...game, Preview: draws }))
+      )
+      await wait(OTHER_PANES_DELAY_MS + GAMES.length * OTHER_PANES_STEP_MS)
+      expect(draws).toHaveBeenCalledTimes(GAMES.length)
+
+      await pressTab('Two Player')
+      await pressTab('Solitaire')
+      expect(draws).toHaveBeenCalledTimes(GAMES.length)
+      await view.unmount()
+    }
   })
 })
 

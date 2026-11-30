@@ -3,8 +3,8 @@ import { IconButton, Pressable } from '@rific/feedback-press'
 import { PressAwayOverlay, usePopoverHost, useWellColors, WELL_SHADOW } from '@tastic/hud/chrome'
 import { getProfilePickerContentSize, type Profile, ProfilePicker, type ProfilePickerColorSection } from '@tastic/profile'
 import { router, useFocusEffect, useIsFocused } from 'expo-router'
-import { type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, type AppStateStatus, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView, StyleSheet, View } from 'react-native'
+import { createContext, memo, type ReactNode, startTransition, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { AppState, type AppStateStatus, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Platform, type ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Icon, Portal, SegmentedButtons, Text } from 'react-native-paper'
 
 import { useGameGuide } from '../components/GuideHost'
@@ -17,7 +17,7 @@ import { useProfiles } from '../hooks/useProfiles'
 import { useSeatColors } from '../hooks/useSeatColors'
 import { usePack } from '../PackContext'
 import { loadoutHref, playHref, profilesHref, STATS_HREF } from '../routes'
-import type { HomeTab, PackGameDefinition } from '../types'
+import type { PackGameDefinition } from '../types'
 import { HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_TILE_PADDING, HOME_TOP_BAND, HOME_WIDE_PANE_GAP, PREVIEW_ASPECT, ROW_PREVIEW_WIDTH, useHomeLayout } from './homeLayout'
 
 // Home: who's playing (seat 1, the same seat 1 every loadout starts with), then every game in the
@@ -146,14 +146,19 @@ function HomeMenu() {
   const triggerStyle = useMemo(() => (pack.Backdrop ? [styles.pill, { backgroundColor: colors.surface }] : undefined), [pack.Backdrop, colors.surface])
 
   // The pack's tabs (PackDefinition.homeTabs): one tab's games at a time, the same switch as the stats
-  // screen's tabs (on the theme's surface over a backdrop). The other tabs' games stay mounted, hidden, so
-  // a switch draws nothing new (their previews are already there). The tab is Home's own state, kept while
-  // Home is covered, since Home stays mounted under every screen it opens.
+  // screen's tabs (on the theme's surface over a backdrop), each in its own pane (TabPane). The tab is
+  // Home's own state, kept while Home is covered, since Home stays mounted under every screen it opens.
   const tabs = pack.homeTabs && pack.homeTabs.length > 1 ? pack.homeTabs : null
   const [tabLabel, setTabLabel] = useState(() => tabs?.[0].label ?? null)
   const tab = tabs ? (tabs.find((t) => t.label === tabLabel) ?? tabs[0]) : null
   const tabButtons = useMemo(() => tabs?.map(({ label }) => ({ value: label, label, labelStyle: pack.labelStyle })) ?? [], [tabs, pack.labelStyle])
   const tabBar = tab && <SegmentedButtons value={tab.label} onValueChange={setTabLabel} buttons={tabButtons} theme={SEGMENT_THEME} style={[styles.tabs, pack.Backdrop && { backgroundColor: colors.surface }]} />
+  const panes = useMemo(() => (tabs ? tabs.map((t) => ({ key: t.label, games: pack.games.filter(t.includes) })) : [{ key: ALL_GAMES, games: pack.games }]), [tabs, pack.games])
+  const shownPane = tab?.label ?? ALL_GAMES
+  // One element for as long as nothing it shows changes: a hero is animated art (Solitaire's a fan of five
+  // cards), and Home's own state (a tab, a menu, a sheet) is never its business.
+  const { width: fitWidth, height: fitHeight } = layout.heroFit ?? NO_FIT
+  const hero = useMemo(() => <pack.HeroTitle words={pack.wordmark} color={fg} p1Color={p1Color} p2Color={p2Color} active={heroActive} fit={isWide && fitWidth !== undefined ? { width: fitWidth, height: fitHeight } : undefined} />, [pack, fg, p1Color, p2Color, heroActive, isWide, fitWidth, fitHeight])
   const columnClamp = useClampOnShrink()
   const gridClamp = useClampOnShrink()
 
@@ -188,47 +193,49 @@ function HomeMenu() {
       sheet renders inside it instead (see RulesHost). */}
       <View style={styles.frame}>
         <RulesHost enabled={pack.games.some((game) => game.Rules)}>
-          {isWide ? (
-            <>
-              {pressAway}
-              {/* Right pane: the game grid, scrolling on its own beside the left pane. The scroller runs
+          <PreviewsRevealed value={previewsRevealed}>
+            {isWide ? (
+              <>
+                {pressAway}
+                {/* Right pane: the game grid, scrolling on its own beside the left pane. The scroller runs
             to the frame's right edge and the cog's gutter is its content's padding, so a web scrollbar
             sits at the window's edge. Both scrollers fade out at an edge while there is more past it
             (auto-paper's FadingScrollView, a mask, so whatever is behind shows through). */}
-              <FadingScrollView {...(tab && gridClamp)} style={[styles.wideRightPane, { left: layout.paddingLeft + layout.leftPaneWidth + HOME_WIDE_PANE_GAP }]} contentContainerStyle={{ paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom, paddingRight: layout.paddingRight }}>
-                {tabBar && <View style={[styles.wideTabs, { width: layout.rightPaneWidth }]}>{tabBar}</View>}
-                <View style={[styles.grid, { width: layout.rightPaneWidth }]}>
-                  {pack.games.map((game) => (
-                    <GameTile key={game.id} game={game} hidden={isHidden(tab, game)} width={layout.tileWidth} previewWidth={layout.previewWidth} previewRevealed={previewsRevealed} dark={dark} p1Color={p1Color} p2Color={p2Color} onPress={() => openGame(game)} onRules={hasRules(game) ? () => openRules(game) : undefined} />
-                  ))}
-                </View>
-              </FadingScrollView>
-              {/* Left pane: the hero, then seat 1's button, centred as one group under the corner
+                <FadingScrollView {...(tab && gridClamp)} style={[styles.wideRightPane, { left: layout.paddingLeft + layout.leftPaneWidth + HOME_WIDE_PANE_GAP }]} contentContainerStyle={{ paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom, paddingRight: layout.paddingRight }}>
+                  {tabBar && <View style={[styles.wideTabs, { width: layout.rightPaneWidth }]}>{tabBar}</View>}
+                  <View style={{ width: layout.rightPaneWidth }}>
+                    <TabPanes panes={panes} shown={shownPane} buildOthers={isFocused} style={styles.grid}>
+                      {(games, built) => <GameGrid games={games} built={built} width={layout.tileWidth} previewWidth={layout.previewWidth} dark={dark} p1Color={p1Color} p2Color={p2Color} onOpen={openGame} onRules={openRules} />}
+                    </TabPanes>
+                  </View>
+                </FadingScrollView>
+                {/* Left pane: the hero, then seat 1's button, centred as one group under the corner
             buttons' band. A later sibling of the grid, lifted while seat 1's menu is open so the menu
             paints over the tiles. box-none: only its controls claim taps. */}
-              <View style={[styles.wideLeftPane, { left: layout.paddingLeft, width: layout.leftPaneWidth, paddingTop: HOME_TOP_BAND + insets.top, paddingBottom: 16 + insets.bottom }, pickerHost.openId !== null && styles.pickerOpen]}>
-                <pack.HeroTitle words={pack.wordmark} color={fg} p1Color={p1Color} p2Color={p2Color} active={heroActive} fit={layout.heroFit} />
-                {showPicker && <View style={styles.widePicker}>{picker}</View>}
-              </View>
-            </>
-          ) : (
-            <FadingScrollView {...(tab && columnClamp)} style={styles.scroll} contentContainerStyle={[styles.content, { paddingTop: 56 + insets.top, paddingBottom: 24 + insets.bottom, paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
-              {pressAway}
-              <pack.HeroTitle words={pack.wordmark} color={fg} p1Color={p1Color} p2Color={p2Color} active={heroActive} />
+                <View style={[styles.wideLeftPane, { left: layout.paddingLeft, width: layout.leftPaneWidth, paddingTop: HOME_TOP_BAND + insets.top, paddingBottom: 16 + insets.bottom }, pickerHost.openId !== null && styles.pickerOpen]}>
+                  {hero}
+                  {showPicker && <View style={styles.widePicker}>{picker}</View>}
+                </View>
+              </>
+            ) : (
+              <FadingScrollView {...(tab && columnClamp)} style={styles.scroll} contentContainerStyle={[styles.content, { paddingTop: 56 + insets.top, paddingBottom: 24 + insets.bottom, paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
+                {pressAway}
+                {hero}
 
-              {/* Who's playing: seat 1's button, the same one each loadout starts with. Lifted above the
+                {/* Who's playing: seat 1's button, the same one each loadout starts with. Lifted above the
             tiles while its menu is open, so the menu paints over them. */}
-              {showPicker && <View style={[styles.picker, pickerHost.openId !== null && styles.pickerOpen]}>{picker}</View>}
+                {showPicker && <View style={[styles.picker, pickerHost.openId !== null && styles.pickerOpen]}>{picker}</View>}
 
-              {tabBar && <View style={styles.listWidth}>{tabBar}</View>}
+                {tabBar && <View style={styles.listWidth}>{tabBar}</View>}
 
-              <View style={styles.list}>
-                {pack.games.map((game) => (
-                  <GameRow key={game.id} game={game} hidden={isHidden(tab, game)} dark={dark} p1Color={p1Color} p2Color={p2Color} previewRevealed={previewsRevealed} onPress={() => openGame(game)} onRules={hasRules(game) ? () => openRules(game) : undefined} />
-                ))}
-              </View>
-            </FadingScrollView>
-          )}
+                <View style={styles.listWidth}>
+                  <TabPanes panes={panes} shown={shownPane} buildOthers={isFocused} style={styles.list}>
+                    {(games, built) => <GameList games={games} built={built} dark={dark} p1Color={p1Color} p2Color={p2Color} onOpen={openGame} onRules={openRules} />}
+                  </TabPanes>
+                </View>
+              </FadingScrollView>
+            )}
+          </PreviewsRevealed>
 
           <IconButton icon='trophy' iconColor={fg} size={24} style={[styles.corner, { top: 8 + insets.top, left: 8 + insets.left }]} onPress={() => router.push(STATS_HREF)} accessibilityLabel='Stats & Achievements' />
           <IconButton icon='cog' iconColor={fg} size={24} style={[styles.corner, { top: 8 + insets.top, right: 8 + insets.right }]} onPress={() => setSettingsOpen(true)} accessibilityLabel='Settings' />
@@ -249,10 +256,82 @@ const SEAT_ONE_PICKER = 'home-p1'
 // No placement of the pack's own: hud places the menu itself.
 const noPickerAlign = () => undefined
 
-// A game the tab picked doesn't include: kept mounted, out of the layout and out of a screen reader's way.
-function isHidden(tab: HomeTab | null, game: PackGameDefinition): boolean {
-  return !!tab && !tab.includes(game)
+// The upright layout's hero has no box to fit.
+const NO_FIT: { width?: number; height: number } = { height: 0 }
+
+// The one pane's key in a pack without tabs.
+const ALL_GAMES = '__all__'
+
+interface TabPanesProps {
+  panes: readonly { key: string; games: readonly PackGameDefinition[] }[]
+  // The key of the one shown.
+  shown: string
+  // Home is on screen, so the others may be built.
+  buildOthers: boolean
+  // Each pane's own style: a list or a grid.
+  style: StyleProp<ViewStyle>
+  children: (games: readonly PackGameDefinition[], built: number) => ReactNode
 }
+
+// Every tab's games, one pane shown (a pack without tabs has the one pane). Its own component, so building
+// the others game by game renders nothing else of Home.
+function TabPanes({ panes, shown, buildOthers, style, children }: TabPanesProps) {
+  const mostGames = Math.max(...panes.map(({ games }) => games.length))
+  const builtGames = useBuiltGames(shown, mostGames, buildOthers && panes.length > 1)
+  return panes.map(({ key, games }) => {
+    const built = builtGames(key)
+    if (built === 0) return null
+    return (
+      <TabPane key={key} shown={key === shown} style={style}>
+        {children(games, built)}
+      </TabPane>
+    )
+  })
+}
+
+// How many of each tab's games are built: all of the one shown, and of every other none until Home has been
+// on screen for OTHER_PANES_DELAY_MS, then one more every OTHER_PANES_STEP_MS, each in a transition behind
+// anything the player does. Building every game at once held a launch up by a second and a half on a slow
+// phone (Solitaire's two-player tiles, on an LG Stylo 6), for games nobody had asked to see yet, and building
+// the other tab in one go froze Home for half a second just as it came up. A tab picked sooner is built there
+// and then, and stays built. The web builds them all at once, so a static export's page still names every game.
+function useBuiltGames(shown: string, total: number, buildOthers: boolean): (pane: string) => number {
+  const [picked, setPicked] = useState<readonly string[]>([shown])
+  if (!picked.includes(shown)) setPicked([...picked, shown])
+  const [others, setOthers] = useState(Platform.OS === 'web' ? total : 0)
+  const building = buildOthers && others < total
+  useEffect(() => {
+    if (!building) return
+    const id = setTimeout(() => startTransition(() => setOthers(others + 1)), others === 0 ? OTHER_PANES_DELAY_MS : OTHER_PANES_STEP_MS)
+    return () => clearTimeout(id)
+  }, [building, others])
+  return (pane) => (pane === shown || picked.includes(pane) ? total : others)
+}
+
+// How long Home is on screen before the other tabs are built: past a launch's own work (previews, the
+// hero's entrance), and before most players reach for another tab.
+export const OTHER_PANES_DELAY_MS = 1200
+// Between one game of the other tabs and the next, which leaves the phone more time idle than building.
+export const OTHER_PANES_STEP_MS = 150
+
+// One tab's games. A pane that isn't shown stays mounted, off the layout and out of a screen reader's way.
+// On a phone it's drawn at opacity 0 over the shown pane's place, never display: none: React Native doesn't
+// mount a display: none view's children at all, so every switch made one tab's native views afresh and
+// deleted the other's (a frame of 0.4 to 0.5 s on a slow phone). The web has no such cost, and display: none
+// also takes the hidden games out of the Tab key's way there. collapsable={false} keeps the pane one native
+// view whichever way it's styled; otherwise the change of opacity would flatten and rebuild what's in it.
+function TabPane({ shown, style, children }: { shown: boolean; style: StyleProp<ViewStyle>; children: ReactNode }) {
+  return (
+    <View collapsable={false} aria-hidden={!shown} style={[style, !shown && styles.paneHidden]}>
+      {children}
+    </View>
+  )
+}
+
+// Whether a game's preview may draw yet (see previewsRevealed). A context rather than a prop, so revealing
+// them draws the previews and nothing else of every row.
+const PreviewsRevealedContext = createContext(false)
+const PreviewsRevealed = PreviewsRevealedContext.Provider
 
 // iOS leaves a scroller's offset past the end when its content shrinks (React Native's own TODO, T190695447
 // in RCTScrollViewComponentView.mm), so a switch to a shorter tab while scrolled down would leave blank space
@@ -297,18 +376,31 @@ function RulesHost({ enabled, children }: { enabled: boolean; children: ReactNod
   return enabled ? <Portal.Host>{children}</Portal.Host> : <>{children}</>
 }
 
-interface GameRowProps {
-  game: PackGameDefinition
-  // Not in the tab picked (PackDefinition.homeTabs).
-  hidden: boolean
+interface GamesProps {
+  games: readonly PackGameDefinition[]
+  // How many of them are built so far (useBuiltGames).
+  built: number
   dark: boolean
   p1Color: string
   p2Color: string
-  // Whether Home has painted once, so a preview may draw (see previewsRevealed).
-  previewRevealed: boolean
-  onPress: () => void
-  // Undefined for a game with no rules sheet and no How to Play cards: no rules button.
-  onRules?: () => void
+  onOpen: (game: PackGameDefinition) => void
+  onRules: (game: PackGameDefinition) => void
+}
+
+// A pane's games as rows, or as tiles in the wide layout's grid. Memoized, and each row and tile too, so
+// switching tabs, opening the player menu, building one more game or anything else Home's own state holds
+// renders no other game: Home is every game in the pack, about a thousand components in Solitaire, and a
+// switch that rendered them all took 0.3 s of a slow phone's JS.
+const GameList = memo(function GameList({ games, built, ...rest }: GamesProps) {
+  return games.slice(0, built).map((game) => <GameRow key={game.id} game={game} {...rest} />)
+})
+
+const GameGrid = memo(function GameGrid({ games, built, ...rest }: GamesProps & { width: number; previewWidth: number }) {
+  return games.slice(0, built).map((game) => <GameTile key={game.id} game={game} {...rest} />)
+})
+
+interface GameRowProps extends Omit<GamesProps, 'games' | 'built'> {
+  game: PackGameDefinition
 }
 
 // One game on its own well: its icon at app-icon size (the art was drawn as an app icon), or its
@@ -317,16 +409,16 @@ interface GameRowProps {
 // How many lines a row's blurb may wrap to before it's cut off.
 export const ROW_BLURB_LINES = 3
 
-function GameRow({ game, hidden, dark, p1Color, p2Color, previewRevealed, onPress, onRules }: GameRowProps) {
+const GameRow = memo(function GameRow({ game, dark, p1Color, p2Color, onOpen, onRules }: GameRowProps) {
   const { titleStyle } = usePack()
   const well = useWellColors()
   const GameIcon = game.icon
   return (
     // The rules button sits beside the row's own button, laid over its end, not inside it: a button
     // inside a button is invalid on the web.
-    <View style={hidden ? styles.hidden : undefined}>
-      <Pressable onPress={onPress} style={[styles.row, { backgroundColor: well.bg }]} accessibilityRole='button' accessibilityLabel={game.title}>
-        {game.Preview ? <PreviewBox game={game} width={ROW_PREVIEW_WIDTH} revealed={previewRevealed} dark={dark} p1Color={p1Color} p2Color={p2Color} /> : <View style={[styles.rowIcon, { backgroundColor: dark ? ICON_DARK_BG : ICON_LIGHT_BG }]}>{GameIcon && <GameIcon size={ROW_ICON_SIZE} p1Color={p1Color} p2Color={p2Color} dark={dark} />}</View>}
+    <View>
+      <Pressable onPress={() => onOpen(game)} style={[styles.row, { backgroundColor: well.bg }]} accessibilityRole='button' accessibilityLabel={game.title}>
+        {game.Preview ? <PreviewBox game={game} width={ROW_PREVIEW_WIDTH} dark={dark} p1Color={p1Color} p2Color={p2Color} /> : <View style={[styles.rowIcon, { backgroundColor: dark ? ICON_DARK_BG : ICON_LIGHT_BG }]}>{GameIcon && <GameIcon size={ROW_ICON_SIZE} p1Color={p1Color} p2Color={p2Color} dark={dark} />}</View>}
         <View style={styles.rowText}>
           <Text variant='titleLarge' style={[styles.rowTitle, { color: well.fg }, titleStyle]} numberOfLines={1}>
             {game.title}
@@ -338,14 +430,14 @@ function GameRow({ game, hidden, dark, p1Color, p2Color, previewRevealed, onPres
           </Text>
         </View>
       </Pressable>
-      {onRules && (
-        <Pressable onPress={onRules} style={styles.rulesButton} hitSlop={12} accessibilityRole='button' accessibilityLabel={`${game.title} rules`}>
+      {hasRules(game) && (
+        <Pressable onPress={() => onRules(game)} style={styles.rulesButton} hitSlop={12} accessibilityRole='button' accessibilityLabel={`${game.title} rules`}>
           <Icon source='information-outline' size={22} color={well.fgMuted} />
         </Pressable>
       )}
     </View>
   )
-}
+})
 
 interface GameTileProps extends GameRowProps {
   width: number
@@ -355,13 +447,13 @@ interface GameTileProps extends GameRowProps {
 // One game in the wide layout's grid: the row turned on its side, its preview (or icon) on top and its
 // name and blurb under it, since a row needs ~290pt, more than a grid column beside the hero has. The
 // rules button floats over the preview's corner, beside the tile's button rather than inside it.
-function GameTile({ game, hidden, width, previewWidth, dark, p1Color, p2Color, previewRevealed, onPress, onRules }: GameTileProps) {
+const GameTile = memo(function GameTile({ game, width, previewWidth, dark, p1Color, p2Color, onOpen, onRules }: GameTileProps) {
   const { titleStyle } = usePack()
   const well = useWellColors()
   return (
-    <View style={[{ width }, hidden && styles.hidden]}>
-      <Pressable onPress={onPress} style={[styles.tile, { backgroundColor: well.bg }]} accessibilityRole='button' accessibilityLabel={game.title}>
-        <PreviewBox game={game} width={previewWidth} revealed={previewRevealed} dark={dark} p1Color={p1Color} p2Color={p2Color} />
+    <View style={{ width }}>
+      <Pressable onPress={() => onOpen(game)} style={[styles.tile, { backgroundColor: well.bg }]} accessibilityRole='button' accessibilityLabel={game.title}>
+        <PreviewBox game={game} width={previewWidth} dark={dark} p1Color={p1Color} p2Color={p2Color} />
         <Text variant='titleMedium' style={[styles.rowTitle, { color: well.fg }, titleStyle]} numberOfLines={1}>
           {game.title}
         </Text>
@@ -369,19 +461,18 @@ function GameTile({ game, hidden, width, previewWidth, dark, p1Color, p2Color, p
           {game.blurb}
         </Text>
       </Pressable>
-      {onRules && (
-        <Pressable onPress={onRules} style={styles.tileRulesButton} hitSlop={12} accessibilityRole='button' accessibilityLabel={`${game.title} rules`}>
+      {hasRules(game) && (
+        <Pressable onPress={() => onRules(game)} style={styles.tileRulesButton} hitSlop={12} accessibilityRole='button' accessibilityLabel={`${game.title} rules`}>
           <Icon source='information-outline' size={20} color='#FFFFFF' />
         </Pressable>
       )}
     </View>
   )
-}
+})
 
 interface PreviewBoxProps {
   game: PackGameDefinition
   width: number
-  revealed: boolean
   dark: boolean
   p1Color: string
   p2Color: string
@@ -389,7 +480,8 @@ interface PreviewBoxProps {
 
 // A box of the preview's shape (PREVIEW_ASPECT) holding the game's preview, once Home has painted, or
 // its icon centred where it has none (a tile in a pack where only some games have one).
-function PreviewBox({ game, width, revealed, dark, p1Color, p2Color }: PreviewBoxProps) {
+function PreviewBox({ game, width, dark, p1Color, p2Color }: PreviewBoxProps) {
+  const revealed = useContext(PreviewsRevealedContext)
   const height = Math.round(width / PREVIEW_ASPECT)
   const { Preview, icon: GameIcon } = game
   const iconSize = Math.min(height, ROW_ICON_SIZE)
@@ -434,21 +526,21 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: HOME_GRID_GAP
   },
-  // Out of the layout (a grid closes up around it) and hidden from screen readers.
-  hidden: {
-    display: 'none'
-  },
-  // Solitaire's list: one column, never wider than a phone's, centred on a wide screen.
+  // Solitaire's list: one column.
   list: {
-    gap: 14,
-    maxWidth: 480,
-    width: '100%'
+    gap: 14
   },
-  // The list's width, for the tabs over it.
+  // The list's width, and the tabs' over it: never wider than a phone's, centred on a wide screen.
   listWidth: {
     maxWidth: 480,
     width: '100%'
   },
+  // A tab's pane that isn't shown (TabPane): out of the layout, over the shown pane's place, drawing
+  // nothing.
+  paneHidden: Platform.select<ViewStyle>({
+    web: { display: 'none' },
+    default: { left: 0, opacity: 0, pointerEvents: 'none', position: 'absolute', right: 0, top: 0 }
+  })!,
   picker: {
     alignItems: 'center'
   },

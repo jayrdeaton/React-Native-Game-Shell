@@ -1,4 +1,5 @@
-import { render } from '@testing-library/react-native'
+import { soundActions } from '@rific/feedback-press'
+import { act, render } from '@testing-library/react-native'
 import type { ReactNode } from 'react'
 import type { Persistor } from 'redux-persist'
 
@@ -13,7 +14,7 @@ import type { FeedbackSounds, PackDefinition } from '../types'
 // provider passing their children through; feedback-press's bridge records the sounds it's handed.
 
 const mockBridge = jest.fn((_props: { sound?: FeedbackSounds }) => ({}))
-const mockAudioPool = jest.fn((_source: unknown) => () => {})
+const mockAudioPool = jest.fn((_source: unknown, _options?: { enabled?: boolean }) => () => {})
 
 jest.mock('redux-persist/integration/react', () => ({ PersistGate: ({ children }: { children: ReactNode }) => children }))
 jest.mock('@tastic/edge-guard', () => ({ useEdgeGestureGuard: () => {} }))
@@ -23,7 +24,7 @@ jest.mock('@rific/feedback-press', () => ({
   FeedbackPressProvider: ({ children }: { children: ReactNode }) => children,
   useFeedbackBridgeProps: (props: { sound?: FeedbackSounds }) => mockBridge(props)
 }))
-jest.mock('@rific/feedback-press/audio', () => ({ useAudioPool: (source: unknown) => mockAudioPool(source) }))
+jest.mock('@rific/feedback-press/audio', () => ({ useAudioPool: (source: unknown, options?: { enabled?: boolean }) => mockAudioPool(source, options) }))
 
 async function renderProviders(overrides: Partial<PackDefinition> = {}) {
   const pack = standInPack([standInGame('pong')], overrides)
@@ -36,6 +37,25 @@ async function renderProviders(overrides: Partial<PackDefinition> = {}) {
   )
   return mockBridge.mock.lastCall![0].sound!
 }
+
+// Every player costs a slow Android phone about 0.1 s of its launch, so none is made while sound is off.
+it('make no players while sound is off, and follow the setting', async () => {
+  const pack = standInPack([standInGame('pong')], {})
+  const store = standInStore(pack)
+  store.dispatch(soundActions.initialize({ enabled: false }))
+  await render(
+    <PackProvider pack={pack}>
+      <Providers store={store as never} persistor={{} as Persistor}>
+        {null}
+      </Providers>
+    </PackProvider>
+  )
+  expect(mockAudioPool.mock.calls.map(([, options]) => options)).toEqual([{ enabled: false }, { enabled: false }])
+
+  mockAudioPool.mockClear()
+  await act(async () => void store.dispatch(soundActions.initialize({ enabled: true })))
+  expect(mockAudioPool.mock.calls.slice(0, 2).map(([, options]) => options)).toEqual([{ enabled: true }, { enabled: true }])
+})
 
 beforeEach(() => {
   mockBridge.mockClear()

@@ -325,6 +325,6 @@ describe('a pack without previews', () => {
 
     expect(screen.getByTestId('icon-airhockey')).toBeTruthy()
     expect(screen.getByTestId('icon-boxhockey')).toBeTruthy()
-    expect(lastHeroProps()).not.toHaveProperty('fit')
+    expect(lastHeroProps().fit).toBeUndefined()
   })
 })

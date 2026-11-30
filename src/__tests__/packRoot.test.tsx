@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react-native'
+import { fireEvent, render, screen, within } from '@testing-library/react-native'
 import type { ReactNode } from 'react'
 import { Platform, Text, View } from 'react-native'
 import * as RNPaper from 'react-native-paper'
@@ -59,7 +59,8 @@ jest.mock('../components/Providers', () => {
 jest.mock('../components/Theme', () => ({ Theme: ({ children }: { children: ReactNode }) => children }))
 jest.mock('../components/GuideHost', () => ({ GuideHost: ({ children }: { children: ReactNode }) => children }))
 jest.mock('../components/UpdateDialog', () => ({ UpdateDialog: () => null }))
-jest.mock('../splashGate', () => ({ SplashGate: ({ children }: { children: ReactNode }) => children }))
+const mockMarkSplashReady = jest.fn()
+jest.mock('../splashGate', () => ({ markSplashReady: (gate: string) => mockMarkSplashReady(gate), SplashGate: ({ children }: { children: ReactNode }) => children }))
 jest.mock('../hooks/useProfiles', () => ({ ProfilesProvider: ({ children }: { children: ReactNode }) => children, useProfiles: () => ({ loaded: true, profiles: [], lastSelected: { 1: null, 2: null } }) }))
 jest.mock('@rific/auto-paper', () => ({ ...jest.requireActual('@rific/auto-paper'), useAutoPaperTheme: () => ({ dark: mockDark, colors: {} }) }))
 jest.mock('@rific/toaster', () => {
@@ -114,6 +115,44 @@ const playOptions = () => mockScreen.mock.calls.map(([props]) => props).find((pr
 beforeEach(() => {
   mockDark = false
   ;[mockStack, mockScreen, mockNavigationTheme, mockRootBackground, mockToastProvider, mockFrame, mockColorPreview, mockBaseSettings].forEach((mock) => mock.mockClear())
+})
+
+// The splash held until the stack's first screen is drawn: the other gates open a second or more before it on
+// a slow phone, and the splash faded to the theme's plain background.
+describe("the splash waits for the stack's first screen", () => {
+  let frames: FrameRequestCallback[] = []
+  const frame = () => frames.splice(0).forEach((callback) => callback(0))
+
+  beforeEach(() => {
+    frames = []
+    jest.spyOn(global, 'requestAnimationFrame').mockImplementation((callback) => frames.push(callback))
+    mockMarkSplashReady.mockClear()
+  })
+  afterEach(() => jest.restoreAllMocks())
+
+  it.each([
+    ['with a Backdrop', { Backdrop: () => null }],
+    ['without one', {}]
+  ])('and lifts two frames after its first layout, once, %s', async (_name, overrides) => {
+    await renderRoot(overrides)
+    frame()
+    frame()
+    expect(mockMarkSplashReady).not.toHaveBeenCalled()
+
+    const root = screen.getByTestId('navigation-theme').parent!
+    const layout = { nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 874 } } }
+    await fireEvent(root, 'layout', layout)
+    frame()
+    expect(mockMarkSplashReady).not.toHaveBeenCalled()
+    frame()
+    expect(mockMarkSplashReady).toHaveBeenCalledTimes(1)
+    expect(mockMarkSplashReady).toHaveBeenCalledWith('screen')
+
+    await fireEvent(root, 'layout', layout)
+    frame()
+    frame()
+    expect(mockMarkSplashReady).toHaveBeenCalledTimes(1)
+  })
 })
 
 // The phone's own appearance never reaches these: what they follow is the app's theme (mockDark).

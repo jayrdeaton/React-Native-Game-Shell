@@ -20,10 +20,13 @@ interface Props {
 
 // Generic UI feedback sounds, wired into every Button/IconButton/etc. in the package (see
 // useFeedbackHandlers' `fire`, which already gates these on the sound-enabled setting itself -
-// no need to re-check it here).
+// no need to re-check it here). With sound off the pools make no players at all (`enabled`): each one
+// costs a slow Android phone about 0.1 s of its launch. Read from the store, since this runs above the
+// FeedbackPressProvider it feeds.
 function useShellFeedbackSounds(): FeedbackSounds {
-  const selection = useAudioPool(require('../../assets/sounds/select.wav'))
-  const notification = useAudioPool(require('../../assets/sounds/notification.wav'))
+  const enabled = useSelector((state: ShellState) => state.sound.enabled)
+  const selection = useAudioPool(require('../../assets/sounds/select.wav'), { enabled })
+  const notification = useAudioPool(require('../../assets/sounds/notification.wav'), { enabled })
   return { selection, notification }
 }
 
