@@ -1,4 +1,4 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons'
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import Constants from 'expo-constants'
 import { useFonts } from 'expo-font'
 import Head from 'expo-router/head'
