@@ -15,14 +15,28 @@ import type { ShellState } from './redux/shellState'
 // the CPU, a second person, or (only in a game with a solo mode) nobody at all.
 export type Seat = 1 | 2
 
+// The seats of a party round: three or four, people and CPUs, in a game that sets GameDefinition.maxPlayers.
+// Seats 1 and 2 are the two above, across the table from each other as in 2 Player; seat 3 sits beside seat 1
+// and seat 4 beside seat 2. A pack with no such game never sees 3 or 4.
+export type PartySeat = 1 | 2 | 3 | 4
+
+// The seats of a party the CPU can have: any but player 1's, after the people's (GameDefinition.partyCpus).
+export type CpuSeat = 2 | 3 | 4
+
+// How many players player 1 picked (OpponentPicker's 2, 3 and 4 Players rows).
+export type PlayerCount = 2 | 3 | 4
+
 // Who sits in seat 2. One value for the whole pack (shell/redux/opponentSlice.ts), so the same two
 // people stay set up from one game to the next.
 export type SeatTwo = 'cpu' | 'person' | 'nobody'
 
 // What a round is, from seat 2: a CPU opponent, two people on one device, or one player alone.
-export type RoundMode = 'vsCpu' | 'twoPlayer' | 'solo'
+export type TwoSeatRoundMode = 'vsCpu' | 'twoPlayer' | 'solo'
 
-export function roundModeFor(seatTwo: SeatTwo): RoundMode {
+// The same, or three or four riders (only in a game that sets GameDefinition.maxPlayers).
+export type RoundMode = TwoSeatRoundMode | 'party'
+
+export function roundModeFor(seatTwo: SeatTwo): TwoSeatRoundMode {
   return seatTwo === 'person' ? 'twoPlayer' : seatTwo === 'nobody' ? 'solo' : 'vsCpu'
 }
 
@@ -37,9 +51,15 @@ export function seatTwoFor(saved: SeatTwo, choices: readonly SeatTwo[] | undefin
   return choices.includes('cpu') ? 'cpu' : choices[0]
 }
 
-// The players who take part in a round and have to press Ready: a CPU and nobody don't.
-export function humanSeatsFor(mode: RoundMode): Seat[] {
+// The players who take part in a round and have to press Ready: a CPU and nobody don't. A party round's
+// are its own seats (partySeatsFor).
+export function humanSeatsFor(mode: TwoSeatRoundMode): Seat[] {
   return mode === 'twoPlayer' ? [1, 2] : [1]
+}
+
+// The seats of a party round of this many people.
+export function partySeatsFor(players: PlayerCount): PartySeat[] {
+  return ([1, 2, 3, 4] as const).slice(0, players)
 }
 
 // What the loadout's match-options row is handed (see GameLoadout.options): the popover host it
@@ -96,6 +116,9 @@ export interface GameLoadout {
   reset: () => void
   // A human seat's controls picker (shot style, keys), or undefined when the game has none.
   seatControl: (seat: Seat, host: PopoverHost, look: SeatControlLook) => ReactNode | undefined
+  // The same for seats 3 and 4, in a game that sets GameDefinition.maxPlayers. Its own field so a game
+  // for two keeps a seatControl that only knows seats 1 and 2.
+  partySeatControl?: (seat: 3 | 4, host: PopoverHost, look: SeatControlLook) => ReactNode | undefined
   // Seat 2's CPU difficulty, saved per game since each game's CPU plays differently. Left out by a
   // game with no seat 2 (GameDefinition.seatTwo), or whose CPU has no levels: player 1's opponent
   // menu then offers one plain CPU.
@@ -107,6 +130,15 @@ export interface GameLoadout {
 // tells two guests at one table apart.
 export const GUEST_PLAYER_ID = 'guest'
 
+// The round a game's How to Play cards describe: the one seat 2's saved choice makes in this game.
+export interface GameGuideContext {
+  touch: boolean
+  mode: RoundMode
+  // A party round's seats, and the ones the CPU has. Absent in any other round.
+  partySeats?: readonly PartySeat[]
+  cpuSeats?: readonly CpuSeat[]
+}
+
 // What a game's How to Play cards are built from: the live settings (through the game's own
 // selector, so the guide host never has to know their shape), how seat 2 is set up, and whether
 // the device is touch-first.
@@ -116,7 +148,7 @@ export interface GameGuide {
   markSeen: (version: number) => Action
   // Returns a value compared with shallowEqual, so keep it a flat object of the settings read.
   selectInput: (state: ShellState) => object
-  getSteps: (input: object, context: { touch: boolean; mode: RoundMode }) => GuideStep[]
+  getSteps: (input: object, context: GameGuideContext) => GuideStep[]
   // The cards open over the board the first time the game is started, however the player got there, in
   // place of its tile's first tap on Home. Only for a game whose play screen holds while useGuideCovering()
   // is true: the cards come up over a board that's already there, its clock and its CPU with it.
@@ -180,6 +212,18 @@ export interface GameDefinition {
   // Player row). 'nobody' only where the game has a solo mode. Left out by a game for one player only:
   // its loadout has no opponent button and every round is solo.
   seatTwo?: readonly SeatTwo[]
+  // How many can play it at once, for a game more than two can: player 1's opponent menu offers
+  // 2, 3 and 4 Players up to this, in place of its Player row, where there's room for them
+  // (useRoomForParty). Three or more riders is a 'party' round, with its seats in the active round. Unset is
+  // two, and a pack with no game that sets it builds the same store and draws the same screens as before
+  // there were parties.
+  maxPlayers?: 3 | 4
+  // A round can have more CPUs than seat 2's, up to maxPlayers riders in all, on any device: one person
+  // against two or three, or CPUs beside two or three people, at the game's own cpuDifficulty (GameLoadout).
+  // Player 1's opponent menu offers them, and the active round says which seats they have (cpuSeats). Their
+  // colors are worked out from the people's (cpuColors.ts). Only read with maxPlayers. Unset, a party is all
+  // people.
+  partyCpus?: boolean
   // The 2 Player loadout seats its players side by side (P1 on the left) in a window wider than tall,
   // to match a game whose board does the same there. Unset, they sit face to face in any window (P1 at
   // the bottom). Only read in 2 Player, so a game without 'person' among its seatTwo choices leaves it out.
@@ -198,7 +242,8 @@ export interface GameDefinition {
   // Left out by a game with nothing to set up before it starts: Home opens its play screen
   // straight away (after its How to Play the first time, where that isn't over its board), and its rule
   // variants are rows in its play screen's own Settings (SettingsDialog's children).
-  useLoadout?: (mode: RoundMode) => GameLoadout
+  // Handed the round seat 2 makes and the people in it.
+  useLoadout?: (mode: RoundMode, humanSeats: readonly PartySeat[]) => GameLoadout
   PlayScreen: ComponentType
   // A cold launch drops the player back into this game's play screen if that's where they left the
   // app (they didn't back out of it first). For a game whose play screen saves and restores its own
@@ -249,6 +294,9 @@ export interface HeroTitleProps {
   // (a pack whose games have previews, see GameDefinition.Preview), where the hero shares a narrow
   // pane with seat 1's button. Undefined is the full width of a phone held upright, its natural size.
   fit?: { width: number; height: number }
+  // How many times its natural size to draw it: more than 1 where a big screen has room for the whole of
+  // Home to be bigger (a pack without previews). Its letters at that size, not a picture of them stretched.
+  scale?: number
 }
 
 // What the stats screen hands a pack's own section (PackDefinition.StatsSections): its two filters,
@@ -318,6 +366,10 @@ export interface PackDefinition {
   // starts with (seatColorsSlice.ts), so a fresh install's live theme and its remembered colors agree.
   // Also what @tastic/profile's avoidSeatColorClash moves seat 2 to when both seats land on one color.
   seatColors: Record<Seat, string>
+  // Seats 3's and 4's, for a pack with a game more than two can play (GameDefinition.maxPlayers), and
+  // ignored in any other. Defaults to green and yellow (DEFAULT_PARTY_SEAT_COLORS). The theme stays
+  // seats 1's and 2's.
+  partySeatColors?: { 3: string; 4: string }
   // The theme's appearance on a fresh install ('system' when unset). Still changeable in Settings.
   appearance?: ThemeAppearance
   // Home's wordmark, drawn by the pack: the shell only says where and in which colors.
@@ -352,6 +404,9 @@ export interface PackDefinition {
   // A section of the pack's own at the top of the stats screen's Stats tab, across its games (a
   // calendar of play), above each game's own StatsSections. It follows the screen's two filters.
   StatsSections?: ComponentType<PackStatsSectionsProps>
+  // The same on its Achievements tab, above each game's own AchievementList, for achievements that belong to
+  // the pack rather than a game (DuelTastic's party rounds). Not drawn where AchievementList is the pack's one list.
+  AchievementSections?: ComponentType<PackStatsSectionsProps>
 
   // A table drawn once behind the whole stack (a felt), seen through every screen: the stack's own
   // layers go transparent, and Home, each loadout, the stats screen and Profiles draw on it in

@@ -10,6 +10,10 @@ How to Play and stats tabs into the same screens.
 
 The stats screen's player picker is always there, with no profile yet too: Everyone, each profile
 (and Guest, with `guestStats`, once one exists), then Manage, which opens the Profiles screen.
+A game can take three or four people (`GameDefinition.maxPlayers`): where there's room for them (at a
+computer, or in a window at least 700pt on its shortest side) its opponent menu offers 2, 3 and 4
+Players, and three or four each get a quarter of the loadout, two to a side with the far pair turned to
+face their end. A pack with no such game builds the same store and draws the same screens as before.
 
 Every seat button names its seat in a small caption over it (0.20.0+, on `@tastic/profile` 0.29.0 and
 `@tastic/hud` 0.40.0), as the stats screen's PLAYER and GAME pickers do: PLAYER over seat 1's button on
@@ -35,7 +39,8 @@ package ecosystem, on [`@tastic/hud`](https://github.com/jayrdeaton/react-native
   screen, which Profiles pushes with the profile's id or `new`; a profile made there is picked for the seat whose Manage opened Profiles) and `StatsScreen`.
 - **The store**: `createPackStore(pack, { keyPrefix, migrate, blacklist, serializableIgnoredPaths,
   middleware })` builds one persisted store from the shell's keys (theme, haptics, sound, Keep Awake,
-  profiles, seat selection, seat colors, app settings, seat 2, the never-saved `liveplay`, and
+  profiles, seat selection, seat colors, app settings, seat 2, the never-saved `liveplay`, `party` in a
+  pack with a game that sets `maxPlayers`, and
   `lastActiveGame` in a pack with a resumable game), the pack's own `reducers` and every game's own
   `reducers`. Each of the shell's keys exports its reducer, actions and defaults, and
   `createShellReducers` builds them all (see [The store's keys](#the-stores-keys)).
@@ -44,6 +49,7 @@ package ecosystem, on [`@tastic/hud`](https://github.com/jayrdeaton/react-native
   version of its How to Play a player has seen), `onProfileRemoved` (forget a deleted profile),
   `usePack` and `usePackGame`, `useActiveRound`, `useProfiles`, `useSeatColors`, `useOpponent`,
   `useAppSettings`, `useGameGuide`, `useGuideCovering`, `useAtComputer`, `roundModeFor`, `humanSeatsFor`, `seatTwoFor`,
+  `useParty`, `useSeating`, `useRoomForParty`, `usePartySeatColors`, `partySeatsFor`, `colorDistance`,
   `MatchChips`, `SettingsDialog`, `safeBack`, `useBackBlock` (Android's and the browser's back
   mid-match open Quit Match?), `Staged` (a long page a few parts at a time) and `imageGameIcon` (see [Hooks and helpers](#hooks-and-helpers)).
 
@@ -70,6 +76,7 @@ export const pack: PackDefinition = {
   colorCaption: 'DuelTastic only',
   games,
   seatColors: { 1: '#2196f3', 2: '#f44336' },
+  partySeatColors: { 3: '#4caf50', 4: '#fdd835' }, // used only if a game opts into party mode
   appearance: 'dark',
   HeroTitle,
   fonts: HERO_FONTS,
@@ -109,9 +116,10 @@ the front of an in-app link, so a route starting with a game id equal to the bas
 | --- | --- |
 | `name`, `wordmark`, `colorCaption` | The pack's name, Home's two-line wordmark, and the caption under a seat's Color row while a profile is in it ("DuelTastic only"). |
 | `games` | Every `GameDefinition`, in Home's order. |
-| `seatColors` | Player 1's and player 2's default colors: the theme's primary and secondary, and a fresh install's guest and CPU colors. |
+| `seatColors` | Player 1's and player 2's default colors: the theme's primary and secondary, and a fresh install's guest and CPU colors. In a pack with `partyCpus`, the colors its CPUs take come from these and `partySeatColors`. |
+| `partySeatColors?` | Seats 3's and 4's starting colors (`{ 3, 4 }`), for a pack with a game that sets `maxPlayers`, and ignored in any other. Defaults to green and yellow (`DEFAULT_PARTY_SEAT_COLORS`). The theme stays seats 1's and 2's. |
 | `appearance?` | The theme's appearance on a fresh install (`'system'` when unset). |
-| `HeroTitle` | Home's wordmark, drawn by the pack (`HeroTitleProps`: `words`, `color`, `p1Color`, `p2Color`, `active`, false while Home is covered or the app is in the background, and `fit`, the box it has beside the preview grid on a wide screen, undefined at its own size). |
+| `HeroTitle` | Home's wordmark, drawn by the pack (`HeroTitleProps`: `words`, `color`, `p1Color`, `p2Color`, `active`, false while Home is covered or the app is in the background, and `fit`, the box it has beside the preview grid on a wide screen, undefined at its own size, and `scale`, how many times that size to draw it: more than 1 where a big screen has room for all of Home to be bigger, in a pack without previews). |
 | `fonts?` | Fonts the pack's own art needs, loaded behind the splash screen beside the icon font. |
 | `fontFamily?` | The typeface on every Paper text variant, and on every toast (`@rific/toaster` 0.14.0+ takes the theme's font). Unset is Paper's own. |
 | `titleStyle?` | The lettering of the pack's titles alone (a title font, AlphaTastic's), laid over each title's own type: Home's game cards, each loadout's header, the stats screen's title and game headings, every hud dialog's title (the shell mounts hud's `DialogHeaderStyleProvider` in the standard tone, so the big icon and accent color stay), each How to Play card's title (`@tastic/hud` 0.38.0+) and the Profiles and Edit Profile titles (`@tastic/profile` 0.27.0+). Needs `@tastic/hud` with `titleStyle` in the standard tone and on `BaseStatsScreen`. |
@@ -121,6 +129,7 @@ the front of an in-app link, so a route starting with a game id equal to the bas
 | `SettingsSections?` | The pack's own Settings sections, in every Settings dialog, under the shell's rows and any a play screen adds. |
 | `reducers?` | The pack's own store keys (what `SettingsSections` saves), beside the shell's and the games'. Never a key either already mounts. |
 | `StatsSections?` | A section across the pack's games (a calendar of play), first on the stats screen's Stats tab, handed its two filters (`PackStatsSectionsProps`: `profileId`, null for Everyone; `gameId`, the one game picked, else null; and `gameIds`, the games picked: null for All Games, a Home tab's games, or `[gameId]`). |
+| `AchievementSections?` | The same on the Achievements tab, above each game's own list, for achievements of the pack's rather than a game's. Not drawn in a pack with one `AchievementList`. |
 
 For a pack for one player at a time (CardTastic, from Solitaire), each optional and off when unset, so
 PuckTastic and DuelTastic draw what they always did:
@@ -158,7 +167,7 @@ Each game is one object: its `id`, `title`, `blurb` and `icon` (a component draw
 colors, handed `GameIconProps`: `size`, `p1Color`, `p2Color` and `dark`; or `imageGameIcon({ light,
 dark })` for a light and dark pair of pictures), its seat 2 choices (`seatTwo`, each a `SeatTwo`: `'cpu'`,
 `'person'`, `'nobody'`), whether 2 Player seats its players side by side
-at a computer (`sideBySideAtComputer`) and in a wide window (`sideBySideWhenWide`), the store `reducers` it mounts, its root `Provider`, its `useLoadout(mode)`, its
+at a computer (`sideBySideAtComputer`) and in a wide window (`sideBySideWhenWide`), the store `reducers` it mounts, its root `Provider`, its `useLoadout(mode, humanSeats)`, its
 `PlayScreen`, its `StatsSections` and `AchievementList`, `resetStats`, and its How to Play `guide`.
 See `src/types.ts` for every field.
 
@@ -167,6 +176,8 @@ What a game can leave out or add, each optional, so a two-seat game sets none of
 | Field | |
 | --- | --- |
 | no `seatTwo` (nor `sideBySideWhenWide`) | A game for one player: its loadout has no opponent button, every round is solo (`useActiveRound` falls back to `'solo'`), and its How to Play describes a solo round. |
+| `maxPlayers?: 3 \| 4` | How many people can play it at once, for a game more than two can. Its opponent menu offers 2, 3 and 4 Players up to this in place of its Player row where there's room (`useRoomForParty`); anywhere else the menu is as without it, and a saved 3 or 4 Players reads as 2. Three or four is a `'party'` round. |
+| `partyCpus?` | A round can have more CPUs than seat 2's, up to `maxPlayers` riders in all, on any device: one person against two or three, or CPUs beside two or three people, all at the game's own `cpuDifficulty`. People have the first seats and CPUs the rest (the active round's `cpuSeats`), and the loadout is laid out for the people alone. Player 1's opponent menu then asks for players, CPUs and the CPUs' level, a row each opening its choices. The CPUs' colors are worked out from the people's, in every game of a pack where any sets this: a CPU keeps its seat's (`seatColors`, `partySeatColors`) unless it's too near a person's, and there's no Color row to pick one in. Only read with `maxPlayers`. Unset, a party is all people. |
 | no `'cpu'` in `seatTwo` | A game with no CPU, such as `['nobody', 'person']`. Seat 2's saved choice is the whole pack's and starts on the CPU, so `seatTwoFor` reads a choice a game doesn't offer as the CPU where it has one, and as its first choice where it has none: a fresh install opens this game's loadout on that choice, its How to Play describes it, and `useActiveRound` falls back to it. The saved choice only changes when player 1 picks another. |
 | no `useLoadout` | Nothing to set up first: Home opens its play screen straight away, after its How to Play the first time (where that isn't over its board), and a link to its loadout plays it. Its rule variants go in its play screen's Settings: `<SettingsDialog>` takes `children`. |
 | no `cpuDifficulty` (in `GameLoadout`) | A CPU with no levels: player 1's opponent menu offers one plain CPU. |
@@ -182,7 +193,7 @@ What a game can leave out or add, each optional, so a two-seat game sets none of
 A game never imports another game, and the shell never imports a game: games reach the shell only
 through the pack (`usePack()`).
 
-`useLoadout(mode)` returns the game's part of the loadout (`GameLoadout`), built from its own saved
+`useLoadout(mode, humanSeats)` (the people in the round) returns the game's part of the loadout (`GameLoadout`), built from its own saved
 settings for the round `mode` seat 2 makes:
 
 | Field | |
@@ -194,13 +205,15 @@ settings for the round `mode` seat 2 makes:
 | `optionIds` | The popover ids the options row opens, so the loadout lifts the row while one is open. |
 | `randomize`, `reset` | The loadout's randomize and reset buttons. |
 | `seatControl` | `(seat, host, look) => ReactNode \| undefined`: a human seat's controls picker (shot style, keys) in `look`'s colors (`SeatControlLook`: `accentColor`, `seatColor`, `mutedColor`, `dark`), or undefined where the game has none. |
+| `partySeatControl?` | The same for seats 3 and 4, in a game that sets `maxPlayers`. Its own field so a game for two keeps a `seatControl` that only knows seats 1 and 2. |
 | `cpuDifficulty?` | The CPU's levels (`{ value, options, onChange }`, the options hud's `MenuOption`s), saved per game, in player 1's opponent menu. Left out by a game with no seat 2, or whose CPU has no levels. |
 
 A game's `guide` (`GameGuide`) builds its How to Play cards from the live settings: `version`,
 `selectVersionSeen(state)` and `markSeen(version)` (from `createGameGuideSlice`), `selectInput(state)`
-(the settings the cards read, as a flat object, compared shallowly) and `getSteps(input, { touch,
-mode })`, hud's `GuideStep`s for a touch-first device or not and the round (`RoundMode`) seat 2's
-saved choice makes in this game (`seatTwoFor`). `atStart` (optional) opens them over the board
+(the settings the cards read, as a flat object, compared shallowly) and `getSteps(input, context)`,
+hud's `GuideStep`s for a `GameGuideContext`: `touch` (a touch-first device or not), `mode`, the round
+(`RoundMode`) seat 2's saved choice makes in this game (`seatTwoFor`), and, in a party round,
+`partySeats` and `cpuSeats`. `atStart` (optional) opens them over the board
 instead of on the tile's first tap (see [How to Play](#how-to-play)).
 
 ### `createPackStore`
@@ -220,8 +233,9 @@ reads only the pack's `seatColors`, `appearance`, `seatTheme`, `reducers` and it
 ### The store's keys
 
 `createPackStore` mounts these beside the pack's and the games' own keys.
-`createShellReducers({ seatColors, appearance, seatTheme })` builds the same set (all but
-`lastActiveGame`), and `ShellState` is their state, what a game's selectors read. Each key's reducer,
+`createShellReducers({ seatColors, partySeatColors, appearance, seatTheme }, partyEnabled)` builds the same set
+(all but `lastActiveGame` and `party`; `partyEnabled`, false unless given, adds seats 3 and 4 to
+`profileSelection` and `seatColors`), and `ShellState` is their state, what a game's selectors read. Each key's reducer,
 actions and defaults are exported for a pack's own code and its tests.
 
 | Key | |
@@ -230,29 +244,31 @@ actions and defaults are exported for a pack's own code and its tests.
 | `haptic`, `sound` | feedback-press's settings. Sound starts off in a development build. |
 | `keepAwake` | `@rific/core`'s Keep Awake setting. |
 | `profiles` | `@tastic/profile`'s roster, kept in step with the shared one (see `useProfiles`). |
-| `profileSelection` | Which profile each seat last picked, null for a guest: `profileSelectionReducer`, starting from `defaultProfileSelectionState` (`{ 1: null, 2: null }`). `profileSelectionActions`: `select({ seat, profileId })` (a profile already in the other seat swaps the two), `clearProfile(profileId)` and `pruneToRoster(profileIds)`. Never shared with a sibling app. |
-| `seatColors` | Each seat's remembered color: `createSeatColorsReducer(seatColors)`, starting from `defaultSeatColorsState(seatColors)` (each guest seat on its own seat color, the CPU on seat 2's, no profile picks). `seatColorsActions`: `setLastGuestColor({ seat, color })`, `setLastCpuColor(color)` and `setProfileColor({ profile, color })`, a profile's pick in this pack (null, or the profile's own color, drops it). |
+| `profileSelection` | Which profile each seat last picked, null for a guest: `profileSelectionReducer`, starting from `defaultProfileSelectionState` (`{ 1: null, 2: null }`), with seats 3 and 4 too in a pack with a game that sets `maxPlayers`. `profileSelectionActions`: `select({ seat, profileId })` (a profile already in the other seat swaps the two), `clearProfile(profileId)` and `pruneToRoster(profileIds)`. Never shared with a sibling app. |
+| `seatColors` | Each seat's remembered color: `createSeatColorsReducer(seatColors, partySeatColors?)`, starting from `defaultSeatColorsState(seatColors)` (each guest seat on its own seat color, the CPU on seat 2's, no profile picks). A pack with `partyCpus` doesn't read the CPU's. `seatColorsActions`: `setLastGuestColor({ seat, color })`, `setLastCpuColor(color)` and `setProfileColor({ profile, color })`, a profile's pick in this pack (null, or the profile's own color, drops it). |
 | `appSettings` | Settings for the whole pack (`AppSettings`): `deferBottomEdgeGestures`, Edge Guard's opt-in, false in `DEFAULT_APP_SETTINGS`. `appSettingsReducer`, and `appSettingsActions.initialize(patch)`, which merges. Read and written with `useAppSettings`. |
 | `opponent` | Who sits in seat 2 for the whole pack (`OpponentState`: `seatTwo`), the CPU in `DEFAULT_OPPONENT`. `opponentReducer`, and `opponentActions`: `setSeatTwo(seatTwo)` and `initialize(state)`. Read and written with `useOpponent`. |
-| `liveplay` | This round, never saved (`LiveplaySliceState`): `activelyPlaying` (false) and `activeRound` (null until a loadout commits one; `ActiveRound`: `game`, `mode`, `settings`). `liveplayReducer`, and `liveplayActions`: `setActivelyPlaying(on)`, `setActiveRound(round)` and `initialize(state)`. A play screen sets `activelyPlaying` while a round is live and unpaused, and back to false as it unmounts: Edge Guard, when the player has turned it on, only guards while it's true. |
+| `party` | Only in a pack with a game that sets `maxPlayers`: how many people and CPUs player 1 last picked (`PartyState`: `players` (`PlayerCount`, 2 to 4), `cpusAlone`, `cpusTogether`), `{ players: 2, cpusAlone: 1, cpusTogether: 0 }` in `DEFAULT_PARTY`. `partyReducer`, and `partyActions`: `setPlayers(players)`, `setCpusAlone(count)`, `setCpusTogether(count)` and `initialize(state)`. Read and written with `useParty`. |
+| `liveplay` | This round, never saved (`LiveplaySliceState`): `activelyPlaying` (false) and `activeRound` (null until a loadout commits one; `ActiveRound`: `game`, `mode`, `settings`, and a party's `seats` and `cpuSeats`). `liveplayReducer`, and `liveplayActions`: `setActivelyPlaying(on)`, `setActiveRound(round)` and `initialize(state)`. A play screen sets `activelyPlaying` while a round is live and unpaused, and back to false as it unmounts: Edge Guard, when the player has turned it on, only guards while it's true. |
 | `lastActiveGame` | Only in a pack with a `resumable` game: the play screen a cold launch resumes. Not exported. |
 
 ### Building a game's keys
 
 - `createPlayerSettings({ id, defaults, distinctControls })`: a game's loadout settings, kept per
-  player. `defaults` holds every setting, with `controlScheme` (`{ 1, 2 }`) for each seat's controls.
+  player. `defaults` holds every setting, with `controlScheme` (`{ 1, 2 }`) for each seat's controls (seats
+  3 and 4 get theirs in a party of people, with or without a default).
   The match settings follow seat 1's player (only what they changed is saved, so a setting added later
   starts at its default), and each seat's controls follow the player in it (seat 2's only for a
-  person). `distinctControls`, optional, lists every control in menu order where the two seats can't
-  share one (a desktop key cluster): when both would get the same, seat 2 shows and plays the first
-  one seat 1 isn't using, never saved. It returns `reducers` (`<id>Settings` and `<id>Controls`, for
+  person). `distinctControls`, optional, lists every control in menu order where two seats can't
+  share one (a desktop key cluster): a seat that would get one an earlier seat has shows and plays the first
+  that none of them is using, never saved. It returns `reducers` (`<id>Settings` and `<id>Controls`, for
   the game's own `reducers`), `settingsReducer`, `controlsReducer`, `actions` (`patch(player,
-  changes)`, `setControl(player, control)`), `compose(saved, controls, selection, seatTwoIsPerson)`,
+  changes)`, `setControl(player, control)`), `compose(saved, controls, selection, seatTwoIsPerson, party?)`,
   `select(state)` (the same settings read straight from the store, as How to Play reads them) and
   `useSettings()` (`{ settings, setSettings(patch) }`, the loadout's one write path). A deleted
   profile's settings and controls go with it.
 - `seatPlayerKey(selection, seat)`: who a seat's saved settings belong to: the profile picked for it,
-  or that seat's guest (`'guest:1'`, `'guest:2'`).
+  or that seat's guest (`'guest:1'` to `'guest:4'`).
 - `createGameStats({ key, defaultStats, isValidStats, catalog, getProfileStatsView })`: one game's
   stats and achievements, on `@tastic/achievements`' `createAchievementsSlice` under the store key
   `key`. The stats keep a `profiles` bucket per profile beside the device-wide totals, and
@@ -285,11 +301,26 @@ actions and defaults are exported for a pack's own code and its tests.
   (`loaded` turns true then, and the splash screen waits for it) and keeps the two in step.
 - `useSeatColors(p2IsHuman)`: both seats' live colors and their pickers' handlers (`p1Color`,
   `p2Color`, `handleP1ColorChange`, `handleP2ColorChange`), with the theme following them (see
-  `seatTheme`). A pick of the other seat's current color swaps the two.
+  `seatTheme`). A pick of the other seat's current color swaps the two. In a pack with `partyCpus` the
+  CPU's color is worked out from player 1's instead, so it moves off a color like theirs.
 - `useActiveRound(game, defaults)`: the round a play screen plays, `{ mode, settings }`: the one its
   loadout committed, with its settings over `defaults`, or with none (a direct link, a web reload, a
-  game with no loadout) `defaults` and the mode a fresh install's seat 2 makes in this game.
+  game with no loadout) `defaults` and the mode a fresh install's seat 2 makes in this game. A game that
+  sets `maxPlayers` passes `true` after `defaults`: its `mode` can then be `'party'`, with the round's
+  `seats` and `cpuSeats`.
 - `useOpponent()`: `{ seatTwo, setSeatTwo }`, seat 2's saved choice for the whole pack.
+- `useParty()`: `{ players, cpusAlone, cpusTogether, setPlayers, setCpusAlone, setCpusTogether }`, how many
+  people player 1 last picked and how many CPUs, counted apart for one person and for more
+  (`useRoomForParty()` says whether three or four people fit: at a computer, or a window at least
+  `PARTY_MIN_WINDOW`, 700pt, on its shortest side). `useSeating(game)`: what those and seat 2's choice
+  come to in one game (`Seating`): `{ seatTwo, mode, partySeats, cpuSeats, humanSeats, playerCounts, players, cpus,
+  riders }`.
+- `usePartySeatColors(seats, cpuSeats?)`: `{ colors, handleColorChange }`, every seat's color (a profile's pick, or
+  the seat's guest color, each later seat moved off the earlier ones, and then the CPUs', worked out from
+  those), for drawing seats 3 and 4.
+  `handleColorChange(seat, color)` changes theirs; seats 1's and 2's are `useSeatColors`' to change.
+- `colorDistance(a, b)`: how far apart two colors look, from 0 (the same) to about 1 (black and white),
+  in OKLab; `Infinity` for a color it can't read. Under about 0.15 two riders look alike on a board.
 - `useAppSettings()`: `{ settings, setSettings(patch) }`, the pack-wide settings (`AppSettings`). A
   patch changes only the fields it names.
 - `useGameGuide()`: How to Play. `openFirstTime(gameId, next)` shows a game's cards if this player
@@ -302,7 +333,10 @@ actions and defaults are exported for a pack's own code and its tests.
 - `useAtComputer()`: true on the web without a touch-first screen (`@tastic/core`'s
   `useIsTouchPrimaryDevice`), where `sideBySideAtComputer` and `MatchChips` see a computer.
 - `roundModeFor(seatTwo)`: `'cpu'` is `'vsCpu'`, `'person'` `'twoPlayer'` and `'nobody'` `'solo'`.
-  `humanSeatsFor(mode)`: the seats that press Ready, `[1, 2]` in 2 Player and `[1]` otherwise.
+  `humanSeatsFor(mode)`: the seats that press Ready, `[1, 2]` in 2 Player and `[1]` otherwise (a party's are
+  its own people, `useSeating`'s `humanSeats`); `partySeatsFor(players)`: the seats of a party of that many.
+  Types: `Seat` is 1 or 2, `PartySeat` 1 to 4, `CpuSeat` 2 to 4, `PlayerCount` 2 to 4, and `RoundMode` a
+  `TwoSeatRoundMode` (`'vsCpu'`, `'twoPlayer'`, `'solo'`) or `'party'`.
   `seatTwoFor(saved, choices)`: seat 2's saved choice as one game reads it (see `GameDefinition`).
 - `SettingsDialog` (`SettingsDialogProps`): `visible`, `onDismiss`, `onShowHowToPlay` (optional: shows
   the How to Play row, as a loadout does; left out on Home and in a match), `showProfile` (optional:
@@ -316,13 +350,12 @@ actions and defaults are exported for a pack's own code and its tests.
 
 A game's cards open by themselves once for each version, in one of two places:
 
-- **On its tile's first tap on Home**, before its loadout (the default). Home has one reader, before
-  anyone is seated, so it suits a game two people play face to face on one phone, and nothing in the
-  game has to wait.
+- **On its tile's first tap on Home**, before its loadout (the default): nothing in the game has to
+  wait.
 - **Over its board, the first time it's started** (0.23.0): a `guide` with `atStart: true`, or a game
   with no cards of its own in a pack with a `guide`. They come up 0.7 seconds after the board
   (`PlayRoute`), however the player got there: Ready, a link, a relaunch into the board. The card is
-  upright, as Quit Match?, Paused and Settings are over a match. Leaving before they're closed counts
+  upright, at player 1's end in a match face to face, as Quit Match?, Paused and Settings are. Leaving before they're closed counts
   as nothing seen.
 
 Over a board the game has to hold itself: `useGuideCovering()` is true from the play screen's first
@@ -458,15 +491,15 @@ what the shell started using (noted in the table).
 | `react-native-gesture-handler`, `react-native-reanimated`, `react-native-safe-area-context` | >=3.3.0, >=4.7.1, >=5.11.0 | the gesture root, auto-paper's dialogs and the loadout's fades, insets (with room for iPadOS's window controls) |
 | `react-native-paper` | >=5.15.3 | text, icons, the toaster and feedback-press |
 | `@reduxjs/toolkit`, `redux`, `react-redux`, `redux-persist`, `@react-native-async-storage/async-storage` | >=2.13.0, >=5.0.1, >=9.3.0, >=6.0.0, >=2.2.0 | the store and where it's saved |
-| `@rific/auto-paper` | >=0.13.4 | the theme |
+| `@rific/auto-paper` | >=0.14.0 | the theme |
 | `@rific/core` | >=0.5.0 | settings slices, Keep Awake, `safeBack` |
 | `@rific/feedback-press` | >=0.15.0 | haptic and sound settings, the UI sounds |
 | `@rific/toaster` | >=0.10.1 | toasts |
 | `@tastic/core` | >=0.16.0 | the seat mode from the window's shape, the root background, the test for a computer behind `useAtComputer` (0.16.0's `useIsTouchPrimaryDevice`) |
-| `@tastic/hud` | >=0.41.0 | Settings, the stats screen, the loadout's panels (its Skia-free `/lobby` entry, new in 0.26.0; 0.27.1's options for a pack drawn on its own backdrop; 0.28.0's Ready pill; 0.29.0's leading Settings sections), How to Play, and `ScreenFrame` around the stats screen, Profiles, Edit Profile and the toaster (0.34.0, where `RotatedFrame` became `ScreenFrame`), a pack's lettering (0.35.0's `LetteringProvider`), Settings' Profile row (0.37.0's `profilesRow`), the stats screen with no header band in a landscape window (0.41.0's `tabs` and `maxContentWidth`) |
-| `@tastic/profile` | >=0.31.0 | profiles and the shared roster, the seat buttons, seat colors, the dividers in player 1's opponent menu (0.18.0's `dividerBefore`), and each profile's Edit Profile screen (0.22.0's `EditProfileScreen`, behind `EditProfileRoute`, with a pack's sections from 0.25.0), the seat buttons' captions (0.29.0), Profiles and Edit Profile with no header band in a landscape window (0.30.0's `maxContentWidth`), favorites (0.31.0's `groupProfiles` and Edit Profile's Favorite switch) |
+| `@tastic/hud` | >=0.42.0 | Settings, the stats screen, the loadout's panels (its Skia-free `/lobby` entry, new in 0.26.0; 0.27.1's options for a pack drawn on its own backdrop; 0.28.0's Ready pill; 0.29.0's leading Settings sections), How to Play, and `ScreenFrame` around the stats screen, Profiles, Edit Profile and the toaster (0.34.0, where `RotatedFrame` became `ScreenFrame`), a pack's lettering (0.35.0's `LetteringProvider`), Settings' Profile row (0.37.0's `profilesRow`), the stats screen with no header band in a landscape window (0.41.0's `tabs` and `maxContentWidth`), a party's seats taken by several others (0.42.0's `takenColors` and `takenProfileIds`) |
+| `@tastic/profile` | >=0.32.0 | profiles and the shared roster, the seat buttons, seat colors, the dividers in player 1's opponent menu (0.18.0's `dividerBefore`), and each profile's Edit Profile screen (0.22.0's `EditProfileScreen`, behind `EditProfileRoute`, with a pack's sections from 0.25.0), the seat buttons' captions (0.29.0), Profiles and Edit Profile with no header band in a landscape window (0.30.0's `maxContentWidth`), favorites (0.31.0's `groupProfiles` and Edit Profile's Favorite switch), the opponent menu's questions and a party's colors (0.32.0's `QuestionPicker` and `avoidSeatColorClash` for any number of seats) |
 | `@tastic/achievements` | >=0.6.0 | `createGameStats`, `forgetProfileAchievements` |
-| `@tastic/split-screen` | >=0.5.5 | the 2 Player loadout's two halves |
+| `@tastic/split-screen` | >=0.7.0 | the 2 Player loadout's two halves, and a party's quarters (0.7.0's `FourZoneLayout`) |
 | `@tastic/edge-guard` | >=0.2.0 | Edge Guard during play (`useEdgeGestureGuard` on iOS, `edgeGuardScreenOptions` on Android) |
 
 The two UI sounds every button plays (`assets/sounds/select.wav` and `notification.wav`) ship with the

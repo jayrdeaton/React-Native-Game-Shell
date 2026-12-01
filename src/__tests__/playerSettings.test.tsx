@@ -7,26 +7,28 @@ import type { UnknownAction } from 'redux'
 
 import { createPlayerSettings, seatPlayerKey } from '../playerSettings'
 import opponent, { opponentActions } from '../redux/opponentSlice'
-import profileSelection, { profileSelectionActions } from '../redux/profileSelectionSlice'
-import type { Seat, SeatTwo } from '../types'
+import profileSelection, { profileSelectionActions, type ProfileSelectionState } from '../redux/profileSelectionSlice'
+import type { PartySeat, Seat, SeatTwo } from '../types'
 
 // A game's loadout follows its players (Jay, 2026-10-24): the match settings are seat 1's player's
 // own, and each seat's controls are its player's.
 
-type Key = 'mouse' | 'wasd' | 'arrows'
+type Key = 'mouse' | 'wasd' | 'arrows' | 'ijkl' | 'numpad'
 interface Settings {
   speed: 'slow' | 'medium' | 'fast'
   scoreToWin: number
-  controlScheme: Record<Seat, Key>
+  controlScheme: Record<Seat, Key> & Partial<Record<PartySeat, Key>>
 }
 
 const DEFAULTS: Settings = { speed: 'medium', scoreToWin: 5, controlScheme: { 1: 'mouse', 2: 'wasd' } }
 const game = createPlayerSettings<Settings, Key>({ id: 'test', defaults: DEFAULTS, distinctControls: ['mouse', 'wasd', 'arrows'] })
 const shared = createPlayerSettings<Settings, Key>({ id: 'shared', defaults: DEFAULTS })
+const partyDefaults: Settings = { ...DEFAULTS, controlScheme: { ...DEFAULTS.controlScheme, 3: 'arrows', 4: 'ijkl' } }
+const partyGame = createPlayerSettings<Settings, Key>({ id: 'party', defaults: partyDefaults, distinctControls: ['mouse', 'wasd', 'arrows', 'ijkl', 'numpad'] })
 
 const NOBODY = { 1: null, 2: null }
 
-function makeStore(selection: Record<Seat, string | null> = NOBODY, seatTwo: SeatTwo = 'cpu') {
+function makeStore(selection: ProfileSelectionState = NOBODY, seatTwo: SeatTwo = 'cpu') {
   const store = configureStore({ reducer: combineReducers({ profileSelection, opponent, ...game.reducers }) })
   store.dispatch(profileSelectionActions.select({ seat: 1, profileId: selection[1] }))
   store.dispatch(profileSelectionActions.select({ seat: 2, profileId: selection[2] }))
@@ -75,6 +77,13 @@ describe('compose', () => {
 
   it('lets both seats keep the same control where they can share one', () => {
     expect(shared.compose({}, { sam: 'wasd', riley: 'wasd' }, { 1: 'sam', 2: 'riley' }, true).controlScheme).toEqual({ 1: 'wasd', 2: 'wasd' })
+  })
+
+  it('keeps controls distinct across all four party seats', () => {
+    const selection = { 1: null, 2: null, 3: null, 4: null }
+    const controls = { 'guest:1': 'numpad' as const, 'guest:2': 'numpad' as const, 'guest:3': 'numpad' as const, 'guest:4': 'numpad' as const }
+
+    expect(partyGame.compose(undefined, controls, selection, true, { players: 4, cpusAlone: 1, cpusTogether: 0 }).controlScheme).toEqual({ 1: 'numpad', 2: 'mouse', 3: 'wasd', 4: 'arrows' })
   })
 })
 

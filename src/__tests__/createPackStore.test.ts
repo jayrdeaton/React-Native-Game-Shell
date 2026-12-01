@@ -47,9 +47,28 @@ const savedSlices = async (storage: AsyncStorage) => Object.keys(JSON.parse((awa
 
 describe('createPackStore', () => {
   it("saves under the pack's own prefix and nothing else", async () => {
-    const { storage } = await launch(PACK)
+    const { store, storage } = await launch(PACK)
 
     expect(await storage.getAllKeys()).toEqual(['test:root'])
+    expect(root(store.getState()).party).toBeUndefined()
+    expect(store.getState().profileSelection).toEqual({ 1: null, 2: null })
+    expect(store.getState().seatColors.lastGuestColor).toEqual({ 1: '#4caf50', 2: '#ff9800' })
+  })
+
+  it('mounts and persists party state only when a game opts into more players', async () => {
+    const pack: PackStoreSource = {
+      ...PACK,
+      partySeatColors: { 3: '#4caf50', 4: '#fdd835' },
+      games: [{ reducers: {}, maxPlayers: 4 }]
+    }
+    const { store, persistor, storage } = await launch(pack)
+
+    expect(root(store.getState()).party).toEqual({ players: 2, cpusAlone: 1, cpusTogether: 0 })
+    expect(store.getState().profileSelection).toEqual({ 1: null, 2: null, 3: null, 4: null })
+    expect(store.getState().seatColors.lastGuestColor).toEqual({ 1: '#4caf50', 2: '#ff9800', 3: '#4caf50', 4: '#fdd835' })
+    store.dispatch({ type: 'party/setPlayers', payload: 4 })
+    await persistor.flush()
+    expect(await savedSlices(storage)).toContain('party')
   })
 
   it("mounts each game's own keys beside the shell's", async () => {

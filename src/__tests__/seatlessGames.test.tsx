@@ -5,9 +5,10 @@ import type { ReactNode } from 'react'
 import { useActiveRound } from '../hooks/useActiveRound'
 import { liveplayActions } from '../redux/liveplaySlice'
 import { opponentActions } from '../redux/opponentSlice'
+import { partyActions } from '../redux/partySlice'
 import { type LoadoutGame, LoadoutScreen } from '../screens/LoadoutScreen'
 import { shellWrapper, STAND_IN_LOADOUT, standInGame, standInPack, standInStore } from '../testUtils/pack'
-import { type GameGuide, type RoundMode, roundModeFor, type SeatTwo, seatTwoFor } from '../types'
+import { type GameGuide, type GameGuideContext, type RoundMode, roundModeFor, type SeatTwo, seatTwoFor } from '../types'
 
 // A game for one player (no GameDefinition.seatTwo): no opponent button in its loadout, and every round
 // solo. The loadout renders for real, with player 1's real opponent button; what needs a native runtime or
@@ -158,7 +159,7 @@ describe('a game with seat 2 but no CPU', () => {
       ])
       expect(lastOpponent().value).toBe('nobody')
       expect(lastOpponent().colorSection).toBeUndefined()
-      expect(useLoadout).toHaveBeenLastCalledWith('solo')
+      expect(useLoadout).toHaveBeenLastCalledWith('solo', [1])
 
       await act(async () => fireEvent.press(screen.getByTestId('ready')))
 
@@ -174,7 +175,7 @@ describe('a game with seat 2 but no CPU', () => {
 
       expect(store.getState().opponent.seatTwo).toBe('person')
       expect(lastOpponent().value).toBe('person')
-      expect(useLoadout).toHaveBeenLastCalledWith('twoPlayer')
+      expect(useLoadout).toHaveBeenLastCalledWith('twoPlayer', [1, 2])
     })
   })
 })
@@ -199,6 +200,17 @@ describe('useActiveRound', () => {
     store.dispatch(liveplayActions.setActiveRound({ game: 'freecell', mode: 'solo', settings: { speed: 'fast' } }))
     expect(await roundFor('freecell', store)).toEqual({ mode: 'solo', settings: { speed: 'fast' } })
   })
+
+  it("hands a party round's seats to a game that takes one, and never to a game that doesn't", async () => {
+    const partyPack = standInPack([standInGame('party', { maxPlayers: 4 })])
+    const store = standInStore(partyPack)
+    store.dispatch(liveplayActions.setActiveRound({ game: 'party', mode: 'party', settings: { speed: 'normal' }, seats: [1, 2, 3, 4] }))
+
+    const { result } = await renderHook(() => useActiveRound('party', { speed: 'slow' }, true), { wrapper: shellWrapper(partyPack, store) })
+    expect(result.current).toEqual({ mode: 'party', seats: [1, 2, 3, 4], settings: { speed: 'normal' } })
+    const narrow = await renderHook(() => useActiveRound('party', { speed: 'slow' }), { wrapper: shellWrapper(partyPack, store) })
+    expect(narrow.result.current.mode).not.toBe('party')
+  })
 })
 
 describe("a game's How to Play", () => {
@@ -219,6 +231,27 @@ describe("a game's How to Play", () => {
     )
 
     expect(getSteps).toHaveBeenCalledWith({}, expect.objectContaining({ mode: 'solo' }))
+  })
+
+  it("say which of a party's seats are the CPU's, and nothing of seats in any other round", async () => {
+    const getSteps = jest.fn((_input: object, _context: GameGuideContext) => [])
+    const guide: GameGuide = { version: 1, selectVersionSeen: () => 1, markSeen: () => ({ type: 'test/markSeen' }), selectInput: () => ({}), getSteps }
+    const pack = standInPack([standInGame('party', { maxPlayers: 4, partyCpus: true, guide })])
+    const store = standInStore(pack)
+    store.dispatch(opponentActions.setSeatTwo('person'))
+    store.dispatch(partyActions.setPlayers(2))
+    store.dispatch(partyActions.setCpusTogether(1))
+    const Wrapper = shellWrapper(pack, store)
+
+    await render(
+      <Wrapper>
+        <GuideCards subject='party' visible />
+      </Wrapper>
+    )
+    expect(getSteps.mock.lastCall![1]).toEqual({ touch: expect.any(Boolean), mode: 'party', partySeats: [1, 2, 3], cpuSeats: [3] })
+
+    await act(async () => store.dispatch(partyActions.setCpusTogether(0)))
+    expect(getSteps.mock.lastCall![1]).toEqual({ touch: expect.any(Boolean), mode: 'twoPlayer' })
   })
 })
 

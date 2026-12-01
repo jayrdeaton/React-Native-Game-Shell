@@ -4,6 +4,7 @@ import { FLUSH, PAUSE, PERSIST, type PersistedState, persistReducer, persistStor
 
 import type { PackDefinition, PackGameDefinition } from '../types'
 import lastActiveGame from './lastActiveGameSlice'
+import party from './partySlice'
 import { createShellReducers } from './shellState'
 
 export interface PackStoreConfig {
@@ -29,16 +30,18 @@ export interface PackStoreConfig {
 // What the store is built from: the pack's games (each mounts its own keys, GameDefinition.reducers,
 // and whether one is resumable decides the resume key), the pack's own keys (PackDefinition.reducers),
 // and the seat colors and appearance the shell's own keys start from.
-export type PackStoreSource = Pick<PackDefinition, 'seatColors' | 'appearance' | 'seatTheme' | 'reducers'> & { games: readonly Pick<PackGameDefinition, 'reducers' | 'resumable'>[] }
+export type PackStoreSource = Pick<PackDefinition, 'seatColors' | 'partySeatColors' | 'appearance' | 'seatTheme' | 'reducers'> & { games: readonly Pick<PackGameDefinition, 'reducers' | 'resumable' | 'maxPlayers'>[] }
 
 // The pack's one Redux store, persisted with redux-persist: the shell's keys (shellState.ts), the
 // pack's own, and every game's own.
 export function createPackStore(pack: PackStoreSource, { keyPrefix, migrate, blacklist = [], serializableIgnoredPaths = [], middleware = [] }: PackStoreConfig) {
   const gameReducers: Record<string, Reducer> = Object.assign({}, ...pack.games.map((game) => game.reducers))
+  const partyEnabled = pack.games.some((game) => game.maxPlayers)
+  const partyReducers = partyEnabled ? { party } : {}
   // Which play screen the player was last on, for a cold launch to resume (GameDefinition.resumable).
   // Only in a pack with a resumable game, so a pack without one saves exactly what it did before.
   const resumeReducers: Record<string, Reducer> = pack.games.some((game) => game.resumable) ? { lastActiveGame } : {}
-  const rootReducer = combineReducers({ ...createShellReducers(pack), ...resumeReducers, ...pack.reducers, ...gameReducers })
+  const rootReducer = combineReducers({ ...createShellReducers(pack, partyEnabled), ...partyReducers, ...resumeReducers, ...pack.reducers, ...gameReducers })
 
   const persistedReducer = persistReducer(
     {

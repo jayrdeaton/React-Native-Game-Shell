@@ -6,10 +6,8 @@ import { Provider } from 'react-redux'
 
 import { ProfilesProvider, useProfiles } from '../hooks/useProfiles'
 import { onProfileRemoved } from '../redux/onProfileRemoved'
-import profileSelection from '../redux/profileSelectionSlice'
+import profileSelection, { type ProfileSelectionState } from '../redux/profileSelectionSlice'
 import { emitAppState } from '../testUtils/appState'
-import type { Seat } from '../types'
-
 // The shared App Group roster sibling @tastic apps write to: @tastic/profile's native TasticProfile
 // module, faked over one in-memory JSON blob so the package's real resolveInitialProfiles and
 // useSharedProfilesSync run end to end. `failRead` makes a read throw, which the package reports as
@@ -62,7 +60,7 @@ beforeEach(() => {
 
 // Mounts the real ProfilesProvider over the three slices it reads, with this device's last roster
 // and seat selection as the persisted state, and lets the initial reconciliation land.
-async function mountProfiles(local: BaseProfile[], selection: Record<Seat, string | null>) {
+async function mountProfiles(local: BaseProfile[], selection: ProfileSelectionState) {
   const store = configureStore({
     reducer: combineReducers({ profiles: profilesReducer, gameControls, profileSelection }),
     preloadedState: { profiles: local, gameControls: { [bo.id]: 'keys' }, profileSelection: selection }

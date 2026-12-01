@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import type { Action, Dispatch } from 'redux'
 
+import { secondSeatCpuColor } from '../cpuColors'
 import { usePack } from '../PackContext'
 import { seatColorsActions } from '../redux/seatColorsSlice'
 import type { ShellState } from '../redux/shellState'
@@ -38,7 +39,8 @@ export function useSeatColors(p2IsHuman: boolean) {
   // What @tastic/profile's avoidSeatColorClash moves seat 2 to when both seats land on one color: a
   // profile picked for one seat can be saved as the other seat's color, with no swap step behind it.
   // The pack's own seat colors, which never change while it runs.
-  const { seatColors, seatTheme } = usePack()
+  const pack = usePack()
+  const { seatColors, seatTheme } = pack
   const seatDefaultColors = [seatColors[1], seatColors[2]] as const
 
   // Typed explicitly because @tastic/profile's action creators return a plain `{ payload, type }`
@@ -47,7 +49,8 @@ export function useSeatColors(p2IsHuman: boolean) {
   // A seat's live color comes from one of three independently-remembered places depending on what's
   // in that seat - a selected profile's pick in this pack (or its own saved color without one), the
   // CPU's own remembered color, or a guest's own remembered color - all in the `seatColors` slice
-  // (seatColorsSlice.ts). A profile's own saved color is never written back to; only the Profiles
+  // (seatColorsSlice.ts). A pack whose CPUs' colors are worked out (cpuColors.ts) remembers none for the
+  // CPU: its color follows player 1's. A profile's own saved color is never written back to; only the Profiles
   // screen edits it.
   const guestColors = useSelector((state: ShellState) => state.seatColors.lastGuestColor)
   const cpuColor = useSelector((state: ShellState) => state.seatColors.lastCpuColor)
@@ -60,10 +63,12 @@ export function useSeatColors(p2IsHuman: boolean) {
   const p2Profile = p2IsHuman ? (profiles.find((p) => p.id === lastSelected[2]) ?? null) : null
 
   // Where each seat's color is remembered: a profile's pick in this pack (or its own color), the CPU's,
-  // or a guest's. Seat 2 steps aside when both seats land on one color.
+  // or a guest's. Seat 2 steps aside when both seats land on one color, and a CPU whose color is worked
+  // out for one that's too near as well.
+  const workedOut = useCallback((p1: string) => (p2IsHuman ? undefined : secondSeatCpuColor(pack, p1)), [p2IsHuman, pack])
   const rememberedColors = (p1Prof: Profile | null, p2Prof: Profile | null, picks: typeof profileColors, guest: typeof guestColors, cpu: string) => {
     const p1 = p1Prof ? profileSeatColor(p1Prof, picks) : guest[1]
-    const p2 = avoidSeatColorClash(p1, p2Prof ? profileSeatColor(p2Prof, picks) : p2IsHuman ? guest[2] : cpu, seatDefaultColors)
+    const p2 = workedOut(p1) ?? avoidSeatColorClash(p1, p2Prof ? profileSeatColor(p2Prof, picks) : p2IsHuman ? guest[2] : cpu, seatDefaultColors)
     return { p1, p2 }
   }
   const remembered = rememberedColors(p1Profile, p2Profile, profileColors, guestColors, cpuColor)
@@ -150,15 +155,17 @@ export function useSeatColors(p2IsHuman: boolean) {
   // Picking the other seat's exact current color swaps the two instead of no-op'ing - only reachable
   // where that picker allows it (allowSwapTaken: against the CPU only, where the other color is the
   // CPU's, not a second person's choice). Each side of a swap persists by its own seat's rule above.
+  // A CPU whose color is worked out just moves off it.
   const handleP1ColorChange = useCallback(
     (hex: string) => {
-      const swapped = hex.toLowerCase() === p2Color.toLowerCase()
-      const nextP2 = swapped ? p1Color : p2Color
+      const cpuColor = workedOut(hex)
+      const swapped = !cpuColor && hex.toLowerCase() === p2Color.toLowerCase()
+      const nextP2 = cpuColor ?? (swapped ? p1Color : p2Color)
       setThemeColor(themeFor(hex, nextP2))
       persistSeatColor(1, hex)
       if (swapped) persistSeatColor(2, nextP2)
     },
-    [setThemeColor, themeFor, p1Color, p2Color, persistSeatColor]
+    [setThemeColor, themeFor, workedOut, p1Color, p2Color, persistSeatColor]
   )
   const handleP2ColorChange = useCallback(
     (hex: string) => {

@@ -159,6 +159,26 @@ describe("the pack's stats section", () => {
 
     expect(screen.queryByTestId('pack-stats')).toBeNull()
   })
+
+  it("has a counterpart on the Achievements tab, above each game's own list, and none where the pack's list is the one list", async () => {
+    const packAchievements = jest.fn((_props: PackStatsSectionsProps) => <View testID='pack-achievements' />)
+    const games = [standInGame('klondike', { AchievementList: gameStats('klondike-achievements') })]
+    const openAchievements = async (overrides: Partial<PackDefinition>) => {
+      await renderIn(standInPack(games, { AchievementSections: packAchievements, ...overrides }), <StatsScreen />)
+      expect(screen.queryByTestId('pack-achievements')).toBeNull()
+      await act(async () => fireEvent.press(screen.getByText('Achievements')))
+    }
+
+    await openAchievements({})
+    expect(packAchievements.mock.lastCall?.[0]).toEqual({ profileId: null, gameId: null, gameIds: null })
+    const ids = testIds()
+    expect(ids.indexOf('pack-achievements')).toBeLessThan(ids.indexOf('stats-klondike-achievements'))
+    await screen.unmount()
+
+    await openAchievements({ AchievementList: () => <View testID='one-list' /> })
+    expect(screen.getByTestId('one-list')).toBeTruthy()
+    expect(screen.queryByTestId('pack-achievements')).toBeNull()
+  })
 })
 
 // Jay, 2026-11-20: Settings goes straight to your own profile, especially for someone with just the one. Home and a loadout

@@ -6,6 +6,7 @@ import { Provider } from 'react-redux'
 import { LastActiveGameProvider } from '../hooks/useLastActiveGame'
 import { PackProvider } from '../PackContext'
 import lastActiveGame from '../redux/lastActiveGameSlice'
+import party from '../redux/partySlice'
 import { createShellReducers } from '../redux/shellState'
 import type { GameDefinition, GameLoadout, GuidelessGameDefinition, PackDefinition, PackGameDefinition } from '../types'
 
@@ -62,8 +63,9 @@ export function standInPack(games: readonly PackGameDefinition[], overrides: Par
 
 // The shell's own keys (and the resume key every pack with a resumable game has), unpersisted.
 export function standInStore(pack: PackDefinition, lastActiveGameId: string | null = null) {
+  const partyEnabled = pack.games.some((game) => game.maxPlayers)
   return configureStore({
-    reducer: { ...createShellReducers(pack), lastActiveGame, ...pack.reducers },
+    reducer: { ...createShellReducers(pack, partyEnabled), ...(partyEnabled ? { party } : {}), lastActiveGame, ...pack.reducers },
     preloadedState: { lastActiveGame: { gameId: lastActiveGameId } }
   })
 }

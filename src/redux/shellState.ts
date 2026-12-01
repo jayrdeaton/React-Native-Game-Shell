@@ -8,12 +8,14 @@ import appSettings from './appSettingsSlice'
 import type { LastActiveGameState } from './lastActiveGameSlice'
 import liveplay from './liveplaySlice'
 import opponent from './opponentSlice'
-import profileSelection from './profileSelectionSlice'
-import { createSeatColorsReducer } from './seatColorsSlice'
+import type { PartyState } from './partySlice'
+import { createProfileSelectionReducer } from './profileSelectionSlice'
+import { createSeatColorsReducer, DEFAULT_PARTY_SEAT_COLORS } from './seatColorsSlice'
 
 // The store keys every pack has, whatever its games, built from the pack's own seat colors and
 // appearance. Each game adds its own keys beside these (see GameDefinition.reducers).
-export function createShellReducers({ seatColors, appearance = 'system', seatTheme }: Pick<PackDefinition, 'seatColors' | 'appearance' | 'seatTheme'>) {
+export function createShellReducers({ seatColors, partySeatColors, appearance = 'system', seatTheme }: Pick<PackDefinition, 'seatColors' | 'partySeatColors' | 'appearance' | 'seatTheme'>, partyEnabled = false) {
+  const partyColors = partyEnabled ? (partySeatColors ?? DEFAULT_PARTY_SEAT_COLORS) : undefined
   return {
     // Explicit primary/secondary triad (rather than a single seed expanded via harmony) so the pack's
     // identity is pinned exactly instead of drifting with whatever hue math a harmony offset would
@@ -37,10 +39,10 @@ export function createShellReducers({ seatColors, appearance = 'system', seatThe
     // sync target - this slice persisting normally via redux-persist is what gives it local-fallback
     // behavior where the shared store isn't available, with no separate AsyncStorage path.
     profiles: profilesReducer,
-    profileSelection,
+    profileSelection: createProfileSelectionReducer(partyEnabled),
     // The loadout's "remember this color for next time" memory (guest, CPU, and each profile's pick
     // in this pack) - separate from `theme` above, which always reflects whatever's live right now.
-    seatColors: createSeatColorsReducer(seatColors),
+    seatColors: createSeatColorsReducer(seatColors, partyColors),
     appSettings,
     opponent,
     // Transient per-round state, the one key blacklisted from persistence (see liveplaySlice.ts).
@@ -52,4 +54,4 @@ type ShellReducers = ReturnType<typeof createShellReducers>
 
 // Plus the one key only a pack with a resumable game mounts (see createPackStore.ts), so a pack
 // without one saves exactly what it did before resume existed.
-export type ShellState = { [K in keyof ShellReducers]: ReturnType<ShellReducers[K]> } & { lastActiveGame?: LastActiveGameState }
+export type ShellState = { [K in keyof ShellReducers]: ReturnType<ShellReducers[K]> } & { lastActiveGame?: LastActiveGameState; party?: PartyState }

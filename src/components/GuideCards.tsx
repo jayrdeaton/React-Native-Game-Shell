@@ -3,9 +3,10 @@ import { HowToPlayDialog } from '@tastic/hud/guide'
 import { useCallback, useMemo } from 'react'
 import { shallowEqual, useDispatch, useSelector } from 'react-redux'
 
+import { useSeating } from '../hooks/useSeating'
 import { usePack } from '../PackContext'
 import type { ShellState } from '../redux/shellState'
-import { type GameGuide, type PackDefinition, type PackGameDefinition, type PackGuide, roundModeFor, seatTwoFor } from '../types'
+import type { GameGuide, PackDefinition, PackGameDefinition, PackGuide } from '../types'
 
 // Which How to Play cards: a game's, by its id, or the pack's own.
 export const PACK_GUIDE = '__pack__'
@@ -42,16 +43,16 @@ export function GuideCards({ subject, visible, onClose }: Props) {
   const guide = packGuide ?? gameGuide
 
   const touch = useIsTouchPrimaryDevice()
-  const seatTwo = useSelector((state: ShellState) => state.opponent.seatTwo)
   const input = useSelector((state: ShellState) => (gameGuide ? gameGuide.selectInput(state) : NO_INPUT), shallowEqual)
   const seen = useSelector((state: ShellState) => !guide || guide.selectVersionSeen(state) >= guide.version)
   const dispatch = useDispatch()
 
-  // The seat-2 choice the cards describe: the one the player last picked, or where the game doesn't
-  // offer it the CPU (a saved 'nobody' in a game without a solo mode) or, in a game with no CPU, its
-  // first choice; nobody in a game for one.
-  const mode = roundModeFor(seatTwoFor(seatTwo, game?.seatTwo))
-  const steps = useMemo(() => (packGuide ? packGuide.getSteps({ touch }) : gameGuide ? gameGuide.getSteps(input, { touch, mode }) : []), [packGuide, gameGuide, input, touch, mode])
+  // The round the cards describe: the one seat 2's last choice makes in this game (useSeating).
+  const { mode, partySeats, cpuSeats } = useSeating(game)
+  const steps = useMemo(() => {
+    if (packGuide) return packGuide.getSteps({ touch })
+    return gameGuide ? gameGuide.getSteps(input, partySeats ? { touch, mode, partySeats, cpuSeats } : { touch, mode }) : []
+  }, [packGuide, gameGuide, input, touch, mode, partySeats, cpuSeats])
 
   const close = useCallback(() => {
     if (guide && !seen) dispatch(guide.markSeen(guide.version))

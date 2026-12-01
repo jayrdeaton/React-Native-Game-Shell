@@ -378,3 +378,43 @@ describe('a pack without previews', () => {
     expect(lastHeroProps().fit).toBeUndefined()
   })
 })
+
+describe('a big screen', () => {
+  const trap = standInGame('trap', { icon: (props) => <View {...props} testID='icon' /> })
+  const pack = (games: GameDefinition[]) => standInPack(games, { HeroTitle: mockHero, homePlayerPicker: false })
+  const flat = (style: unknown) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean))
+
+  it('draws the hero and the rows bigger, letters and icons at their own new size, in the middle of it', async () => {
+    mockWindow = { width: 1032, height: 1376 }
+    await renderHome(pack([trap]))
+    const { scale = 1 } = lastHeroProps()
+    expect(scale).toBe(1.75)
+    expect(screen.getByTestId('icon').props.size).toBe(98)
+    const title = flat(screen.getByText(trap.title).props.style)
+    const blurb = flat(screen.getByText(trap.blurb).props.style)
+    expect([title.fontSize, title.lineHeight]).toEqual([39, 49])
+    expect([blurb.fontSize, blurb.lineHeight]).toEqual([25, 35])
+  })
+
+  it("keeps a pack's own title size, at the same scale", async () => {
+    mockWindow = { width: 1032, height: 1376 }
+    await renderHome(standInPack([trap], { HeroTitle: mockHero, titleStyle: { fontFamily: 'AlphaSketch', fontSize: 20, lineHeight: 24 } }))
+    expect(flat(screen.getByText(trap.title).props.style)).toMatchObject({ fontFamily: 'AlphaSketch', fontSize: 35, lineHeight: 42 })
+  })
+
+  it('leaves a phone as it was', async () => {
+    await renderHome(pack([trap]))
+    expect(lastHeroProps().scale).toBe(1)
+    expect(screen.getByTestId('icon').props.size).toBe(56)
+    expect(flat(screen.getByText(trap.title).props.style)).toMatchObject({ fontSize: 22, lineHeight: 28 })
+    expect(flat(screen.getByText(trap.blurb).props.style)).toMatchObject({ fontSize: 14, lineHeight: 20 })
+  })
+
+  it('leaves a pack with previews to its wide layout', async () => {
+    mockWindow = { width: 1032, height: 1376 }
+    await renderHome(pack([standInGame('klondike', { Preview: Preview('klondike') })]))
+    await nextFrame()
+    expect(lastHeroProps().scale).toBe(1)
+    expect(previewProps.mock.lastCall![1].width).toBe(ROW_PREVIEW_WIDTH)
+  })
+})

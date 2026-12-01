@@ -3,19 +3,18 @@ import { useDispatch, useSelector } from 'react-redux'
 import type { UnknownAction } from 'redux'
 
 import { onProfileRemoved } from './redux/onProfileRemoved'
+import { DEFAULT_PARTY, type PartyState } from './redux/partySlice'
 import type { ShellState } from './redux/shellState'
-import type { Seat } from './types'
+import { type PartySeat, partySeatsFor, type Seat } from './types'
 
-const SEATS: readonly Seat[] = [1, 2]
-
-// Who a seat's saved settings belong to: the profile picked for it, or that seat's guest. Seat 1's
-// and seat 2's guests are different people, so each keeps its own.
-export function seatPlayerKey(selection: Record<Seat, string | null>, seat: Seat): string {
+// Who a seat's saved settings belong to: the profile picked for it, or that seat's guest. Each seat's
+// guest is a different person, so each keeps its own.
+export function seatPlayerKey(selection: Partial<Record<PartySeat, string | null>>, seat: PartySeat): string {
   return selection[seat] ?? `guest:${seat}`
 }
 
 // A game's settings with each seat's controls (Box Hockey's shot style, the desktop keys elsewhere).
-type WithControls<C> = { controlScheme: Record<Seat, C> }
+type WithControls<C> = { controlScheme: Record<Seat, C> & Partial<Record<PartySeat, C>> }
 
 // Saved per player: the match settings each player last set up as seat 1 (only what they changed;
 // the rest comes from the game's defaults, so a setting added later starts at its default), and
@@ -66,17 +65,28 @@ export function createPlayerSettings<S extends WithControls<C>, C>({ id, default
 
   // The settings the loadout shows and a round plays with, from the saved state: seat 1's player's
   // own setup over the defaults, and each seat's player's controls (seat 2's only for a person).
-  function compose(saved: PlayerSettingsState<S> | undefined, controls: PlayerControlsState<C> | undefined, selection: Record<Seat, string | null>, seatTwoIsPerson: boolean): S {
-    const control1 = controls?.[seatPlayerKey(selection, 1)] ?? defaults.controlScheme[1]
-    let control2 = (seatTwoIsPerson ? controls?.[seatPlayerKey(selection, 2)] : undefined) ?? defaults.controlScheme[2]
-    if (distinctControls && control2 === control1) control2 = distinctControls.find((c) => c !== control1) ?? control2
-    return { ...defaults, ...saved?.[seatPlayerKey(selection, 1)], controlScheme: { 1: control1, 2: control2 } } as S
+  // `party` is how many people there are when seat 2 is one (partySlice.ts). With `distinctControls` each
+  // seat steps aside for the ones before it, onto the first scheme none of them has, so a seat with no
+  // default of its own (3 and 4) gets one too.
+  function compose(saved: PlayerSettingsState<S> | undefined, controls: PlayerControlsState<C> | undefined, selection: Partial<Record<PartySeat, string | null>>, seatTwoIsPerson: boolean, party: PartyState = DEFAULT_PARTY): S {
+    const controlScheme: Partial<Record<PartySeat, C>> = { ...defaults.controlScheme }
+    const used = new Set<C>()
+    for (const seat of partySeatsFor(seatTwoIsPerson ? party.players : 2)) {
+      const savedControl = seat === 1 || seatTwoIsPerson ? controls?.[seatPlayerKey(selection, seat)] : undefined
+      let control = savedControl ?? defaults.controlScheme[seat]
+      if (distinctControls && (control === undefined || used.has(control))) control = distinctControls.find((candidate) => !used.has(candidate)) ?? control
+      if (control !== undefined) {
+        controlScheme[seat] = control
+        used.add(control)
+      }
+    }
+    return { ...defaults, ...saved?.[seatPlayerKey(selection, 1)], controlScheme } as S
   }
 
   // The same, read straight from the store (a game's How to Play reads it this way).
   function select(state: ShellState): S {
     const root = state as unknown as Record<string, unknown>
-    return compose(root[settingsKey] as PlayerSettingsState<S> | undefined, root[controlsKey] as PlayerControlsState<C> | undefined, state.profileSelection, state.opponent.seatTwo === 'person')
+    return compose(root[settingsKey] as PlayerSettingsState<S> | undefined, root[controlsKey] as PlayerControlsState<C> | undefined, state.profileSelection, state.opponent.seatTwo === 'person', state.party)
   }
 
   // The loadout's settings and their one write path. A patch's match settings go to seat 1's player;
@@ -87,21 +97,23 @@ export function createPlayerSettings<S extends WithControls<C>, C>({ id, default
     const seatTwoIsPerson = useSelector((state: ShellState) => state.opponent.seatTwo === 'person')
     const saved = useSelector((state: Record<string, unknown>) => state[settingsKey] as PlayerSettingsState<S> | undefined)
     const controls = useSelector((state: Record<string, unknown>) => state[controlsKey] as PlayerControlsState<C> | undefined)
+    const party = useSelector((state: ShellState) => state.party ?? DEFAULT_PARTY)
     const dispatch = useDispatch()
 
-    const settings = useMemo(() => compose(saved, controls, selection, seatTwoIsPerson), [saved, controls, selection, seatTwoIsPerson])
+    const settings = useMemo(() => compose(saved, controls, selection, seatTwoIsPerson, party), [saved, controls, selection, seatTwoIsPerson, party])
 
     const setSettings = useCallback(
       (next: Partial<S>) => {
         const { controlScheme, ...changes } = next
         if (Object.keys(changes).length > 0) dispatch(patch(seatPlayerKey(selection, 1), changes as Partial<Omit<S, 'controlScheme'>>))
         if (!controlScheme) return
-        for (const seat of SEATS) {
-          if (seat === 2 && !seatTwoIsPerson) continue
-          if (controlScheme[seat] !== settings.controlScheme[seat]) dispatch(setControl(seatPlayerKey(selection, seat), controlScheme[seat]))
+        // The CPU's seat 2 keeps no controls.
+        for (const seat of seatTwoIsPerson ? partySeatsFor(party.players) : ([1] as const)) {
+          const control = controlScheme[seat]
+          if (control !== undefined && control !== settings.controlScheme[seat]) dispatch(setControl(seatPlayerKey(selection, seat), control))
         }
       },
-      [dispatch, selection, seatTwoIsPerson, settings.controlScheme]
+      [dispatch, selection, seatTwoIsPerson, party, settings.controlScheme]
     )
 
     return { settings, setSettings }

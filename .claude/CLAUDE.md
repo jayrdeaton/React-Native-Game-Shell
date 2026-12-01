@@ -7,7 +7,7 @@ This file provides guidance to Claude Code when working in this repository.
 The app around a pack of React Native games: Home, each game's loadout, the stats screen, Profiles
 and Settings, the pack's one Redux store, and every provider the games run under, driven by one
 `PackDefinition`. An app keeps only its games, its hero, its `src/pack.ts` and six thin expo-router
-routes. Built for two-seat packs (PuckTastic, DuelTastic), and since step 3 also for card games
+routes. Built for two-seat packs (PuckTastic, DuelTastic), opt-in 3/4-seat party games, and since step 3 also for card games
 (CardTastic): games for one player, games with no loadout, a resume, previews on Home (see "What a
 pack can leave out or add"), and since 0.2.0 for a pack for one player at a time with its own table,
 theme, toaster, How to Play and stats tabs (see "What CardTastic needs (0.2.0)").
@@ -92,18 +92,19 @@ step 3's additions.
 | Path | |
 | --- | --- |
 | `index.ts` | The barrel, the only entry (see Public API). |
-| `types.ts` | `PackDefinition`, `GameDefinition` and everything a game hands the shell (`GameLoadout`, `GameGuide`, `GameIconProps`, `HeroTitleProps`, `LoadoutOptionsProps`, `SeatControlLook`), plus `Seat`, `SeatTwo`, `RoundMode`, `roundModeFor`, `humanSeatsFor`. |
+| `types.ts` | `PackDefinition`, `GameDefinition` and everything a game hands the shell (`GameLoadout`, `GameGuide`, `GameIconProps`, `HeroTitleProps`, `LoadoutOptionsProps`, `SeatControlLook`), plus `Seat` (1 and 2), `PartySeat` (1 to 4), `SeatTwo`, `TwoSeatRoundMode`, `RoundMode`, `roundModeFor`, `humanSeatsFor`, `partySeatsFor`. |
 | `PackContext.tsx` | `PackProvider`, `usePack`, `usePackGame`: how the shell reaches the pack without importing it. |
 | `RootLayout.tsx` | The root: gesture root, safe area, `PackProvider`, `Fonts`, `Providers`, `Theme`, `ProfilesProvider`, every game's `Provider`, the profiles splash gate, the toaster, `GuideHost`, the stack and `UpdateDialog`. |
 | `navigation.ts` | `safeBack`, `@rific/core`'s with expo-router's `router` injected at import. |
 | `routes.ts` | The shell's own hrefs (`playHref`, `loadoutHref`, `STATS_HREF`, `PROFILES_HREF`), as plain `Href`s. Internal. |
 | `splashGate.ts` | The shell's four splash gates: `theme`, `fonts`, `profiles`, and `screen` (the stack's first screen is mounted). Internal. |
 | `components/` | `Providers` (Redux, PersistGate, Edge Guard, feedback-press with the UI sounds, Keep Awake), `Theme` (auto-paper's Provider over the `theme` key), `Fonts`, `GuideHost`/`useGameGuide` (How to Play from Home and the loadouts), `StartGuide`/`useGuideCovering` (over a board, see "How to Play over the board"), `GuideCards` (one set of cards, internal), `SettingsDialog`, `OpponentPicker`, `UpdateDialog`, `imageGameIcon`. |
-| `hooks/` | `useActiveRound`, `useAppSettings`, `useOpponent`, `useProfiles`/`ProfilesProvider`, `useSeatColors`, `useLastActiveGame`/`LastActiveGameProvider` (the resume, internal), `useFrozenWhileHidden`. |
-| `redux/` | `createPackStore`, `createShellReducers`/`ShellState`, and the shell's slices (`appSettings`, `liveplay`, `opponent`, `profileSelection`, `seatColors`, and `lastActiveGame` in a pack with a resumable game), `createGameGuideSlice`, `onProfileRemoved`/`forgetProfileAchievements`. |
+| `hooks/` | `useActiveRound`, `useAppSettings`, `useOpponent`, `useParty`, `useRoomForParty`, `useSeating`, `usePartySeatColors`, `useProfiles`/`ProfilesProvider`, `useSeatColors`, `useLastActiveGame`/`LastActiveGameProvider` (the resume, internal), `useFrozenWhileHidden`. |
+| `redux/` | `createPackStore`, `createShellReducers`/`ShellState`, and the shell's slices (`appSettings`, `liveplay`, `opponent`, `profileSelection`, `seatColors`, opt-in `party`, and `lastActiveGame` in a pack with a resumable game), `createGameGuideSlice`, `onProfileRemoved`/`forgetProfileAchievements`. |
 | `screens/` | `HomeScreen` (and `homeLayout.ts`, its tiles' geometry), `LoadoutScreen` (with `LoadoutRoute` and `PlayRoute` in `GameRoute.tsx`), `ProfilesRoute`, `EditProfileRoute`, `StatsScreen`. |
 | `playerSettings.ts` | `createPlayerSettings`, `seatPlayerKey`: a game's settings and controls, kept per player. |
 | `gameStats.tsx` | `createGameStats`: a game's stats and achievements slice and context. |
+| `cpuColors.ts` | The CPUs' colors in a pack with `partyCpus` (internal), and `colorDistance`. |
 
 **The UI sounds ship with the package.** `components/Providers.tsx` requires `select.wav` and
 `notification.wav` for feedback-press's button sounds. In the apps they were `assets/sounds/` files
@@ -441,7 +442,8 @@ sat there, the way back to the CPU was on their side of the table.
   Picking a CPU level sets it and seat 2 back to the CPU; picking Player makes the round 2 Player. A
   game with no `seatTwo` has no opponent button.
 - **The CPU's color** is the opponent button's Color row while the CPU is in seat 2 (Jay's pick), as it
-  was seat 2's; a person's is on their own button, and Solo has none.
+  was seat 2's; a person's is on their own button, and Solo has none. Not in a pack with `partyCpus`, whose
+  CPUs' colors are worked out ("CPUs in a party").
 - **A person in seat 2** gets hud's `PlayerSetupPanel` in their half (idPrefix `p2`, their own host):
   Player 2 or a profile (`guestLabel` the pack's `guestLabel` or `'P2'`, `nullLabel` the pack's), never
   the CPU and no Manage, seat 1's profile marked taken as seat 1's menu marks seat 2's; their controls
@@ -739,7 +741,7 @@ Jay, in CardTastic: its Stats screen was slow to open. On his LG Stylo 6 it took
 
 ## How to Play over the board (2026-11-30, released in 0.23.0)
 
-Jay, told where each app opens its first-time cards, on HexFleet's (over the board at the start): "is the only one that has it right then imo". Then, asked which way a card should face in a 2 Player match face to face: "Ugh I hadn't considered this. Maybe they should be on the loadout screen afterall for those games... I just meant pucktastic and dueltastic. I'm on the fence now. I'm waffling". So it's a choice per game, off by default, and **DuelTastic and PuckTastic are unchanged** (the tile's first tap) until Jay decides.
+Jay, told where each app opens its first-time cards, on HexFleet's (over the board at the start): "is the only one that has it right then imo". Then, asked which way a card should face in a 2 Player match face to face: "Ugh I hadn't considered this. Maybe they should be on the loadout screen afterall for those games... I just meant pucktastic and dueltastic. I'm on the fence now. I'm waffling". So it's a choice per game, off by default. Later that day: "I guess I do want them moved on to the game screen for the first play, just in the first players orientation, for consistency", so DuelTastic and PuckTastic set it too, and every pack on this shell does.
 
 - **`GameGuide.atStart`** opens a game's cards over its board the first time it's started (`StartGuide`, around the play screen in `PlayRoute`), 0.7 s after it comes up (`GUIDE_DELAY_MS`, HexFleet's), however the player got there. `openFirstTime` goes straight on for such a game. CardTastic's nine table games and AlphaTastic's four set it.
 - **The pack's own cards** (`PackDefinition.guide`) open the same way, over the first game started that has none of its own (CardTastic's solitaire games; Jay's pick), where they opened on Home's first launch. `autoShowPack` is gone, and Home opens no cards by itself. Home's Settings still replays them.
@@ -776,3 +778,25 @@ Jay has 20 nieces and nephews on his phone and wants his own family at the top (
 - **Stats' player menu** lists the profiles as every other list does (`groupProfiles`: favorites, a divider, the rest, each alphabetical). It listed them in the order they were made until now. Everyone, Guest and Manage stay where they were.
 - **Home's button** sizes its menu from the profiles, so the divider counts.
 - **Tests:** `profiles` (the mark in the shared roster, and one arriving from another game), `statsOptions`.
+
+## Parties: three and four people (2026-11-30, released in 0.26.0)
+
+For DuelTastic's 2 to 4 player rounds (its FOUR_PLAYER.md). Opt-in per game (`GameDefinition.maxPlayers`), so a pack that sets none of it builds the same store and draws the same screens (pinned by `createPackStore.test.ts` and `loadoutSeats.test.tsx`; PuckTastic's 841 tests and typecheck passed against this build, 2026-11-30).
+
+- **`Seat` is still 1 and 2.** Seats 3 and 4 are `PartySeat`'s, so a two-seat pack's `Record<Seat, ...>`, `seatControl` and `humanSeatsFor` keep compiling. `RoundMode` gained `'party'`; a game for two only ever sees `TwoSeatRoundMode` (`useActiveRound` without its third argument).
+- **Who's playing is one rule:** `useSeating(game)`, read by the loadout and by How to Play's cards, whose `getSteps` gets a `GameGuideContext` (a party's `partySeats` and `cpuSeats` too, so its cards say who plays). Without the room, or past the game's `maxPlayers`, the saved count reads as 2, and the opponent menu's Player row is as it was.
+- **The party loadout** is `@tastic/split-screen`'s `FourZoneLayout`: seat 1's panel with the opponent button bottom left, seat 3 bottom right, seat 4 top left, seat 2 top right (all of the top with three), the far side turned 180 except at a computer, the game's options with Back and Settings in the band between. Each seat's press-away covers its own zone (`seatZones.ts`); player 1's covers the rest. Seat 2's side-by-side zone had always sat over player 1's half: a `right: 0` with a `width` over `absoluteFill` keeps `left: 0`. Fixed with it.
+- **Ready starts over when the number of people changes under it** (the window losing the room), as it does when player 1 changes seat 2: the two left may both be ready already.
+- **Store:** `party` (`{ players, cpusAlone, cpusTogether }`) and seats 3 and 4 in `profileSelection` and `seatColors` only where a game sets `maxPlayers`.
+- **CPUs in a party** (`GameDefinition.partyCpus`): counted, never seated one by one. People have the first seats and CPUs the rest, so two people are always across from each other, and the loadout is the people's alone: one person's is the loadout against the CPU, two people's 2 Player's halves, and only three or four people get the quarters (so only they need `useRoomForParty`; CPUs need none, and a phone takes a round of four). How many is player 1's opponent menu's: `OpponentPicker` asks for players, CPUs and their level (profile's `QuestionPicker`, `getRiderQuestions`) in a game with `partyCpus`, and stays the one list everywhere else. The button says who player 1 is up against, under Against (`getRidersLabel`: "3 Bots", "P2 + 2 CPUs", Playing / Solo). Answers that don't go together are faded (no CPUs for one player is only Snake's Solo). The counts are kept apart for one person (`party.cpusAlone`, at least 1) and for more (`cpusTogether`), so three CPUs picked alone never turn up in a 2 Player match. It was a robot button under each seat, then a dial among the match options ("confusing to have it in 2 places"), then one list with More CPUs and Player + CPUs pages ("not sure I love" it), for a few hours; Jay (2026-11-30): one person should get the whole screen and two half each, "then you could still play with 2 cpus on a split phone screen without it being terrible". **Their colors are worked out** (`cpuColors.ts`, Jay, 2026-12-01: the Color row in that menu set only the first CPU's, and with two people nobody's), from the people's, for the whole pack once any game has `partyCpus` (`hasCpuColors`; the theme is seat 2's on Home too): a CPU keeps its seat's default unless it's within `CPU_COLOR_GAP` of a person's (OKLab, `colorDistance`, through auto-paper's `getOklch`, so its floor is 0.14.0), then takes the first default clear of everyone, or the furthest swatch. Until then only an identical color moved one, so a Coral player's Red CPU looked the same. `useSeatColors` asks for seat 2's alone (`secondSeatCpuColor`), and it's the same however many CPUs follow, since `cpuSeatColors` always works out every seat left. No Color row (`onColorChange` unset), nothing for player 1's menu to mark taken or swap, and `lastCpuColor` unread. Pinned by `cpuColors.test.ts` (every swatch for one, two and three people), `partySeatColors`, `seatTheme` ("a CPU whose color is worked out") and `loadoutSeats`. Pinned by `seating.test.tsx`, `opponentPicker.test.tsx` and `loadoutSeats.test.tsx`.
+- **The pack's own achievements** (`PackDefinition.AchievementSections`): the Achievements tab's counterpart of `StatsSections`, for DuelTastic's party ones. `createGameStats`' `record` answers for seats 3 and 4 too.
+- **Checked** on the iPad 13 simulator in DuelTastic (a local Release build): the loadout portrait and landscape, menus on both sides at once, press-away, a round. **Not checked:** an iPad with several people.
+
+## Home grows on a big screen (2026-11-30, released in 0.26.0)
+
+Jay, on the 13-inch iPad ("Should the hero and cards be bigger on such a large screen?", then "maybe on large browser windows too"): the column of a pack without previews was a phone's (480pt across) at every size and ended halfway down. `homeLayout.ts`' `computeHomeScale` is how many times a phone's size it's drawn at, from the window alone, a tablet's, a Split View's or a browser's: as big as fits without Home having to scroll where it didn't, at most 82% of the window across and 1.75 times, and 1 on every phone and in a list that already fills the window. Above 1 the column sits in the middle of the window.
+
+- **Sizes, not a transform:** each row's letters, icon, padding and rules button are at their new size, and the hero gets `HeroTitleProps.scale` and draws itself at it, so nothing is a stretched picture. At 1 every style is as it was. A pack's own `titleStyle` size is scaled too. The corner buttons, seat 1's button and the tabs keep their size.
+- **A hero that doesn't read `scale`** stays its natural size over the bigger rows. DuelTastic's reads it; PuckTastic's and AlphaTastic's need it when they move onto this release.
+- **A pack with previews** (CardTastic) is left alone: its wide layout is for big screens.
+- **Checked** in DuelTastic on the iPad 13 simulator both ways up (1.75 and 1.48 or so, hero and trails crisp) and on its web dev server: 1920x1080 and 1280x800 grow and don't scroll, 375x667 is as it was. The web pane was hidden, so the hero's letters weren't seen there. Not checked: a device, an iPad mini, Android. Pinned by `homeLayout.test.ts` (`computeHomeScale`) and `homeScreen.test.tsx` ("a big screen").

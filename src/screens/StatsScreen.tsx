@@ -124,6 +124,7 @@ function StatsContent({ pickerHost }: { pickerHost: PopoverHost }) {
   const packTabs = pack.statsTabs ?? NO_PACK_TABS
   const packTab = packTabs.find((t) => t.value === tab)
   // One achievement list across the pack's games doesn't narrow to a game, so the game picker goes.
+  const PackSections = tab === STATS ? pack.StatsSections : tab === ACHIEVEMENTS && !pack.AchievementList ? pack.AchievementSections : undefined
   const showGamePicker = !(tab === ACHIEVEMENTS && pack.AchievementList)
 
   // Always there (Jay, 2026-11-19), with no profile yet too: Everyone, then each profile in the order every
@@ -181,9 +182,9 @@ function StatsContent({ pickerHost }: { pickerHost: PopoverHost }) {
         {showGamePicker && <OptionPicker id={GAME_PICKER_ID} host={pickerHost} options={gameOptions} value={gameId} onChange={setGameId} color={colors.primary} dark={dark} icon='view-grid-outline' caption='Game' alignOverride={gameAlign} triggerStyle={triggerStyle} />}
       </View>
 
-      {/* The pack's own section across its games (a calendar of play), first on the Stats tab: it
-      follows both filters, so narrowed to one game it shows that game's part. */}
-      {tab === STATS && pack.StatsSections && <pack.StatsSections profileId={profileId} gameId={oneGameId} gameIds={gameIds} />}
+      {/* The pack's own section across its games (a calendar of play), first on the Stats tab, and on the
+      Achievements tab: it follows both filters, so narrowed to one game it shows that game's part. */}
+      {PackSections && <PackSections profileId={profileId} gameId={oneGameId} gameIds={gameIds} />}
 
       {PackTabContent && <PackTabContent profileId={profileId} gameId={oneGameId} gameIds={gameIds} />}
 
@@ -194,7 +195,7 @@ function StatsContent({ pickerHost }: { pickerHost: PopoverHost }) {
         <pack.AchievementList profileId={profileId} />
       ) : (
         (tab === STATS || tab === ACHIEVEMENTS) && (
-          <Staged key={`${tab} ${gameId}`} first={tab === STATS && pack.StatsSections ? 0 : 1}>
+          <Staged key={`${tab} ${gameId}`} first={PackSections ? 0 : 1}>
             {games.map((game) => (
               <GameStats key={game.id} game={game} tab={tab} profileId={profileId} showTitle={games.length > 1 && pack.statsGameTitles !== false} titleColor={fg} />
             ))}

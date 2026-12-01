@@ -3,9 +3,10 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useState 
 import { useDispatch, useSelector } from 'react-redux'
 import type { Action, Dispatch } from 'redux'
 
+import type { ProfileSelectionState } from '../redux/profileSelectionSlice'
 import { profileSelectionActions } from '../redux/profileSelectionSlice'
 import type { ShellState } from '../redux/shellState'
-import type { Seat } from '../types'
+import type { PartySeat } from '../types'
 
 // Same group id BoxHockey and LightCycles both declare in app.json's ios.entitlements (and any
 // future @tastic game that wants into the same shared roster) - see @tastic/profile's own README
@@ -14,7 +15,7 @@ const SHARED_GROUP_ID = 'group.com.infinitetoken.tastic'
 
 interface ProfilesContextValue {
   profiles: Profile[]
-  lastSelected: Record<Seat, string | null>
+  lastSelected: ProfileSelectionState
   // True once the one-time initial reconciliation below (redux-persist's own already-rehydrated
   // `profiles` against the shared App Group store) has completed - see ProfilesProvider's own doc.
   // RootLayout's GatedApp reads this to hold its children back (see splashGate.ts's
@@ -25,7 +26,7 @@ interface ProfilesContextValue {
   // Also clears lastSelected for any seat currently pointing at this id, so /loadout immediately
   // reflects Player (no profile) for that seat rather than a dangling id until next reload.
   deleteProfile: (id: string) => void
-  selectProfile: (seat: Seat, profileId: string | null) => void
+  selectProfile: (seat: PartySeat, profileId: string | null) => void
 }
 
 const ProfilesContext = createContext<ProfilesContextValue | null>(null)
@@ -118,7 +119,7 @@ export function ProfilesProvider({ children }: Props) {
   )
 
   const selectProfile = useCallback(
-    (seat: Seat, profileId: string | null) => {
+    (seat: PartySeat, profileId: string | null) => {
       dispatch(profileSelectionActions.select({ profileId, seat }))
     },
     [dispatch]

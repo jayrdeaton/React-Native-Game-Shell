@@ -1,4 +1,4 @@
-import { computeHomeLayout, HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_LEFT_PANE_PICKER_HEIGHT, HOME_MAX_COLUMNS, HOME_MIN_TILE_WIDTH, HOME_TILE_PADDING, HOME_TOP_BAND, HOME_WIDE_EDGE_PADDING, HOME_WIDE_PANE_GAP, HOME_WIDE_RIGHT_GUTTER } from '../screens/homeLayout'
+import { computeHomeLayout, computeHomeScale, HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_LEFT_PANE_PICKER_HEIGHT, HOME_LIST_WIDTH, HOME_LIST_WIDTH_FRACTION, HOME_MAX_COLUMNS, HOME_MIN_TILE_WIDTH, HOME_SCALE_MAX, HOME_TILE_PADDING, HOME_TOP_BAND, HOME_WIDE_EDGE_PADDING, HOME_WIDE_PANE_GAP, HOME_WIDE_RIGHT_GUTTER } from '../screens/homeLayout'
 
 // Home's geometry for a pack with previews: the pane math is Solitaire's (its homeLayout.test.ts, the
 // same numbers), and the hero gets a box to fit in rather than a scale.
@@ -94,5 +94,50 @@ describe('computeHomeLayout, across devices', () => {
     const without = computeHomeLayout(874, 402, NO_INSETS, false).heroFit!
     expect(without.height).toBe(withPicker.height + HOME_LEFT_PANE_PICKER_GAP + HOME_LEFT_PANE_PICKER_HEIGHT)
     expect(without.width).toBe(withPicker.width)
+  })
+})
+
+describe('computeHomeScale', () => {
+  const FOUR = { games: 4, picker: false, tabs: false }
+  const IPAD = { top: 32, right: 0, bottom: 20, left: 0 }
+
+  it('leaves a phone as it is, upright, sideways and the biggest there are', () => {
+    for (const [width, height] of [
+      [375, 667],
+      [402, 874],
+      [440, 956],
+      [874, 402],
+      [956, 440]
+    ])
+      expect(computeHomeScale(width, height, { top: 59, right: 0, bottom: 34, left: 0 }, FOUR)).toBe(1)
+  })
+
+  it.each([
+    ['an iPad mini', 744, 1133, 1.27],
+    ['one sideways', 1133, 744, 1.04],
+    ['an 11-inch iPad', 820, 1180, 1.4],
+    ['a 13-inch iPad', 1032, 1376, HOME_SCALE_MAX],
+    ['one sideways', 1376, 1032, 1.53],
+    ['half of one, in Split View', 688, 1032, 1.17],
+    ['a laptop browser', 1280, 800, 1.13],
+    ['a full HD one', 1920, 1080, 1.61]
+  ])('grows %s', (_name, width, height, scale) => {
+    expect(computeHomeScale(width, height, IPAD, FOUR)).toBeCloseTo(scale, 2)
+  })
+
+  it('never makes Home scroll where it did not, nor the list wider than its share of the window', () => {
+    for (let width = 320; width <= 2000; width += 40)
+      for (let height = 320; height <= 1600; height += 40)
+        for (const games of [1, 4, 8]) {
+          const scale = computeHomeScale(width, height, IPAD, { games, picker: true, tabs: true })
+          if (scale === 1) continue
+          expect(scale).toBeLessThanOrEqual(HOME_SCALE_MAX)
+          expect(HOME_LIST_WIDTH * scale).toBeLessThanOrEqual(width * HOME_LIST_WIDTH_FRACTION)
+          expect(scale * (128 + 24 + games * 98 + (games - 1) * 14) + 56 + 32 + 24 + 20 + 68 + 64).toBeLessThanOrEqual(height)
+        }
+  })
+
+  it('leaves a list that already fills the window as it is', () => {
+    expect(computeHomeScale(1032, 1376, IPAD, { games: 12, picker: true, tabs: true })).toBe(1)
   })
 })

@@ -35,10 +35,10 @@ jest.mock('expo-router', () => {
 // Solitaire's shape: the seed is seat 1's color, marked with the mode it was muted for.
 const seatTheme = jest.fn((colors: Record<Seat, string>, dark: boolean) => ({ color: `${colors[1]}/${dark ? 'dark' : 'light'}`, harmony: 'triadic' as const }))
 
-async function renderSeatColors(overrides: Partial<PackDefinition> = {}) {
+async function renderSeatColors(overrides: Partial<PackDefinition> = {}, p2IsHuman = false) {
   const pack = standInPack([standInGame('pong')], overrides)
   const store = standInStore(pack)
-  const view = await renderHook(() => useSeatColors(false), { wrapper: shellWrapper(pack, store) })
+  const view = await renderHook(() => useSeatColors(p2IsHuman), { wrapper: shellWrapper(pack, store) })
   return { store, ...view }
 }
 
@@ -107,5 +107,41 @@ describe("a pack's seatTheme", () => {
     })
     expect(result.current.p1Color).toBe('#ff9800')
     expect(mockSetTheme).toHaveBeenLastCalledWith({ color: '#ff9800/light', harmony: 'triadic' })
+  })
+})
+
+// Where a round can have more CPUs than one, the CPU's color is worked out from player 1's (cpuColors.ts): it
+// has no color of its own to remember, and nothing to swap with.
+describe('a CPU whose color is worked out', () => {
+  const games = [standInGame('trap', { maxPlayers: 4, partyCpus: true })]
+  const primaryAndSecondary = (color: { primary: string; secondary: string }) => [color.primary, color.secondary]
+  const lastTheme = () => primaryAndSecondary(mockSetTheme.mock.lastCall![0].color as { primary: string; secondary: string })
+
+  it("is seat 2's own, whatever the CPU was last", async () => {
+    const { store } = await renderSeatColors({ games })
+    await act(async () => {
+      store.dispatch(seatColorsActions.setLastCpuColor('#9c27b0') as unknown as UnknownAction)
+    })
+    expect(lastTheme()).toEqual(['#2196f3', '#f44336'])
+  })
+
+  it('moves off a color like player 1 picks, with no swap and nothing remembered for it', async () => {
+    const { result, store } = await renderSeatColors({ games })
+    await act(async () => result.current.handleP1ColorChange('#f44336'))
+    expect(lastTheme()).toEqual(['#f44336', '#2196f3'])
+    await act(async () => result.current.handleP1ColorChange('#ff5722'))
+    expect(lastTheme()).toEqual(['#ff5722', '#2196f3'])
+    await act(async () => result.current.handleP1ColorChange('#4caf50'))
+    expect(lastTheme()).toEqual(['#4caf50', '#f44336'])
+    expect(store.getState().seatColors).toMatchObject({ lastGuestColor: { 1: '#4caf50', 2: '#f44336' }, lastCpuColor: '#f44336' })
+  })
+
+  it("is off a profile's color too, and leaves a person in seat 2 on theirs", async () => {
+    mockProfiles = [{ id: 'ada', name: 'Ada', color: '#e91e63', tag: 'ADA', createdAt: 0, updatedAt: 0 }]
+    mockSeatOne = 'ada'
+    await renderSeatColors({ games })
+    expect(lastTheme()).toEqual(['#e91e63', '#2196f3'])
+    await renderSeatColors({ games }, true)
+    expect(lastTheme()).toEqual(['#e91e63', '#f44336'])
   })
 })

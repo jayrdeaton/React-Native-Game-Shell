@@ -2,7 +2,7 @@ import { clamp } from '@tastic/core'
 import { useWindowDimensions } from 'react-native'
 import { type EdgeInsets, useSafeAreaInsets } from 'react-native-safe-area-context'
 
-// Home's geometry for a pack whose games have previews (GameDefinition.Preview), ported from
+// Home's geometry: first the wide layout's, for a pack whose games have previews (GameDefinition.Preview), ported from
 // Solitaire's components/homeLayout.ts. Upright, Home is the one scrolling column every pack has: the
 // hero, seat 1's button, then a row per game, each row's preview at its start. A landscape phone
 // is only ~400pt tall, and that column would spend the whole height on the hero before showing a
@@ -49,6 +49,33 @@ export const HOME_LEFT_PANE_PICKER_GAP = 12
 const HOME_LEFT_PANE_BOTTOM_PADDING = 16
 // The hero keeps this much clear of the left pane's sides.
 const HOME_HERO_SIDE_ROOM = 16
+
+// The column a pack without previews keeps at every size, as a phone draws it: its list's width, the space
+// between the hero, the list and whatever is between them, a row (two lines of blurb) and the space between
+// rows, and its padding past the safe area. The hero is the pack's own, and near enough this tall.
+export const HOME_LIST_WIDTH = 480
+export const HOME_CONTENT_GAP = 24
+export const HOME_LIST_GAP = 14
+export const HOME_CONTENT_TOP = 56
+export const HOME_CONTENT_BOTTOM = 24
+const HOME_ROW_HEIGHT = 98
+const HOME_HERO_HEIGHT = 128
+const HOME_TABS_HEIGHT = 40
+// How big the column gets on a big screen, how much of the window it may take across, and no bigger than
+// this at all, where the blurbs stop reading as blurbs.
+export const HOME_SCALE_MAX = 1.75
+export const HOME_LIST_WIDTH_FRACTION = 0.82
+
+// How many times a phone's size that column is drawn at (hero and rows; the corner buttons keep theirs): as
+// big as the window takes, a tablet's or a browser's, without Home having to scroll where it didn't, and 1
+// on a phone. Jay, 2026-11-30: at a phone's size it left over half of a 13-inch iPad empty.
+export function computeHomeScale(windowWidth: number, windowHeight: number, insets: EdgeInsets, { games, picker, tabs }: { games: number; picker: boolean; tabs: boolean }): number {
+  const scaled = HOME_HERO_HEIGHT + HOME_CONTENT_GAP + games * HOME_ROW_HEIGHT + Math.max(0, games - 1) * HOME_LIST_GAP
+  const fixed = HOME_CONTENT_TOP + insets.top + HOME_CONTENT_BOTTOM + insets.bottom + (picker ? HOME_LEFT_PANE_PICKER_HEIGHT + HOME_CONTENT_GAP : 0) + (tabs ? HOME_TABS_HEIGHT + HOME_CONTENT_GAP : 0)
+  const across = ((windowWidth - insets.left - insets.right) * HOME_LIST_WIDTH_FRACTION) / HOME_LIST_WIDTH
+  const down = (windowHeight - fixed) / scaled
+  return clamp(Math.floor(Math.min(across, down) * 100) / 100, 1, HOME_SCALE_MAX)
+}
 
 export interface HomeLayout {
   // The window is landscape: the two-pane layout is in effect (for a pack with previews).

@@ -18,7 +18,7 @@ import { useSeatColors } from '../hooks/useSeatColors'
 import { usePack } from '../PackContext'
 import { loadoutHref, playHref, profilesHref, STATS_HREF } from '../routes'
 import type { PackGameDefinition } from '../types'
-import { HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_TILE_PADDING, HOME_TOP_BAND, HOME_WIDE_PANE_GAP, PREVIEW_ASPECT, ROW_PREVIEW_WIDTH, useHomeLayout } from './homeLayout'
+import { computeHomeScale, HOME_CONTENT_BOTTOM, HOME_CONTENT_GAP, HOME_CONTENT_TOP, HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_LIST_GAP, HOME_LIST_WIDTH, HOME_TILE_PADDING, HOME_TOP_BAND, HOME_WIDE_PANE_GAP, PREVIEW_ASPECT, ROW_PREVIEW_WIDTH, useHomeLayout } from './homeLayout'
 
 // Home: who's playing (seat 1, the same seat 1 every loadout starts with), then every game in the
 // pack as a row in a fixed order, Solitaire's list: each game on its own well, its small app icon
@@ -171,10 +171,16 @@ function HomeMenu() {
   const tabBar = tab && <SegmentedButtons value={tab.label} onValueChange={setTabLabel} buttons={tabButtons} theme={SEGMENT_THEME} style={[styles.tabs, pack.Backdrop && { backgroundColor: colors.surface }]} />
   const panes = useMemo(() => (tabs ? tabs.map((t) => ({ key: t.label, games: pack.games.filter(t.includes) })) : [{ key: ALL_GAMES, games: pack.games }]), [tabs, pack.games])
   const shownPane = tab?.label ?? ALL_GAMES
+  // A pack without previews draws its column bigger on a big screen (homeLayout.ts), in the middle of it. One
+  // with previews has the wide layout for that.
+  const mostGames = Math.max(...panes.map(({ games }) => games.length))
+  const scale = tiled ? 1 : computeHomeScale(layout.windowWidth, layout.windowHeight, insets, { games: mostGames, picker: showPicker, tabs: !!tabs })
+  const bigger = scale > 1 && { flexGrow: 1, gap: HOME_CONTENT_GAP * scale, justifyContent: 'center' as const }
+  const listWidth = [styles.listWidth, scale > 1 && { maxWidth: HOME_LIST_WIDTH * scale }]
   // One element for as long as nothing it shows changes: a hero is animated art (Solitaire's a fan of five
   // cards), and Home's own state (a tab, a menu, a sheet) is never its business.
   const { width: fitWidth, height: fitHeight } = layout.heroFit ?? NO_FIT
-  const hero = useMemo(() => <pack.HeroTitle words={pack.wordmark} color={fg} p1Color={p1Color} p2Color={p2Color} active={heroActive} fit={isWide && fitWidth !== undefined ? { width: fitWidth, height: fitHeight } : undefined} />, [pack, fg, p1Color, p2Color, heroActive, isWide, fitWidth, fitHeight])
+  const hero = useMemo(() => <pack.HeroTitle words={pack.wordmark} color={fg} p1Color={p1Color} p2Color={p2Color} active={heroActive} fit={isWide && fitWidth !== undefined ? { width: fitWidth, height: fitHeight } : undefined} scale={scale} />, [pack, fg, p1Color, p2Color, heroActive, isWide, fitWidth, fitHeight, scale])
   const columnClamp = useClampOnShrink()
   const gridClamp = useClampOnShrink()
 
@@ -234,7 +240,7 @@ function HomeMenu() {
                 </View>
               </>
             ) : (
-              <FadingScrollView {...(tab && columnClamp)} style={styles.scroll} contentContainerStyle={[styles.content, { paddingTop: 56 + insets.top, paddingBottom: 24 + insets.bottom, paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
+              <FadingScrollView {...(tab && columnClamp)} style={styles.scroll} contentContainerStyle={[styles.content, bigger, { paddingTop: HOME_CONTENT_TOP + insets.top, paddingBottom: HOME_CONTENT_BOTTOM + insets.bottom, paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
                 {pressAway}
                 {hero}
 
@@ -242,11 +248,11 @@ function HomeMenu() {
             tiles while its menu is open, so the menu paints over them. */}
                 {showPicker && <View style={[styles.picker, pickerHost.openId !== null && styles.pickerOpen]}>{picker}</View>}
 
-                {tabBar && <View style={styles.listWidth}>{tabBar}</View>}
+                {tabBar && <View style={listWidth}>{tabBar}</View>}
 
-                <View style={styles.listWidth}>
-                  <TabPanes panes={panes} shown={shownPane} buildOthers={isFocused} style={styles.list}>
-                    {(games, built) => <GameList games={games} built={built} dark={dark} p1Color={p1Color} p2Color={p2Color} onOpen={openGame} onRules={openRules} />}
+                <View style={listWidth}>
+                  <TabPanes panes={panes} shown={shownPane} buildOthers={isFocused} style={[styles.list, scale > 1 && { gap: HOME_LIST_GAP * scale }]}>
+                    {(games, built) => <GameList games={games} built={built} scale={scale} dark={dark} p1Color={p1Color} p2Color={p2Color} onOpen={openGame} onRules={openRules} />}
                   </TabPanes>
                 </View>
               </FadingScrollView>
@@ -407,7 +413,7 @@ interface GamesProps {
 // switching tabs, opening the player menu, building one more game or anything else Home's own state holds
 // renders no other game: Home is every game in the pack, about a thousand components in Solitaire, and a
 // switch that rendered them all took 0.3 s of a slow phone's JS.
-const GameList = memo(function GameList({ games, built, ...rest }: GamesProps) {
+const GameList = memo(function GameList({ games, built, ...rest }: GamesProps & { scale: number }) {
   return games.slice(0, built).map((game) => <GameRow key={game.id} game={game} {...rest} />)
 })
 
@@ -425,30 +431,47 @@ interface GameRowProps extends Omit<GamesProps, 'games' | 'built'> {
 // How many lines a row's blurb may wrap to before it's cut off.
 export const ROW_BLURB_LINES = 3
 
-const GameRow = memo(function GameRow({ game, dark, p1Color, p2Color, onOpen, onRules }: GameRowProps) {
+const GameRow = memo(function GameRow({ game, scale, dark, p1Color, p2Color, onOpen, onRules }: GameRowProps & { scale: number }) {
   const { titleStyle } = usePack()
   const well = useWellColors()
+  const { fonts } = useAutoPaperTheme()
   const GameIcon = game.icon
+  // Everything about a row at Home's scale, or none of it on a phone, where each size is its style's own.
+  const big = useMemo(() => {
+    if (scale === 1) return undefined
+    const type = ({ fontSize, lineHeight }: { fontSize: number; lineHeight: number }) => ({ fontSize: Math.round(fontSize * scale), lineHeight: Math.round(lineHeight * scale) })
+    const { fontSize = fonts.titleLarge.fontSize, lineHeight = fonts.titleLarge.lineHeight } = StyleSheet.flatten(titleStyle) ?? {}
+    const icon = Math.round(ROW_ICON_SIZE * scale)
+    return {
+      row: { borderRadius: 12 * scale, gap: 14 * scale, padding: 14 * scale, paddingRight: RULES_BUTTON_SPACE * scale },
+      icon: { borderRadius: icon * 0.22, height: icon, width: icon },
+      iconSize: icon,
+      text: { gap: 2 * scale },
+      title: type({ fontSize, lineHeight }),
+      blurb: type(fonts.bodyMedium),
+      rules: { right: 14 * scale }
+    }
+  }, [scale, fonts, titleStyle])
   return (
     // The rules button sits beside the row's own button, laid over its end, not inside it: a button
     // inside a button is invalid on the web.
     <View>
-      <Pressable onPress={() => onOpen(game)} style={[styles.row, { backgroundColor: well.bg }]} accessibilityRole='button' accessibilityLabel={game.title}>
-        {game.Preview ? <PreviewBox game={game} width={ROW_PREVIEW_WIDTH} dark={dark} p1Color={p1Color} p2Color={p2Color} /> : <View style={[styles.rowIcon, { backgroundColor: dark ? ICON_DARK_BG : ICON_LIGHT_BG }]}>{GameIcon && <GameIcon size={ROW_ICON_SIZE} p1Color={p1Color} p2Color={p2Color} dark={dark} />}</View>}
-        <View style={styles.rowText}>
-          <Text variant='titleLarge' style={[styles.rowTitle, { color: well.fg }, titleStyle]} numberOfLines={1}>
+      <Pressable onPress={() => onOpen(game)} style={[styles.row, { backgroundColor: well.bg }, big?.row]} accessibilityRole='button' accessibilityLabel={game.title}>
+        {game.Preview ? <PreviewBox game={game} width={ROW_PREVIEW_WIDTH} dark={dark} p1Color={p1Color} p2Color={p2Color} /> : <View style={[styles.rowIcon, { backgroundColor: dark ? ICON_DARK_BG : ICON_LIGHT_BG }, big?.icon]}>{GameIcon && <GameIcon size={big?.iconSize ?? ROW_ICON_SIZE} p1Color={p1Color} p2Color={p2Color} dark={dark} />}</View>}
+        <View style={[styles.rowText, big?.text]}>
+          <Text variant='titleLarge' style={[styles.rowTitle, { color: well.fg }, titleStyle, big?.title]} numberOfLines={1}>
             {game.title}
           </Text>
           {/* Three lines, as a tile allows: a narrow phone (an iPhone SE, a 411dp Android phone) wraps a
           55-character blurb onto a third line in the monospace, and two lines cut it off with an ellipsis */}
-          <Text variant='bodyMedium' style={{ color: well.fgMuted }} numberOfLines={ROW_BLURB_LINES}>
+          <Text variant='bodyMedium' style={[{ color: well.fgMuted }, big?.blurb]} numberOfLines={ROW_BLURB_LINES}>
             {game.blurb}
           </Text>
         </View>
       </Pressable>
       {hasRules(game) && (
-        <Pressable onPress={() => onRules(game)} style={styles.rulesButton} hitSlop={12} accessibilityRole='button' accessibilityLabel={`${game.title} rules`}>
-          <Icon source='information-outline' size={22} color={well.fgMuted} />
+        <Pressable onPress={() => onRules(game)} style={[styles.rulesButton, big?.rules]} hitSlop={12} accessibilityRole='button' accessibilityLabel={`${game.title} rules`}>
+          <Icon source='information-outline' size={Math.round(22 * scale)} color={well.fgMuted} />
         </Pressable>
       )}
     </View>
@@ -528,7 +551,7 @@ const styles = StyleSheet.create({
   },
   content: {
     alignItems: 'center',
-    gap: 24
+    gap: HOME_CONTENT_GAP
   },
   corner: {
     position: 'absolute'
@@ -544,11 +567,12 @@ const styles = StyleSheet.create({
   },
   // Solitaire's list: one column.
   list: {
-    gap: 14
+    gap: HOME_LIST_GAP
   },
-  // The list's width, and the tabs' over it: never wider than a phone's, centred on a wide screen.
+  // The list's width, and the tabs' over it: never wider than a phone's, at Home's scale, centred on a wide
+  // screen.
   listWidth: {
-    maxWidth: 480,
+    maxWidth: HOME_LIST_WIDTH,
     width: '100%'
   },
   // A tab's pane that isn't shown (TabPane): out of the layout, over the shown pane's place, drawing
