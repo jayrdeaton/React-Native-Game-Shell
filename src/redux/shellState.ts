@@ -4,7 +4,7 @@ import { hapticReducer, soundReducer } from '@rific/feedback-press'
 import { profilesReducer } from '@tastic/profile'
 
 import type { PackDefinition } from '../types'
-import appSettings from './appSettingsSlice'
+import { createAppSettingsReducer } from './appSettingsSlice'
 import type { LastActiveGameState } from './lastActiveGameSlice'
 import liveplay from './liveplaySlice'
 import opponent from './opponentSlice'
@@ -13,8 +13,9 @@ import { createProfileSelectionReducer } from './profileSelectionSlice'
 import { createSeatColorsReducer, DEFAULT_PARTY_SEAT_COLORS } from './seatColorsSlice'
 
 // The store keys every pack has, whatever its games, built from the pack's own seat colors and
-// appearance. Each game adds its own keys beside these (see GameDefinition.reducers).
-export function createShellReducers({ seatColors, partySeatColors, appearance = 'system', seatTheme }: Pick<PackDefinition, 'seatColors' | 'partySeatColors' | 'appearance' | 'seatTheme'>, partyEnabled = false) {
+// appearance (and Edge Guard's default). Each game adds its own keys beside these (see
+// GameDefinition.reducers).
+export function createShellReducers({ seatColors, partySeatColors, appearance = 'system', seatTheme, edgeGuard = true, edgeGuardDefault = false }: Pick<PackDefinition, 'seatColors' | 'partySeatColors' | 'appearance' | 'seatTheme' | 'edgeGuard' | 'edgeGuardDefault'>, partyEnabled = false) {
   const partyColors = partyEnabled ? (partySeatColors ?? DEFAULT_PARTY_SEAT_COLORS) : undefined
   return {
     // Explicit primary/secondary triad (rather than a single seed expanded via harmony) so the pack's
@@ -43,7 +44,8 @@ export function createShellReducers({ seatColors, partySeatColors, appearance = 
     // The loadout's "remember this color for next time" memory (guest, CPU, and each profile's pick
     // in this pack) - separate from `theme` above, which always reflects whatever's live right now.
     seatColors: createSeatColorsReducer(seatColors, partyColors),
-    appSettings,
+    // Edge Guard starts on in a fresh install of a pack that asks for it (PackDefinition.edgeGuardDefault).
+    appSettings: createAppSettingsReducer({ deferBottomEdgeGestures: edgeGuard && edgeGuardDefault }),
     opponent,
     // Transient per-round state, the one key blacklisted from persistence (see liveplaySlice.ts).
     liveplay

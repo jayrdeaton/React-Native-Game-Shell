@@ -29,8 +29,8 @@ export interface PackStoreConfig {
 
 // What the store is built from: the pack's games (each mounts its own keys, GameDefinition.reducers,
 // and whether one is resumable decides the resume key), the pack's own keys (PackDefinition.reducers),
-// and the seat colors and appearance the shell's own keys start from.
-export type PackStoreSource = Pick<PackDefinition, 'seatColors' | 'partySeatColors' | 'appearance' | 'seatTheme' | 'reducers'> & { games: readonly Pick<PackGameDefinition, 'reducers' | 'resumable' | 'maxPlayers'>[] }
+// and the seat colors, appearance and Edge Guard default the shell's own keys start from.
+export type PackStoreSource = Pick<PackDefinition, 'seatColors' | 'partySeatColors' | 'appearance' | 'seatTheme' | 'reducers' | 'edgeGuard' | 'edgeGuardDefault'> & { games: readonly Pick<PackGameDefinition, 'reducers' | 'resumable' | 'maxPlayers'>[] }
 
 // The pack's one Redux store, persisted with redux-persist: the shell's keys (shellState.ts), the
 // pack's own, and every game's own.

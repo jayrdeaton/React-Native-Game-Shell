@@ -639,6 +639,14 @@ Android").
   included; the navigation bar kept and the game's status bar left alone with it off; nothing for a pack
   with `edgeGuard: false`) and iOS adding nothing.
 
+## Edge Guard on by default for a pack that asks (2026-12-03)
+
+Jay, from PuckTastic: on a phone with gesture navigation the pocket behind a player's Air Hockey goal (Rink) sits in the bottom inset, where a sideways drag switched apps mid-match on an LG Stylo 6. Edge Guard already stops that (sticky immersive on Android, see "Edge Guard on Android"), but it was opt-in, so he wanted it on by default for PuckTastic.
+
+- **`PackDefinition.edgeGuardDefault?: boolean`:** Edge Guard on in a fresh install. Off when absent, so every other pack is unchanged, and ignored with `edgeGuard: false`. `createShellReducers` builds `appSettings` from it (`createAppSettingsReducer` in `appSettingsSlice.ts`, the pack's defaults over `DEFAULT_APP_SETTINGS`; its actions are `appSettingsActions`, the slice's name being the same), as it builds the theme and seat colors from the pack. `PackStoreSource` takes `edgeGuard` and `edgeGuardDefault`.
+- **A saved setting stays as it was** (the slice's merge mode): an existing install's saved `false` stays off. Switching existing players on would take a migration of their saved `appSettings`; not done.
+- Tests: `appSettingsSlice.test.ts` (a pack's defaults, a saved choice kept) and `createPackStore.test.ts` (on with `edgeGuardDefault`, off without it or with `edgeGuard: false`, a saved `false` kept).
+
 ## A pack whose every game opens a loadout (2026-11-18)
 
 CardTastic gave every game a setup screen, which changed three things it had asked of the shell, each an option the other packs leave off:

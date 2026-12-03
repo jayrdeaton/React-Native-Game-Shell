@@ -98,6 +98,14 @@ describe('createPackStore', () => {
     expect(seatColors).toEqual({ lastGuestColor: { 1: '#4caf50', 2: '#ff9800' }, lastCpuColor: '#ff9800', profileColors: {} })
   })
 
+  it("starts Edge Guard on in a fresh install of a pack that asks for it, and keeps a player's saved choice", async () => {
+    expect((await launch(PACK)).store.getState().appSettings.deferBottomEdgeGestures).toBe(false)
+    expect((await launch({ ...PACK, edgeGuardDefault: true })).store.getState().appSettings.deferBottomEdgeGestures).toBe(true)
+    expect((await launch({ ...PACK, edgeGuardDefault: true, edgeGuard: false })).store.getState().appSettings.deferBottomEdgeGestures).toBe(false)
+    const saved = await launch({ ...PACK, edgeGuardDefault: true }, { 'test:root': rootBlob({ appSettings: { deferBottomEdgeGestures: false } }) })
+    expect(saved.store.getState().appSettings.deferBottomEdgeGestures).toBe(false)
+  })
+
   it("starts on the system's appearance unless the pack sets one", async () => {
     expect((await launch(PACK)).store.getState().theme.appearance).toBe('system')
     expect((await launch({ ...PACK, appearance: 'dark' })).store.getState().theme.appearance).toBe('dark')

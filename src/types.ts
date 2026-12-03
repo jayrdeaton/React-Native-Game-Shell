@@ -429,6 +429,11 @@ export interface PackDefinition {
   Toaster?: ComponentType
   // false leaves Edge Guard out of Settings (a pack with no edge controls and no Edge Guard plugin).
   edgeGuard?: boolean
+  // Edge Guard on in a fresh install: for a pack whose games are played right at the screen's edges,
+  // where one stray edge swipe leaves a match (PuckTastic, 2026-12-03). Off when absent, and ignored
+  // with edgeGuard false. The player can still turn it off in Settings, and a saved setting stays as
+  // it was.
+  edgeGuardDefault?: boolean
   // The theme seat 1's color makes (a muted seed with a harmony), applied whenever the seats' colors or
   // dark mode change and as a fresh install's theme, in place of a triad of the raw seat colors. With it,
   // each seat's color is read from the seat colors rather than from the theme.
