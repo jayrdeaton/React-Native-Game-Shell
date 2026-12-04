@@ -3,18 +3,21 @@ import { useStore } from 'react-redux'
 
 import { usePack } from '../PackContext'
 import type { ShellState } from '../redux/shellState'
-import { GuideCards, guideFor, PACK_GUIDE } from './GuideCards'
+import { GuideCards, guideFor, PACK_GUIDE, replaySubject } from './GuideCards'
 
 interface GameGuideContextValue {
   // Home's tile tap: shows a game's cards if this player hasn't finished or skipped this version yet,
   // then runs `next` (into its loadout) once they close. Runs `next` at once otherwise, for a game with
   // no cards of its own, and for one whose cards open over its board instead (GameGuide.atStart).
   openFirstTime: (gameId: string, next: () => void) => void
-  // Shows a game's cards now, seen or not (a tile's rules button, a loadout's How to Play row). Does
+  // Shows a game's cards now, seen or not (a tile's rules button). Does
   // nothing for a game with no cards of its own.
   openFor: (gameId: string) => void
   // Shows the pack's own cards now (PackDefinition.guide: Home's Settings).
   openPack: () => void
+  // Shows the cards a game's loadout Settings replays, seen or not: its own, or the pack's for a game they
+  // teach (replaySubject). Does nothing where there are none.
+  openReplay: (gameId: string) => void
 }
 
 const GameGuideContext = createContext<GameGuideContextValue | null>(null)
@@ -59,13 +62,22 @@ export function GuideHost({ children }: Props) {
     if (pack.guide) setShown({ subject: PACK_GUIDE })
   }, [pack])
 
+  const openReplay = useCallback(
+    (gameId: string) => {
+      const game = pack.games.find((g) => g.id === gameId)
+      const subject = game ? replaySubject(pack, game) : null
+      if (subject !== null) setShown({ subject })
+    },
+    [pack]
+  )
+
   // Finished or skipped: on to where the tap was going.
   const handleClose = useCallback(() => {
     setShown(null)
     shown?.next?.()
   }, [shown])
 
-  const value = useMemo(() => ({ openFirstTime, openFor, openPack }), [openFirstTime, openFor, openPack])
+  const value = useMemo(() => ({ openFirstTime, openFor, openPack, openReplay }), [openFirstTime, openFor, openPack, openReplay])
   return (
     <GameGuideContext.Provider value={value}>
       {children}

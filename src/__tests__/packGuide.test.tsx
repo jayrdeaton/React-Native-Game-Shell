@@ -135,6 +135,21 @@ describe('a replay', () => {
     expect(dispatch).not.toHaveBeenCalled()
   })
 
+  it("shows a game's own cards from its loadout's Settings, or the pack's for a game they teach, and nothing where there are none", async () => {
+    await renderHost()
+    await act(async () => guide.openReplay('ratscrew'))
+    expect(titles()).toEqual(['Slap'])
+    await act(async () => shown!.onFinish())
+
+    await act(async () => guide.openReplay('klondike'))
+    expect(titles()).toEqual(['Tap to Play'])
+    await act(async () => shown!.onFinish())
+
+    await renderHost({})
+    await act(async () => guide.openReplay('klondike'))
+    expect(shown).toBeNull()
+  })
+
   it("shows the pack's own cards from Home's Settings, and nothing in a pack without them", async () => {
     await renderHost()
     await act(async () => guide.openPack())

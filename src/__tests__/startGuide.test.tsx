@@ -2,15 +2,17 @@ import { act, render, screen } from '@testing-library/react-native'
 import { Text } from 'react-native'
 import type { UnknownAction } from 'redux'
 
-import { GUIDE_DELAY_MS, useGuideCovering } from '../components/StartGuide'
+import { SettingsDialog } from '../components/SettingsDialog'
+import { GUIDE_DELAY_MS, useGuideCovering, useGuideReplay } from '../components/StartGuide'
 import type { ShellState } from '../redux/shellState'
 import { PlayRoute } from '../screens/GameRoute'
 import { shellWrapper, standInGame, standInPack, standInStore } from '../testUtils/pack'
 import type { GameGuide, PackDefinition, PackGuide } from '../types'
 
 // How to Play over a game's board, the first time it's started (GameGuide.atStart, or a game the pack's own
-// cards teach): the real play route over the real store, with hud's dialog a stand-in that records which
-// cards it holds and whether it's open, and expo-router's focus in the test's hands.
+// cards teach), and again from its Settings: the real play route over the real store, with hud's dialog a
+// stand-in that records which cards it holds and whether it's open, and expo-router's focus in the test's
+// hands. hud's Settings sheet is a stand-in too, recording its props.
 
 type DialogProps = { visible: boolean; steps: { title: string }[]; onFinish: () => void; onSkip: () => void }
 let shown: DialogProps | null = null
@@ -27,6 +29,19 @@ jest.mock('@tastic/hud/guide', () => ({
 function mockShow(props: DialogProps | null) {
   shown = props
 }
+let settingsProps: { onShowHowToPlay?: () => void; onDismiss: () => void } | null = null
+jest.mock('@tastic/hud/chrome', () => ({
+  ...jest.requireActual('@tastic/hud/chrome'),
+  BaseSettingsDialog: (props: { onShowHowToPlay?: () => void; onDismiss: () => void }) => {
+    mockSettings(props)
+    return null
+  }
+}))
+function mockSettings(props: { onShowHowToPlay?: () => void; onDismiss: () => void }) {
+  settingsProps = props
+}
+jest.mock('@rific/toaster', () => ({ ...jest.requireActual('@rific/toaster'), useUpdateErrorToast: () => () => {} }))
+jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: [], lastSelected: { 1: null, 2: null } }) }))
 let mockFocused = true
 let mockGame = 'speed'
 jest.mock('expo-router', () => ({ Redirect: () => null, useIsFocused: () => mockFocused, useLocalSearchParams: () => ({ game: mockGame }) }))
@@ -40,15 +55,27 @@ const selectSeen = (key: string) => (state: ShellState) => (state as unknown as 
 const PACK_GUIDE: PackGuide = { version: 1, selectVersionSeen: selectSeen('packGuide'), markSeen: (version) => ({ type: 'pack/markSeen', payload: version }), getSteps: () => [{ title: 'Tap to Play' } as never] }
 const SPEED_GUIDE: GameGuide = { version: 2, selectVersionSeen: selectSeen('speedGuide'), markSeen: (version) => ({ type: 'speed/markSeen', payload: version }), selectInput: () => ({}), getSteps: () => [{ title: 'No Turns' } as never], atStart: true }
 
-// A board that says whether it's held.
-const Board = () => <Text testID='board'>{useGuideCovering() ? 'held' : 'live'}</Text>
+// A board that says whether it's held, and hands over its Settings' replay.
+let replay: (() => void) | undefined
+const Board = () => {
+  replay = useGuideReplay()
+  return <Text testID='board'>{useGuideCovering() ? 'held' : 'live'}</Text>
+}
+// A board with its Settings open, as a play screen draws it (no How to Play of its own).
+const SettingsBoard = () => (
+  <>
+    <Board />
+    <SettingsDialog visible onDismiss={() => {}} />
+  </>
+)
 const speed = standInGame('speed', { guide: SPEED_GUIDE, PlayScreen: Board })
 const klondike = standInGame('klondike', { guide: undefined, seatTwo: undefined, PlayScreen: Board })
 const trap = standInGame('trap', { guide: { ...SPEED_GUIDE, atStart: undefined }, PlayScreen: Board })
+const war = standInGame('war', { guide: { ...SPEED_GUIDE, atStart: undefined }, PlayScreen: SettingsBoard })
 
 async function play(game: string, overrides: Partial<PackDefinition> = { guide: PACK_GUIDE }, guide?: boolean) {
   mockGame = game
-  const pack = standInPack([speed, klondike, trap], { reducers: { packGuide: seenReducer('pack'), speedGuide: seenReducer('speed') }, ...overrides })
+  const pack = standInPack([speed, klondike, trap, war], { reducers: { packGuide: seenReducer('pack'), speedGuide: seenReducer('speed') }, ...overrides })
   const store = standInStore(pack)
   const rendered = await render(<PlayRoute guide={guide} />, { wrapper: shellWrapper(pack, store) })
   return { store, ...rendered }
@@ -59,6 +86,8 @@ const wait = (ms = GUIDE_DELAY_MS) => act(async () => jest.advanceTimersByTime(m
 beforeEach(() => {
   jest.useFakeTimers()
   shown = null
+  settingsProps = null
+  replay = undefined
   mockFocused = true
 })
 afterEach(() => jest.useRealTimers())
@@ -161,4 +190,77 @@ it('waits while another screen covers the game, which stays held', async () => {
 it('holds nothing outside a play route, so a play screen can be tested on its own', async () => {
   await render(<Board />)
   expect(board()).toBe('live')
+})
+
+describe('a replay from its Settings', () => {
+  it("shows the game's cards over the board again, seen or not, holding it until they close", async () => {
+    const { store } = await play('speed')
+    await wait()
+    expect(replay).toBeUndefined()
+    await act(async () => shown!.onFinish())
+    expect(board()).toBe('live')
+
+    const dispatch = jest.spyOn(store, 'dispatch')
+    await act(async () => replay!())
+    expect(board()).toBe('held')
+    expect(shown!.steps).toEqual([{ title: 'No Turns' }])
+    await act(async () => shown!.onSkip())
+    expect(shown).toBeNull()
+    expect(board()).toBe('live')
+    expect(dispatch).not.toHaveBeenCalled()
+
+    await act(async () => replay!())
+    expect(shown).not.toBeNull()
+  })
+
+  it("shows a game's cards that open on its tile, and the pack's own over a game they teach", async () => {
+    const { store } = await play('trap')
+    await act(async () => replay!())
+    expect(board()).toBe('held')
+    expect(shown!.steps).toEqual([{ title: 'No Turns' }])
+    await act(async () => shown!.onFinish())
+    expect(board()).toBe('live')
+    expect(selectSeen('speedGuide')(store.getState() as never)).toBe(2)
+
+    await play('klondike')
+    await wait()
+    await act(async () => shown!.onFinish())
+    await act(async () => replay!())
+    expect(shown!.steps).toEqual([{ title: 'Tap to Play' }])
+  })
+
+  it('waits while another screen covers the game, which stays held', async () => {
+    const { rerender } = await play('trap')
+    await act(async () => replay!())
+    mockFocused = false
+    await rerender(<PlayRoute />)
+    expect(shown).toBeNull()
+    expect(board()).toBe('held')
+
+    mockFocused = true
+    await rerender(<PlayRoute />)
+    expect(shown).not.toBeNull()
+  })
+
+  it('is offered nowhere the route turns the cards off, nor where there are none to show', async () => {
+    await play('trap', undefined, false)
+    expect(replay).toBeUndefined()
+
+    await play('klondike', {})
+    expect(replay).toBeUndefined()
+  })
+
+  it('is offered nowhere outside a play route', async () => {
+    await render(<Board />)
+    expect(replay).toBeUndefined()
+  })
+
+  it("is the How to Play row in a play screen's Settings, which needs nothing from the play screen", async () => {
+    await play('war')
+    expect(settingsProps!.onShowHowToPlay).toBe(replay)
+
+    await act(async () => settingsProps!.onShowHowToPlay!())
+    expect(board()).toBe('held')
+    expect(shown!.steps).toEqual([{ title: 'No Turns' }])
+  })
 })

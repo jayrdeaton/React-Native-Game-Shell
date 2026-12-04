@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useDispatch } from 'react-redux'
 import type { Action, Dispatch } from 'redux'
 
+import { replaySubject } from '../components/GuideCards'
 import { useGameGuide } from '../components/GuideHost'
 import { type OpponentChoice, OpponentPicker } from '../components/OpponentPicker'
 import { SettingsDialog } from '../components/SettingsDialog'
@@ -77,7 +78,9 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   const p2Exists = mode !== 'solo'
 
   const loadout = game.useLoadout(mode, humanSeats)
-  const { openFor } = useGameGuide()
+  // Settings' How to Play row: the game's own cards, or the pack's for a game they teach.
+  const { openReplay } = useGameGuide()
+  const showHowToPlay = replaySubject(pack, game) !== null ? () => openReplay(game.id) : undefined
 
   const { profiles, lastSelected, selectProfile } = useProfiles()
   // The window's shape (@tastic/core's useOrientationState): side by side in a window wider than tall,
@@ -328,7 +331,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
         )}
       </View>
 
-      <SettingsDialog visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} onShowHowToPlay={() => openFor(game.id)} showProfile />
+      <SettingsDialog visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} onShowHowToPlay={showHowToPlay} showProfile />
     </View>
   )
 }

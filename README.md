@@ -327,10 +327,17 @@ actions and defaults are exported for a pack's own code and its tests.
 - `useGameGuide()`: How to Play. `openFirstTime(gameId, next)` shows a game's cards if this player
   hasn't finished or skipped this version, then runs `next` once they close (at once otherwise, and
   for a game whose cards open over its board); `openFor(gameId)` shows them now; `openPack()` shows
-  the pack's own `guide`. A game with no cards of its own opens nothing.
+  the pack's own `guide`; `openReplay(gameId)` shows what the game's loadout Settings replays, its own
+  cards or, for a game with none, the pack's. A game with no cards of its own opens nothing from
+  `openFor`.
 - `useGuideCovering()`: true from a play screen's first frame until its How to Play cards are closed,
-  the first time the game is started, in a game whose cards open over its board (see [How to
-  Play](#how-to-play)); false everywhere else.
+  the first time the game is started, in a game whose cards open over its board, and while a replay
+  from its Settings is open (see [How to Play](#how-to-play)); false everywhere else.
+- `useGuideReplay()`: on a play screen, a function that shows the game's How to Play cards over its board
+  again (its own, or the pack's for a game they teach), holding the game through `useGuideCovering()`
+  until they close. The shell's `SettingsDialog` reads it itself; a pack with a Settings dialog of its own
+  on a play screen can call it. Undefined outside a play route, over a `<PlayRoute guide={false} />`, for a
+  game with no cards to show, and while the first time's cards are up.
 - `useAtComputer()`: true on the web without a touch-first screen (`@tastic/core`'s
   `useIsTouchPrimaryDevice`), where `sideBySideAtComputer` and `MatchChips` see a computer.
 - `roundModeFor(seatTwo)`: `'cpu'` is `'vsCpu'`, `'person'` `'twoPlayer'` and `'nobody'` `'solo'`.
@@ -340,7 +347,8 @@ actions and defaults are exported for a pack's own code and its tests.
   `TwoSeatRoundMode` (`'vsCpu'`, `'twoPlayer'`, `'solo'`) or `'party'`.
   `seatTwoFor(saved, choices)`: seat 2's saved choice as one game reads it (see `GameDefinition`).
 - `SettingsDialog` (`SettingsDialogProps`): `visible`, `onDismiss`, `onShowHowToPlay` (optional: shows
-  the How to Play row, as a loadout does; left out on Home and in a match), `showProfile` (optional:
+  the How to Play row, as a loadout does; a play screen leaves it out and gets the row anyway, replaying
+  the game's cards over the board, `useGuideReplay`), `showProfile` (optional:
   the Profile row, "Profile" over seat 1's name, opening its Edit Profile screen, or Profiles while
   seat 1 is Guest; Home and a loadout show it, a play screen leaves it off) and `children` (a play
   screen's own rows). The pack's `useSettingsRules` goes above the shell's rows, and `children` and
@@ -372,6 +380,13 @@ const paused = settingsOpen || confirmVisible || backgroundPaused || covered
 
 `<PlayRoute guide={false} />` opens none over a play whose clock can't be held (CardTastic's Daily
 Deals, timed by the server from the tap that starts one): they stay unseen, for the next play.
+
+**Again, from Settings** (0.28.0): a loadout's Settings and a play screen's both have a How to Play row,
+wherever the cards open the first time. The loadout's shows them over the loadout; the play screen's
+closes Settings and shows them over the board, with `useGuideCovering()` true until they're closed, so a
+game that holds for the first time's cards holds for these too. A game whose cards open on its tile reads
+`useGuideCovering()` for the replay alone. A game with no cards of its own replays the pack's. A play with
+`guide={false}` has no row.
 
 Either way they replay from the tile's rules button (in a game without `Rules`) and its loadout's
 Settings, and the pack's own from Home's Settings; finishing or skipping a replay counts as having seen

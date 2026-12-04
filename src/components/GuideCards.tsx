@@ -18,6 +18,13 @@ export function startSubject(pack: PackDefinition, game: PackGameDefinition): st
   return pack.guide ? PACK_GUIDE : null
 }
 
+// The cards a game's Settings replays, in its loadout and over its board: its own, wherever they open the
+// first time, or, with none of its own, the pack's. Null where there are none.
+export function replaySubject(pack: PackDefinition, game: PackGameDefinition): string | null {
+  if (game.guide) return game.id
+  return pack.guide ? PACK_GUIDE : null
+}
+
 export function guideFor(pack: PackDefinition, subject: string | null): PackGuide | GameGuide | undefined {
   return subject === PACK_GUIDE ? pack.guide : pack.games.find((g) => g.id === subject)?.guide
 }
