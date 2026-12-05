@@ -1,3 +1,5 @@
+import type { Profile } from '@tastic/profile'
+
 import { applyOpponentSelection, getOpponentOptions, getOpponentValue, getRiderQuestions, getRidersLabel } from '../components/OpponentPicker'
 
 const LEVELS = [
@@ -21,6 +23,58 @@ describe('OpponentPicker', () => {
     expect(getOpponentValue('cpu', undefined, 2)).toBe('cpu:')
     applyOpponentSelection('players:3', undefined, onChange)
     expect(onChange).toHaveBeenCalledWith({ seatTwo: 'person', players: 3 })
+  })
+
+  it('heads the CPU levels CPU, and not a lone CPU row (Jay: "This should have a cpu title"), and Player Players', () => {
+    const levels = getOpponentOptions(['cpu', 'person'], LEVELS)
+    expect(levels.map((option) => option.heading)).toEqual(['CPU', undefined, undefined, 'Players'])
+    expect(getOpponentOptions(['cpu', 'person'], undefined).map((option) => option.heading)).toEqual([undefined, 'Players'])
+  })
+
+  // Jay, 2026-12-05: "when Im playing one of my kids, I can just select them myself", and "add that title
+  // too, like how cpu has a title".
+  describe('the profiles under Player, in a game for two', () => {
+    const profile = (id: string, name: string, favorite?: boolean) => ({ id, name, color: '#AA0000', tag: name.slice(0, 2).toUpperCase(), ...(favorite && { favorite }) }) as Profile
+    const ROSTER = { profiles: [profile('sam', 'Sam'), profile('jay', 'Jay', true), profile('riley', 'Riley')], takenId: 'jay' }
+
+    it("heads Player with Players, with or without profiles, and lists them after it, favorites first, player 1's faded", () => {
+      expect(getOpponentOptions(['cpu', 'person'], LEVELS).map((option) => option.heading)).toEqual(['CPU', undefined, undefined, 'Players'])
+      const options = getOpponentOptions(['cpu', 'nobody', 'person'], LEVELS, undefined, ROSTER)
+      expect(options.map((option) => option.label)).toEqual(['Drone', 'Bot', 'Mainframe', 'Solo', 'Player', 'Jay', 'Riley', 'Sam'])
+      expect(options.map((option) => option.heading)).toEqual(['CPU', undefined, undefined, undefined, 'Players', undefined, undefined, undefined])
+      // Solo, Player, and everyone after the favorites set apart
+      expect(options.map((option) => !!option.dividerBefore)).toEqual([false, false, false, true, true, false, true, false])
+      expect(options.slice(5).map((option) => [option.value, option.profile?.id, !!option.disabled])).toEqual([
+        ['profile:jay', 'jay', true],
+        ['profile:riley', 'riley', false],
+        ['profile:sam', 'sam', false]
+      ])
+    })
+
+    it('names the guest row as the pack does', () => {
+      expect(getOpponentOptions(['cpu', 'person'], undefined, undefined, { profiles: [], guestLabel: 'Guest' }).at(-1)).toMatchObject({ value: 'person', label: 'Guest', heading: 'Players' })
+    })
+
+    it("leaves a party's player counts as they were", () => {
+      expect(getOpponentOptions(['cpu', 'person'], undefined, [2, 3], ROSTER).map((option) => option.label)).toEqual(['CPU', '2 Players', '3 Players'])
+    })
+
+    it("picks seat 2's profile, or Player while it has none or seat 2 isn't a person", () => {
+      expect(getOpponentValue('person', undefined, undefined, 'riley')).toBe('profile:riley')
+      expect(getOpponentValue('person', undefined, undefined, null)).toBe('person')
+      expect(getOpponentValue('cpu', { value: 'easy', options: [], onChange: jest.fn() }, undefined, 'riley')).toBe('cpu:easy')
+      expect(getOpponentValue('person', undefined, 3, 'riley')).toBe('players:3')
+    })
+
+    it('seats a profile with a person, and Player as the guest', () => {
+      const onChange = jest.fn()
+      applyOpponentSelection('profile:riley', undefined, onChange)
+      expect(onChange).toHaveBeenLastCalledWith({ seatTwo: 'person', profileId: 'riley' })
+      applyOpponentSelection('person', undefined, onChange)
+      expect(onChange).toHaveBeenLastCalledWith({ seatTwo: 'person', profileId: null })
+      applyOpponentSelection('nobody', undefined, onChange)
+      expect(onChange).toHaveBeenLastCalledWith({ seatTwo: 'nobody' })
+    })
   })
 
   it('keeps CPU difficulty selection behavior', () => {

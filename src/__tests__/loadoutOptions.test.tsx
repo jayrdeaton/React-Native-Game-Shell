@@ -1,5 +1,6 @@
-import type { AlignResult } from '@tastic/hud/chrome'
-import { act, render, screen, within } from '@testing-library/react-native'
+import { type AlignResult, usePopoverBounds } from '@tastic/hud/chrome'
+import { useOptionsCompact } from '@tastic/hud/lobby'
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { router } from 'expo-router'
 import { createRef, type ReactNode } from 'react'
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
@@ -31,7 +32,8 @@ jest.mock('expo-router', () => {
 jest.mock('../components/GuideHost', () => ({ ...jest.requireActual('../components/GuideHost'), useGameGuide: () => ({ openFirstTime: jest.fn(), openFor: jest.fn(), openPack: jest.fn() }) }))
 jest.mock('../components/SettingsDialog', () => ({ SettingsDialog: () => null }))
 const ADA = { id: 'ada', name: 'Ada', color: '#00ff00', tag: 'ADA', createdAt: 0, updatedAt: 0 }
-jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: [ADA], lastSelected: { 1: null, 2: null }, selectProfile: jest.fn() }) }))
+const mockSelectProfile = jest.fn()
+jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: [ADA], lastSelected: { 1: null, 2: null }, selectProfile: mockSelectProfile }) }))
 jest.mock('../hooks/useSeatColors', () => ({ useSeatColors: () => ({ p1Color: '#2196f3', p2Color: '#f44336', handleP1ColorChange: jest.fn(), handleP2ColorChange: jest.fn() }) }))
 
 const mockPanel = jest.fn()
@@ -39,6 +41,7 @@ const mockPanelMounts = jest.fn()
 const mockReady = jest.fn()
 const mockCorner = jest.fn()
 const mockBand = jest.fn()
+const mockBandOpen = jest.fn()
 jest.mock('@tastic/hud/lobby', () => {
   const { View: RNView } = require('react-native')
   const { useEffect: useReactEffect } = require('react')
@@ -53,8 +56,9 @@ jest.mock('@tastic/hud/lobby', () => {
       mockReady(props)
       return <RNView testID='ready-button' />
     },
-    SharedActionBand: ({ fg, children }: { fg: string; children: ReactNode }) => {
+    SharedActionBand: ({ fg, popoverOpen, children }: { fg: string; popoverOpen: boolean; children: ReactNode }) => {
       mockBand(fg)
+      mockBandOpen(popoverOpen)
       return <RNView>{children}</RNView>
     }
   }
@@ -137,22 +141,26 @@ async function renderLoadout(overrides: Partial<PackDefinition> = {}, seatTwo: S
 }
 
 beforeEach(() => {
-  for (const mock of [mockPanel, mockPanelMounts, mockReady, mockCorner, mockBand, mockOptionPicker, optionsArgs, controlLooks, cpuLevel]) mock.mockClear()
+  for (const mock of [mockPanel, mockPanelMounts, mockReady, mockCorner, mockBand, mockBandOpen, mockOptionPicker, optionsArgs, controlLooks, cpuLevel]) mock.mockClear()
 })
 
 describe('who sits in seat 2', () => {
   const CPU_LEVELS = [
-    { value: 'cpu:easy', label: 'Easy', icon: 'speedometer-slow' },
+    { value: 'cpu:easy', label: 'Easy', icon: 'speedometer-slow', heading: 'CPU' },
     { value: 'cpu:normal', label: 'Normal', icon: 'speedometer-medium' }
   ]
-  const PLAYER = { value: 'person', label: 'Player', icon: 'account-outline', dividerBefore: true }
+  // Player headed Players, then the profiles (Jay, 2026-12-05: "when Im playing one of my kids, I can just
+  // select them myself"; it was the CPU and Player only, never a profile, since 2026-11-07).
+  const PLAYER = { value: 'person', label: 'Player', icon: 'account-outline', dividerBefore: true, heading: 'Players' }
+  const PEOPLE = [PLAYER, { value: 'profile:ada', label: 'Ada', profile: ADA, disabled: false, dividerBefore: false }]
 
-  it("is player 1's to pick in every mode, from the CPU's levels and Player, never a profile", async () => {
+  it("is player 1's to pick in every mode, from the CPU's levels, Player and the profiles, these only while no person sits there", async () => {
     await renderLoadout({}, 'cpu')
-    expect(lastOpponent().options).toEqual([...CPU_LEVELS, PLAYER])
+    expect(lastOpponent().options).toEqual([...CPU_LEVELS, ...PEOPLE])
     expect(lastOpponent().value).toBe('cpu:normal')
     expect(lastOpponent().host).toBe(lastPanel().host)
 
+    // Player 2 has their own button: the menu only takes the seat back (Jay, 2026-12-05)
     await renderLoadout({}, 'person')
     expect(lastOpponent().options).toEqual([...CPU_LEVELS, PLAYER])
     expect(lastOpponent().value).toBe('person')
@@ -163,7 +171,7 @@ describe('who sits in seat 2', () => {
     const snake = standInGame('snake', { seatTwo: ['cpu', 'person', 'nobody'], useLoadout: () => recordingLoadout }) as LoadoutGame
     await renderLoadout({}, 'nobody', snake)
 
-    expect(lastOpponent().options).toEqual([...CPU_LEVELS, { value: 'nobody', label: 'Solo', icon: 'account-off-outline', dividerBefore: true }, PLAYER])
+    expect(lastOpponent().options).toEqual([...CPU_LEVELS, { value: 'nobody', label: 'Solo', icon: 'account-off-outline', dividerBefore: true }, ...PEOPLE])
     expect(lastOpponent().value).toBe('nobody')
   })
 
@@ -177,6 +185,23 @@ describe('who sits in seat 2', () => {
     await act(async () => lastOpponent().onChange('cpu:easy'))
     expect(store.getState().opponent.seatTwo).toBe('cpu')
     expect(cpuLevel).toHaveBeenLastCalledWith('easy')
+  })
+
+  it('seats a profile in seat 2 from there, and Player as the guest', async () => {
+    const { store } = await renderLoadout({}, 'cpu')
+    mockSelectProfile.mockClear()
+
+    await act(async () => lastOpponent().onChange('profile:ada'))
+    expect(store.getState().opponent.seatTwo).toBe('person')
+    expect(mockSelectProfile).toHaveBeenLastCalledWith(2, 'ada')
+
+    await act(async () => lastOpponent().onChange('person'))
+    expect(mockSelectProfile).toHaveBeenLastCalledWith(2, null)
+
+    // A CPU level leaves seat 2's profile alone, for the next time a person sits there
+    mockSelectProfile.mockClear()
+    await act(async () => lastOpponent().onChange('cpu:easy'))
+    expect(mockSelectProfile).not.toHaveBeenCalled()
   })
 
   it('gives a person in seat 2 their own button in their half, with the profiles and never the CPU', async () => {
@@ -431,5 +456,100 @@ describe("the seat buttons' menu placement", () => {
     await act(async () => store.dispatch(opponentActions.setSeatTwo('person')))
     expect(lastPanel().useSeatPickerAlign).toBeUndefined()
     expect(panelMounts('p1')).toBe(2)
+  })
+})
+
+// Jay, 2026-12-05: with one person the options are a full-width list with titles and captions, and when
+// people share the screen they're the compact dials, leaving each their half.
+describe('the form of the options', () => {
+  // What the options were drawn inside: a component (options is called while the loadout renders, so
+  // its own hooks can't run there) reading the bounds its menus keep within.
+  const boundsSeen = jest.fn()
+  function Probe() {
+    boundsSeen(usePopoverBounds())
+    return <View testID='options' />
+  }
+  const listed: GameLoadout = { ...recordingLoadout, optionIds: ['board'], options: (args) => (optionsArgs(args), (<Probe />)) }
+  const lister = standInGame('lister', { seatTwo: ['cpu', 'person'], useLoadout: () => listed }) as LoadoutGame
+
+  beforeEach(() => boundsSeen.mockClear())
+
+  it('is a list with one person, inside a scroll view whose frame bounds its menus', async () => {
+    const view = await renderLoadout({}, 'cpu', lister)
+
+    expect(optionsArgs).toHaveBeenLastCalledWith(expect.objectContaining({ compact: false }))
+    const scroll = view.getByTestId('loadout-list')
+    expect(within(scroll).getByTestId('options')).toBeTruthy()
+    const bounds = boundsSeen.mock.calls.at(-1)[0]
+    expect(bounds).toBeDefined()
+    expect(bounds.current).not.toBeNull()
+  })
+
+  it('keeps the seat buttons and Ready in a footer under the list, out of the scroll view', async () => {
+    const view = await renderLoadout({}, 'cpu', lister)
+
+    const scroll = view.getByTestId('loadout-list')
+    expect(view.getByTestId('seat-1')).toBeTruthy()
+    expect(view.getByTestId('ready-button')).toBeTruthy()
+    expect(within(scroll).queryByTestId('seat-1')).toBeNull()
+    expect(within(scroll).queryByTestId('ready-button')).toBeNull()
+  })
+
+  // Player 1's controls (Box Hockey's Shot style): what form they were drawn in.
+  const controlCompact = jest.fn()
+  function ControlProbe() {
+    controlCompact(useOptionsCompact())
+    return <View testID='control-1' />
+  }
+  const controlled: GameLoadout = { ...listed, seatControl: (seat) => (seat === 1 ? <ControlProbe /> : undefined) }
+  const controller = standInGame('controller', { seatTwo: ['cpu', 'person'], useLoadout: () => controlled }) as LoadoutGame
+
+  it("puts player 1's controls in the list with one person, as its last row", async () => {
+    const view = await renderLoadout({}, 'cpu', controller)
+
+    const scroll = view.getByTestId('loadout-list')
+    expect(within(scroll).getByTestId('control-1')).toBeTruthy()
+    expect(controlCompact).toHaveBeenLastCalledWith(false)
+  })
+
+  it("leaves Ready showing while that row's menu is open, which keeps to the list", async () => {
+    await renderLoadout({}, 'cpu', controller)
+    const { host } = optionsArgs.mock.calls.at(-1)![0]
+    await act(async () => host.toggle('p1-control'))
+    expect(mockReady.mock.calls.at(-1)[0].style).toBeFalsy()
+    await act(async () => host.toggle('p1-profile'))
+    expect(mockReady.mock.calls.at(-1)[0].style).toBeTruthy()
+  })
+
+  it('keeps them a dial under the seat buttons in 2 Player', async () => {
+    const view = await renderLoadout({}, 'person', controller)
+
+    expect(view.queryByTestId('loadout-list')).toBeNull()
+    expect(view.getByTestId('control-1')).toBeTruthy()
+    expect(controlCompact).toHaveBeenLastCalledWith(true)
+  })
+
+  it('closes an open menu from a tap on the empty part of the list', async () => {
+    const view = await renderLoadout({}, 'cpu', lister)
+    const { host } = optionsArgs.mock.calls.at(-1)![0]
+    await act(async () => host.toggle('board'))
+
+    const scroll = view.getByTestId('loadout-list')
+    await fireEvent.press(within(scroll).getByLabelText('Dismiss'))
+    expect(optionsArgs.mock.calls.at(-1)![0].host.openId).toBeNull()
+  })
+
+  it('is the dials in 2 Player, with no scroll view, and a dial\u2019s menu lifts the band', async () => {
+    const view = await renderLoadout({}, 'person', lister)
+
+    expect(optionsArgs).toHaveBeenLastCalledWith(expect.objectContaining({ compact: true }))
+    expect(view.queryByTestId('loadout-list')).toBeNull()
+    expect(boundsSeen.mock.calls.at(-1)[0]).toBeUndefined()
+
+    const { host } = optionsArgs.mock.calls.at(-1)![0]
+    await act(async () => host.toggle('board'))
+    expect(mockBandOpen).toHaveBeenLastCalledWith(true)
+    await act(async () => host.close())
+    expect(mockBandOpen).toHaveBeenLastCalledWith(false)
   })
 })

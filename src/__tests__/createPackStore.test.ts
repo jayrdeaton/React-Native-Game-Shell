@@ -2,6 +2,7 @@ import type { UnknownAction } from 'redux'
 import type { PersistedState } from 'redux-persist'
 
 import type { PackStoreConfig, PackStoreSource } from '../redux/createPackStore'
+import { opponentActions } from '../redux/opponentSlice'
 
 type StoreModule = typeof import('../redux/createPackStore')
 type LiveplayModule = typeof import('../redux/liveplaySlice')
@@ -139,11 +140,24 @@ describe('createPackStore', () => {
   })
 
   it("runs the pack's migrate on the saved store before it rehydrates", async () => {
-    const migrate = jest.fn(async (state: PersistedState) => ({ ...state, opponent: { seatTwo: 'person' } }) as PersistedState)
+    const migrate = jest.fn(async (state: PersistedState) => ({ ...state, opponent: { seatTwo: 'nobody' } }) as PersistedState)
     const { store } = await launch(PACK, { 'test:root': rootBlob({ opponent: { seatTwo: 'cpu' } }) }, migrate)
 
     expect(migrate).toHaveBeenCalledTimes(1)
+    expect(store.getState().opponent).toEqual({ seatTwo: 'nobody' })
+  })
+
+  // Jay, 2026-12-05: "Should the p2 seat be persisted? Or should it just default to 1 player when I open the
+  // app from being closed" (reset, yes).
+  it('opens on the CPU after a launch that finds a person in seat 2, and keeps the CPU and Solo', async () => {
+    const { store } = await launch(PACK, { 'test:root': rootBlob({ opponent: { seatTwo: 'person' } }) })
+    expect(store.getState().opponent).toEqual({ seatTwo: 'cpu' })
+    // Picking Player again lasts for the rest of the launch
+    store.dispatch(opponentActions.setSeatTwo('person'))
     expect(store.getState().opponent).toEqual({ seatTwo: 'person' })
+
+    const solo = await launch(PACK, { 'test:root': rootBlob({ opponent: { seatTwo: 'nobody' } }) })
+    expect(solo.store.getState().opponent).toEqual({ seatTwo: 'nobody' })
   })
 
   it("starts the theme on what the pack's seatTheme makes of seat 1's color, where it has one", async () => {

@@ -155,7 +155,7 @@ describe('a game with seat 2 but no CPU', () => {
 
       expect(lastOpponent().options).toEqual([
         { value: 'nobody', label: 'Solo', icon: 'account-off-outline', dividerBefore: true },
-        { value: 'person', label: 'Player', icon: 'account-outline', dividerBefore: true }
+        { value: 'person', label: 'Player', icon: 'account-outline', dividerBefore: true, heading: 'Players' }
       ])
       expect(lastOpponent().value).toBe('nobody')
       expect(lastOpponent().colorSection).toBeUndefined()

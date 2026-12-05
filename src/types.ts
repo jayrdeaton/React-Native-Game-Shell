@@ -83,6 +83,13 @@ export interface LoadoutOptionsProps {
   // title does): everywhere but 2 Player face to face, whose back and settings fold into the band
   // between the players. A game that names itself among its options does so only when this is false.
   titleShown: boolean
+  // The form the options take (Jay, 2026-12-05): false with one person, who has the screen to
+  // themselves, for a full-width list of settings with titles and captions (hud's OptionGroup and
+  // SectionedDropdown, not compact); true whenever two or more people share the screen (face to face,
+  // side by side, a party), for the compact row of dials that leaves each player their half. The list
+  // sits in a scroll view, which is the bounds every menu inside it keeps within (hud's
+  // PopoverBoundsProvider), and stretches to its width, so the options can run full width.
+  compact: boolean
 }
 
 // The colors a seat's controls picker draws with: the loadout's tertiary accent, or the seat's own.

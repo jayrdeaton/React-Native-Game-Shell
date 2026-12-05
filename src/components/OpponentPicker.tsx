@@ -1,7 +1,7 @@
 import type { SeedColor } from '@rific/auto-paper'
 import type { AlignResult, PopoverHost } from '@tastic/hud/chrome'
 import { type MenuOption, useZoneClampedAlign } from '@tastic/hud/lobby'
-import { getOptionPickerContentSize, getQuestionPickerContentSize, OptionPicker, type OptionPickerOption, type PickerQuestion, type ProfilePickerColorSection, QuestionPicker } from '@tastic/profile'
+import { getOptionPickerContentSize, getQuestionPickerContentSize, groupProfiles, OptionPicker, type OptionPickerOption, type PickerQuestion, type Profile, type ProfilePickerColorSection, QuestionPicker } from '@tastic/profile'
 import { useMemo } from 'react'
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 
@@ -25,11 +25,17 @@ import type { PlayerCount, SeatTwo } from '../types'
 // Where a round takes more CPUs than one (GameDefinition.partyCpus) that list would be answering three
 // questions at once, so the menu asks them instead (RidersPicker, below): how many players, how many CPUs,
 // and their level, on its QuestionPicker.
+//
+// In a game for two it lists the profiles under Player too, headed Players, so player 1 can seat someone
+// themselves (Jay, 2026-12-05: "when Im playing one of my kids, I can just select them myself"): picking one
+// hands seat 2 to a person and that profile at once, and Player is then player 2's guest. Player 1's own
+// profile is faded, as it is in player 2's own menu. Player 2's button still changes it.
 
 const CPU_PREFIX = 'cpu:'
 const NOBODY = 'nobody'
 const PERSON = 'person'
 const PLAYERS_PREFIX = 'players:'
+const PROFILE_PREFIX = 'profile:'
 
 const PERSON_ICON = 'account-outline'
 const PEOPLE_ICON = 'account-multiple-outline'
@@ -39,39 +45,68 @@ const LEVEL_ICON = 'gauge'
 
 type CpuDifficulty = { value: string; options: MenuOption<string>[]; onChange: (value: string) => void }
 
-// Who plays from here on, as far as a pick says: seat 2, and how many people and CPUs where it says those.
+// Who plays from here on, as far as a pick says: seat 2, how many people and CPUs where it says those, and
+// seat 2's profile where it says that (a profile's row, or null for Player, the guest).
 export interface OpponentChoice {
   seatTwo: SeatTwo
   players?: PlayerCount
   cpus?: number
+  profileId?: string | null
+}
+
+// Who the menu can seat in seat 2, in a game for two: the profiles, the one player 1 has (faded), and what
+// the guest row is called (PackDefinition.nullLabel, 'Player' by default).
+export interface OpponentRoster {
+  profiles: readonly Profile[]
+  takenId?: string | null
+  guestLabel?: string
 }
 
 // The menu's rows: the CPU's levels, Solo and Player, each kind behind a divider, with Player's one row
-// become 2, 3 and 4 Players where the game takes more than two and there's room (`playerCounts`).
-export function getOpponentOptions(choices: readonly SeatTwo[], cpuOptions: MenuOption<string>[] | undefined, playerCounts?: readonly PlayerCount[]): OptionPickerOption<string>[] {
+// become 2, 3 and 4 Players where the game takes more than two and there's room (`playerCounts`). The
+// levels are headed CPU (Jay, 2026-12-05: "This should have a cpu title"), as seat 1's players are
+// headed Players; a lone CPU row names itself. In a game for two Player is headed Players too (Jay,
+// 2026-12-05: "add that title too, like how cpu has a title"), as seat 1's menu heads its Player row, and
+// with a `roster` it's followed by the profiles, favorites first (@tastic/profile's groupProfiles, with a
+// divider before everyone else, as seat 1's menu).
+export function getOpponentOptions(choices: readonly SeatTwo[], cpuOptions: MenuOption<string>[] | undefined, playerCounts?: readonly PlayerCount[], roster?: OpponentRoster): OptionPickerOption<string>[] {
   const list: OptionPickerOption<string>[] = []
-  if (choices.includes('cpu')) list.push(...(cpuOptions ? cpuOptions.map((option) => ({ value: `${CPU_PREFIX}${option.value}`, label: option.label, icon: option.icon })) : [{ value: CPU_PREFIX, label: 'CPU', icon: CPU_ICON }]))
+  if (choices.includes('cpu')) list.push(...(cpuOptions ? cpuOptions.map((option, index) => ({ value: `${CPU_PREFIX}${option.value}`, label: option.label, icon: option.icon, ...(index === 0 && { heading: 'CPU' }) })) : [{ value: CPU_PREFIX, label: 'CPU', icon: CPU_ICON }]))
   if (choices.includes('nobody')) list.push({ value: NOBODY, label: 'Solo', icon: NOBODY_ICON, dividerBefore: true })
-  if (choices.includes('person')) list.push(...(playerCounts ? playerCounts.map((count, index) => ({ value: `${PLAYERS_PREFIX}${count}`, label: `${count} Players`, icon: PERSON_ICON, dividerBefore: index === 0 })) : [{ value: PERSON, label: 'Player', icon: PERSON_ICON, dividerBefore: true }]))
+  if (choices.includes('person')) {
+    if (playerCounts) list.push(...playerCounts.map((count, index) => ({ value: `${PLAYERS_PREFIX}${count}`, label: `${count} Players`, icon: PERSON_ICON, dividerBefore: index === 0 })))
+    else {
+      const profiles = roster?.profiles ?? []
+      list.push({ value: PERSON, label: roster?.guestLabel ?? 'Player', icon: PERSON_ICON, dividerBefore: true, heading: 'Players' })
+      const { favorites, others } = groupProfiles(profiles)
+      list.push(...[...favorites, ...others].map((profile) => ({ value: `${PROFILE_PREFIX}${profile.id}`, label: profile.name, profile, disabled: profile.id === roster?.takenId, dividerBefore: favorites.length > 0 && profile === others[0] })))
+    }
+  }
   return list
 }
 
-// The row that's picked.
-export function getOpponentValue(seatTwo: SeatTwo, cpuDifficulty: CpuDifficulty | undefined, players?: PlayerCount): string {
+// The row that's picked. `profileId` is seat 2's profile, picked when seat 2 is a person in a game for two.
+export function getOpponentValue(seatTwo: SeatTwo, cpuDifficulty: CpuDifficulty | undefined, players?: PlayerCount, profileId?: string | null): string {
   if (seatTwo === 'cpu') return `${CPU_PREFIX}${cpuDifficulty?.value ?? ''}`
   if (seatTwo === 'nobody') return NOBODY
-  return players ? `${PLAYERS_PREFIX}${players}` : PERSON
+  if (players) return `${PLAYERS_PREFIX}${players}`
+  return profileId ? `${PROFILE_PREFIX}${profileId}` : PERSON
 }
 
-// What picking a row does.
+// What picking a row does. Player, in a game for two, is the guest: it clears seat 2's profile, so the row
+// filled is always who sits there.
 export function applyOpponentSelection(next: string, cpuDifficulty: CpuDifficulty | undefined, onChange: (choice: OpponentChoice) => void): void {
   if (next.startsWith(CPU_PREFIX)) {
     cpuDifficulty?.onChange(next.slice(CPU_PREFIX.length))
     onChange({ seatTwo: 'cpu' })
   } else if (next.startsWith(PLAYERS_PREFIX)) {
     onChange({ seatTwo: 'person', players: Number(next.slice(PLAYERS_PREFIX.length)) as PlayerCount })
+  } else if (next.startsWith(PROFILE_PREFIX)) {
+    onChange({ seatTwo: 'person', profileId: next.slice(PROFILE_PREFIX.length) })
+  } else if (next === NOBODY) {
+    onChange({ seatTwo: 'nobody' })
   } else {
-    onChange({ seatTwo: next === NOBODY ? 'nobody' : 'person' })
+    onChange({ seatTwo: 'person', profileId: null })
   }
 }
 
@@ -152,6 +187,10 @@ export interface OpponentPickerProps {
   onChange: (choice: OpponentChoice) => void
   // The CPU's levels (GameLoadout.cpuDifficulty), or undefined for a CPU with none: one CPU row then.
   cpuDifficulty?: { value: string; options: MenuOption<string>[]; onChange: (value: string) => void }
+  // The profiles listed under Player in a game for two (not with `playerCounts` or more riders), and seat
+  // 2's (`profileId`, filled while seat 2 is a person).
+  roster?: OpponentRoster
+  profileId?: string | null
   // Seat 2's color: the button's chip, and the CPU's Color row.
   color: string
   // Left out where the CPU's color isn't anyone's to pick (cpuColors.ts): no Color row.
@@ -170,11 +209,13 @@ export interface OpponentPickerProps {
   usePickerAlign?: (open: boolean, contentWidth: number, contentHeight: number) => AlignResult
 }
 
-export function OpponentPicker({ idPrefix, host, choices, playerCounts, players, riders = 2, people = 1, cpus = 0, seatTwo, onChange, cpuDifficulty, color, onColorChange, swatches, takenColor, allowSwapTaken, dark, previewValue, triggerStyle, usePickerAlign }: OpponentPickerProps) {
+export function OpponentPicker({ idPrefix, host, choices, playerCounts, players, riders = 2, people = 1, cpus = 0, seatTwo, onChange, cpuDifficulty, roster, profileId, color, onColorChange, swatches, takenColor, allowSwapTaken, dark, previewValue, triggerStyle, usePickerAlign }: OpponentPickerProps) {
   const drawn = previewValue ? previewValue(color) : color
 
   const colorSection: ProfilePickerColorSection | undefined = seatTwo === 'cpu' && onColorChange ? { value: color, onChange: onColorChange, swatches, takenValue: takenColor, allowSwapTaken, previewValue } : undefined
-  const options = useMemo(() => getOpponentOptions(choices, cpuDifficulty?.options, playerCounts), [choices, cpuDifficulty?.options, playerCounts])
+  const options = useMemo(() => getOpponentOptions(choices, cpuDifficulty?.options, playerCounts, roster), [choices, cpuDifficulty?.options, playerCounts, roster])
+  // Seat 2's profile, while it's one the menu lists.
+  const seatTwoProfile = profileId && roster?.profiles.some((profile) => profile.id === profileId) ? profileId : null
   const asks = riders > 2
   const answers = { choices, playerCounts, people, cpus, riders, cpuDifficulty, onChange }
   const questions = asks ? getRiderQuestions(answers) : []
@@ -188,7 +229,7 @@ export function OpponentPicker({ idPrefix, host, choices, playerCounts, players,
   const icon = seatTwo === 'cpu' ? CPU_ICON : seatTwo === 'nobody' ? NOBODY_ICON : people > 2 || cpus > 0 ? PEOPLE_ICON : PERSON_ICON
   const menu = { id: pickerId, host, color: drawn, dark, icon, alignOverride: align, triggerStyle }
 
-  return <View style={[styles.button, host.openId === pickerId && styles.buttonOpen]}>{asks ? <QuestionPicker {...menu} caption={seatTwo === 'nobody' ? 'Playing' : 'Against'} label={getRidersLabel(answers)} questions={questions} /> : <OptionPicker {...menu} colorSection={colorSection} caption='Opponent' options={options} value={getOpponentValue(seatTwo, cpuDifficulty, playerCounts && players)} onChange={(next) => applyOpponentSelection(next, cpuDifficulty, onChange)} />}</View>
+  return <View style={[styles.button, host.openId === pickerId && styles.buttonOpen]}>{asks ? <QuestionPicker {...menu} caption={seatTwo === 'nobody' ? 'Playing' : 'Against'} label={getRidersLabel(answers)} questions={questions} /> : <OptionPicker {...menu} colorSection={colorSection} caption='Opponent' options={options} value={getOpponentValue(seatTwo, cpuDifficulty, playerCounts && players, seatTwoProfile)} onChange={(next) => applyOpponentSelection(next, cpuDifficulty, onChange)} />}</View>
 }
 
 const styles = StyleSheet.create({
