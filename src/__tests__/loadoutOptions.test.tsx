@@ -512,13 +512,54 @@ describe('the form of the options', () => {
     expect(controlCompact).toHaveBeenLastCalledWith(false)
   })
 
-  it("leaves Ready showing while that row's menu is open, which keeps to the list", async () => {
+  // Jay, 2026-12-07: Ready vanished at once (opacity 0) under player 1's menus ("things shouldnt be popping
+  // in and out"). It keeps its look under every menu now, and a press on it closes the menu, as a press
+  // outside it does.
+  it('keeps Ready as it is while any menu is open, only passing presses on', async () => {
     await renderLoadout({}, 'cpu', controller)
     const { host } = optionsArgs.mock.calls.at(-1)![0]
-    await act(async () => host.toggle('p1-control'))
-    expect(mockReady.mock.calls.at(-1)[0].style).toBeFalsy()
+    const readyStyle = () => mockReady.mock.calls.at(-1)[0].style
+    expect(readyStyle()).toBeFalsy()
+
+    for (const id of ['p1-profile', 'p1-opponent', 'p1-control', 'board']) {
+      await act(async () => host.toggle(id))
+      expect(StyleSheet.flatten(readyStyle())).toEqual({ pointerEvents: 'none' })
+      await act(async () => host.close())
+      expect(readyStyle()).toBeFalsy()
+    }
+  })
+
+  it("closes an open menu from a press on the footer, Ready's spot included, without readying", async () => {
+    const view = await renderLoadout({}, 'cpu', controller)
+    const footer = view.getByTestId('loadout-footer')
+    expect(within(footer).queryByLabelText('Dismiss')).toBeNull()
+
+    const { host } = optionsArgs.mock.calls.at(-1)![0]
     await act(async () => host.toggle('p1-profile'))
-    expect(mockReady.mock.calls.at(-1)[0].style).toBeTruthy()
+    await fireEvent.press(within(footer).getByLabelText('Dismiss'))
+    expect(optionsArgs.mock.calls.at(-1)![0].host.openId).toBeNull()
+    expect(mockReady.mock.calls.at(-1)[0].ready).toBe(false)
+  })
+
+  // A press on Ready (passing presses on) or between the seat buttons and Ready reaches the footer's
+  // press-away only if seat 1's column passes on presses on its own empty space.
+  it("passes presses on through seat 1's column to the footer", async () => {
+    const view = await renderLoadout({}, 'cpu', controller)
+    const footer = view.getByTestId('loadout-footer')
+    const passedOn: unknown[] = []
+    let node = view.getByTestId('ready-button').parent
+    while (node && node !== footer) {
+      passedOn.push(node.props.pointerEvents)
+      node = node.parent
+    }
+    expect(passedOn).toContain('box-none')
+  })
+
+  it("leaves 2 Player's Ready for player 1 as it was while one of their menus is open", async () => {
+    await renderLoadout({}, 'person', controller)
+    const { host } = optionsArgs.mock.calls.at(-1)![0]
+    await act(async () => host.toggle('p1-profile'))
+    expect(mockReady.mock.calls.at(-1)[0].style).toBeFalsy()
   })
 
   it('keeps them a dial under the seat buttons in 2 Player', async () => {

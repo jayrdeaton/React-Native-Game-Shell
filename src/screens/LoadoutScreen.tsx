@@ -215,9 +215,13 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   const p2Host = usePopoverHost()
   const p3Host = usePopoverHost()
   const p4Host = usePopoverHost()
-  // Player 1's menus: their seat button's, the opponent button's and their controls'. With one
-  // person, player 1's Ready button fades out while one is open (a menu can't fully cover it).
+  // Player 1's menus: their seat button's, the opponent button's and their controls'.
   const p1PickerOpen = controlsHost.openId?.startsWith('p1-') ?? false
+  // With one person, Ready stays exactly as it is while any menu is open (Jay, 2026-12-07: "things
+  // shouldnt be popping in and out"; it used to vanish at once, opacity 0), and a press on it does what a
+  // press anywhere outside the menu does: it passes through to the footer's press-away, which closes the
+  // menu, and Ready isn't toggled. Nothing here may pop in or out; disabled is the most Ready may change.
+  const readyPassesThrough = !shared && controlsHost.openId !== null
   // Its dial's menu, or its row's in the one-person list (the same id).
   const p1ControlOpen = controlsHost.openId === P1_CONTROL_ID
 
@@ -265,11 +269,13 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
       {!atEdges && p1ControlRow}
     </View>
   )
+  // With one person the column's own empty space (between and beside its buttons) passes presses on to the
+  // footer's press-away, as Ready does while a menu is open (readyPassesThrough).
   const seatOne = (
-    <View style={[styles.seatOne, !shared && styles.seatOneAlone, atEdges && { paddingBottom: Math.max(insets.bottom, 16) }, p1PickerOpen && !seatsInOptions && styles.raised]}>
+    <View pointerEvents={shared ? undefined : 'box-none'} style={[styles.seatOne, !shared && styles.seatOneAlone, atEdges && { paddingBottom: Math.max(insets.bottom, 16) }, p1PickerOpen && !seatsInOptions && styles.raised]}>
       {!seatsInOptions && seatButtons}
-      {/* Hidden under a seat button's menu, not the list's Shot style row's, which keeps to the list above */}
-      {!readyInOptions && <ReadyButton color={p1Drawn} ready={ready[1]} onToggleReady={() => toggleReady(1)} surfaceColor={readySurface} dark={dark} style={!shared && p1PickerOpen && !(controlInList && p1ControlOpen) && styles.readyButtonHidden} />}
+      {/* Drawn the same while a menu is open, a press on it closing the menu (see readyPassesThrough) */}
+      {!readyInOptions && <ReadyButton color={p1Drawn} ready={ready[1]} onToggleReady={() => toggleReady(1)} surfaceColor={readySurface} dark={dark} style={readyPassesThrough && styles.readyPassThrough} />}
     </View>
   )
 
@@ -386,7 +392,14 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
               </PopoverBoundsProvider>
             </View>
             {/* Nothing left of seat 1's column once a game places its buttons and draws its own start (no empty footer) */}
-            {!(seatsInOptions && readyInOptions) && <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>{seatOne}</View>}
+            {/* Its own press-away, as the list has: the footer sits over the frame's, so without it a press on
+            its empty space (or on Ready, see readyPassesThrough) left an open menu open */}
+            {!(seatsInOptions && readyInOptions) && (
+              <View testID='loadout-footer' style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+                <PressAwayOverlay active={controlsHost.openId !== null} onPress={controlsHost.close} />
+                {seatOne}
+              </View>
+            )}
           </View>
         )}
       </View>
@@ -471,10 +484,9 @@ const styles = StyleSheet.create({
   raised: {
     zIndex: 100
   },
-  // See p1PickerOpen: opacity 0 (not display:'none') keeps the button's layout space, and
-  // pointerEvents:'none' keeps the sliver an open menu doesn't cover from being a hidden tap target.
-  readyButtonHidden: {
-    opacity: 0,
+  // See readyPassesThrough: Ready keeps its look while a menu is open, and a press on it falls through
+  // the seat column (box-none) to the footer's press-away, closing the menu rather than toggling Ready.
+  readyPassThrough: {
     pointerEvents: 'none'
   },
   // Player 1's column: their row of buttons and controls, then Ready, at PlayerSetupPanel's own
