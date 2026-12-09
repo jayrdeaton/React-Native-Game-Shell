@@ -20,11 +20,16 @@ export type Seat = 1 | 2
 // and seat 4 beside seat 2. A pack with no such game never sees 3 or 4.
 export type PartySeat = 1 | 2 | 3 | 4
 
+// Any seat at a table: a party's four, or a pass and play game's up to eight (GameDefinition.passAndPlay), whose
+// people take turns on one screen, so 5 to 8 sit nowhere in particular. Its own type so a game for up to four keeps
+// PartySeat as it was; the seat memory (profiles, colors) and a pass and play round's seats take any of these.
+export type TableSeat = PartySeat | 5 | 6 | 7 | 8
+
 // The seats of a party the CPU can have: any but player 1's, after the people's (GameDefinition.partyCpus).
 export type CpuSeat = 2 | 3 | 4
 
-// How many players player 1 picked (OpponentPicker's 2, 3 and 4 Players rows).
-export type PlayerCount = 2 | 3 | 4
+// How many players player 1 picked (OpponentPicker's 2, 3 and 4 Players rows, up to 8 in a pass and play game).
+export type PlayerCount = 2 | 3 | 4 | 5 | 6 | 7 | 8
 
 // Who sits in seat 2. One value for the whole pack (shell/redux/opponentSlice.ts), so the same two
 // people stay set up from one game to the next.
@@ -58,8 +63,8 @@ export function humanSeatsFor(mode: TwoSeatRoundMode): Seat[] {
 }
 
 // The seats of a party round of this many people.
-export function partySeatsFor(players: PlayerCount): PartySeat[] {
-  return ([1, 2, 3, 4] as const).slice(0, players)
+export function partySeatsFor(players: PlayerCount): TableSeat[] {
+  return ([1, 2, 3, 4, 5, 6, 7, 8] as const).slice(0, players)
 }
 
 // What the loadout's match-options row is handed (see GameLoadout.options): the popover host it
@@ -141,7 +146,8 @@ export const GUEST_PLAYER_ID = 'guest'
 export interface GameGuideContext {
   touch: boolean
   mode: RoundMode
-  // A party round's seats, and the ones the CPU has. Absent in any other round.
+  // A party round's seats, and the ones the CPU has. Absent in any other round, and in a pass and play game's
+  // (GameDefinition.passAndPlay): their seats aren't places on the screen.
   partySeats?: readonly PartySeat[]
   cpuSeats?: readonly CpuSeat[]
 }
@@ -223,8 +229,17 @@ export interface GameDefinition {
   // 2, 3 and 4 Players up to this, in place of its Player row, where there's room for them
   // (useRoomForParty). Three or more riders is a 'party' round, with its seats in the active round. Unset is
   // two, and a pack with no game that sets it builds the same store and draws the same screens as before
-  // there were parties.
-  maxPlayers?: 3 | 4
+  // there were parties. Past 4 only with passAndPlay: a game whose players share the screen at once reads
+  // anything more as 4, since four corners are all a screen has.
+  maxPlayers?: 3 | 4 | 5 | 6 | 7 | 8
+  // Its players take turns on one device, handing it round, rather than sharing the screen at once (a
+  // turn-based game with a pass screen between turns). So nobody needs a part of the screen of their own:
+  // the loadout keeps one person's layout whatever the count, player 1's footer holding a seat button for
+  // everyone (their profile and color) and one Ready for the table, and the opponent menu offers 2 Players
+  // up to maxPlayers (as many as 8) on any screen, a phone's too (no useRoomForParty). Its rounds are people
+  // only: partyCpus isn't read, and the 2 Player options (sideBySideWhenWide, sideBySideAtComputer) aren't
+  // either. Players 5 to 8 start on colors worked out from the first four seats' (cpuColors.ts' seatDefaults).
+  passAndPlay?: boolean
   // A round can have more CPUs than seat 2's, up to maxPlayers riders in all, on any device: one person
   // against two or three, or CPUs beside two or three people, at the game's own cpuDifficulty (GameLoadout).
   // Player 1's opponent menu offers them, and the active round says which seats they have (cpuSeats). Their
@@ -249,8 +264,10 @@ export interface GameDefinition {
   // Left out by a game with nothing to set up before it starts: Home opens its play screen
   // straight away (after its How to Play the first time, where that isn't over its board), and its rule
   // variants are rows in its play screen's own Settings (SettingsDialog's children).
-  // Handed the round seat 2 makes and the people in it.
-  useLoadout?: (mode: RoundMode, humanSeats: readonly PartySeat[]) => GameLoadout
+  // Handed the round seat 2 makes and the people in it: up to eight in a pass and play game, four in any other.
+  // A method, so a game for up to four keeps a hook typed for its own seats (TS checks a method's parameters
+  // both ways), where a property would ask every game's hook to take seats it never gets.
+  useLoadout?(mode: RoundMode, humanSeats: readonly TableSeat[]): GameLoadout
   PlayScreen: ComponentType
   // A cold launch drops the player back into this game's play screen if that's where they left the
   // app (they didn't back out of it first). For a game whose play screen saves and restores its own

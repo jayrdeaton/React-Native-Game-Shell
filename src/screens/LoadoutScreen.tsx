@@ -29,7 +29,7 @@ import { safeBack } from '../navigation'
 import { usePack } from '../PackContext'
 import { liveplayActions } from '../redux/liveplaySlice'
 import { playHref, profilesHref } from '../routes'
-import type { PackGameDefinition, PartySeat } from '../types'
+import type { PackGameDefinition, TableSeat } from '../types'
 import { seatZones } from './seatZones'
 
 // The player-panel area: whenever the window changes shape (a tablet turning, a browser window
@@ -43,7 +43,11 @@ const PANEL_SWAP_FADE_MS = 180
 const P1_CONTROL_ID = 'p1-control'
 const P2_CONTROL_ID = 'p2-control'
 
-const NOT_READY: Record<PartySeat, boolean> = { 1: false, 2: false, 3: false, 4: false }
+const NOT_READY: Record<TableSeat, boolean> = { 1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false, 8: false }
+// Whose Ready starts the round where one person sets it up for everyone: player 1's.
+const SEAT_ONE: readonly TableSeat[] = [1]
+// A seat button's own menus: its popover ids start with its seat's prefix (p1-, p2- and so on).
+const SEAT_MENU = /^p\d-/
 
 // The header's title, placed as the stats screen's (hud's BaseStatsScreen): beside the corner Back
 // button (8pt from the edge, Paper's 6pt IconButton margin, its 40pt box, 6pt margin, 4pt gap), clear
@@ -64,18 +68,27 @@ export type LoadoutGame = PackGameDefinition & Required<Pick<PackGameDefinition,
 // one player), the game's own match options, and Ready. A person in seat 2 gets their own seat button
 // (Player 2 or a profile) in their half; only player 1 can hand the seat back to the CPU. Three or four
 // people (a game that sets maxPlayers) each get a quarter of the screen. It's laid out for the people alone:
-// CPUs, however many (a game's partyCpus), have no buttons of their own. Remounted per game (the route keys
-// it by id), so a game's useLoadout hook only ever runs for that one game.
+// CPUs, however many (a game's partyCpus), have no buttons of their own. A pass and play game's people
+// (GameDefinition.passAndPlay) take turns on one screen, so it keeps one person's layout for any number of them,
+// up to eight: everyone's seat button sits in player 1's footer, and player 1's Ready starts the round. Remounted
+// per game (the route keys it by id), so a game's useLoadout hook only ever runs for that one game.
 export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   const pack = usePack()
   const { setSeatTwo } = useOpponent()
   const { setPlayers, setCpusAlone, setCpusTogether } = useParty()
   const { seatTwo, mode, partySeats, cpuSeats, humanSeats, playerCounts, players, cpus, riders } = useSeating(game)
   const people = humanSeats.length
+  // Seat 2 is a person, and so are any after it.
+  const together = people > 1
+  // Pass and play: however many people, they take turns on one screen (GameDefinition.passAndPlay).
+  const passing = !!game.passAndPlay
   // More than one player's side of the screen: each has their own zone, and back and settings sit between.
-  const shared = people > 1
+  const shared = together && !passing
   // Three or four people, each in a quarter.
-  const crowd = people > 2
+  const crowd = shared && people > 2
+  // Every person's seat button on screen at once, each one's menus marking the others' colors and profiles
+  // taken: a party's corners, or a pass and play game's footer.
+  const table = crowd || (passing && together)
   // A CPU takes a seat on the board; nobody doesn't (solo).
   const p2Exists = mode !== 'solo'
 
@@ -109,7 +122,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   const insets = useSafeAreaInsets()
   const { title: lettering } = useLettering()
   const { colors: themeColors, dark } = useAutoPaperTheme()
-  const { p1Color, p2Color, handleP1ColorChange, handleP2ColorChange } = useSeatColors(shared)
+  const { p1Color, p2Color, handleP1ColorChange, handleP2ColorChange } = useSeatColors(together)
   // Seats 3's and 4's too: seats 1's and 2's, in a party as in 2 Player, are the theme's.
   const { colors: partyColors, handleColorChange: handlePartyColorChange } = usePartySeatColors(partySeats ?? humanSeats, cpuSeats)
   const dispatch = useDispatch<Dispatch<Action>>()
@@ -161,11 +174,14 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
     roundSettingsRef.current = loadout.roundSettings
   }, [loadout.roundSettings])
 
+  // Each person readies up in their own part of the screen; where one person sets the round up (alone, or a
+  // pass and play table), their Ready is everyone's.
+  const readySeats = shared ? humanSeats : SEAT_ONE
   useEffect(() => {
-    if (!humanSeats.every((s) => ready[s])) return
+    if (!readySeats.every((s) => ready[s])) return
     dispatch(liveplayActions.setActiveRound({ game: game.id, mode, settings: roundSettingsRef.current, ...(partySeats && { seats: partySeats }), ...(cpuSeats.length > 0 && { cpuSeats }) }))
     router.push(playHref(game.id))
-  }, [ready, humanSeats, partySeats, cpuSeats, game.id, mode, dispatch])
+  }, [ready, readySeats, partySeats, cpuSeats, game.id, mode, dispatch])
 
   // Over the pack's Backdrop the loadout draws nothing of its own behind its controls, in the pack's
   // foreground, as Home does.
@@ -181,10 +197,10 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   const p2Drawn = seatPreview ? seatPreview(p2Color) : p2Color
   // Where the CPUs' colors are worked out from the people's (cpuColors.ts), nobody picks one or has to keep off it.
   const cpuColors = hasCpuColors(pack.games)
-  // With three or four people each seat's menu marks every other's color and profile taken.
-  const others = (seat: PartySeat) => humanSeats.filter((other) => other !== seat)
-  const takenColorsFor = (seat: PartySeat) => (crowd ? others(seat).map((other) => partyColors[other]!) : undefined)
-  const takenProfilesFor = (seat: PartySeat) => (crowd ? others(seat).flatMap((other) => lastSelected[other] ?? []) : undefined)
+  // With three or four people, or a pass and play table, each seat's menu marks every other's color and profile taken.
+  const others = (seat: TableSeat) => humanSeats.filter((other) => other !== seat)
+  const takenColorsFor = (seat: TableSeat) => (table ? others(seat).map((other) => partyColors[other]!) : undefined)
+  const takenProfilesFor = (seat: TableSeat) => (table ? others(seat).flatMap((other) => lastSelected[other] ?? []) : undefined)
   const triggerStyle = useMemo(() => (pack.Backdrop ? [styles.pill, { backgroundColor: themeColors.surface }] : undefined), [pack.Backdrop, themeColors.surface])
   // Ready too: a pill on the surface, filled in the seat's color once ready, over a backdrop, where the
   // outline in a muted seat color read dim (Solitaire's felt); the outline on a plain screen.
@@ -192,8 +208,9 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
 
   const isPortrait = panelLayout.orientationMode === 'faceToFace'
   // See @tastic/split-screen's needsSharedNeutralZone: whether back/settings/randomize/reset fold
-  // into one band between the two players instead of sitting in the corners.
-  const showMetaInSharedBand = crowd || needsSharedNeutralZone(panelLayout.orientationMode, people)
+  // into one band between the two players instead of sitting in the corners. Only where people share the
+  // screen: a pass and play table keeps one person's header.
+  const showMetaInSharedBand = crowd || (shared && needsSharedNeutralZone(panelLayout.orientationMode, people))
 
   // Where P2's own press-away zone lives on screen - matches panelLayout (what's actually painted
   // right now, mid-fade included). Portrait puts P2's panel in the top half; landscape on the right
@@ -215,8 +232,9 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   const p2Host = usePopoverHost()
   const p3Host = usePopoverHost()
   const p4Host = usePopoverHost()
-  // Player 1's menus: their seat button's, the opponent button's and their controls'.
-  const p1PickerOpen = controlsHost.openId?.startsWith('p1-') ?? false
+  // Player 1's menus: their seat button's, the opponent button's and their controls'. At a pass and play table,
+  // anyone's seat button's too: they all sit in player 1's footer, on player 1's host.
+  const p1PickerOpen = (passing ? SEAT_MENU.test(controlsHost.openId ?? '') : controlsHost.openId?.startsWith('p1-')) ?? false
   // With one person, Ready stays exactly as it is while any menu is open (Jay, 2026-12-07: "things
   // shouldnt be popping in and out"; it used to vanish at once, opacity 0), and a press on it does what a
   // press anywhere outside the menu does: it passes through to the footer's press-away, which closes the
@@ -231,8 +249,8 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   // opponent button, centered under both.
   // Each seat button names its seat (Jay, 2026-11-25, as the stats screen's PLAYER and GAME pills): PLAYER with
   // one person, PLAYER 1 and PLAYER 2 in 2 Player's halves, and OPPONENT over player 1's opponent button.
-  const p1Caption = shared ? 'Player 1' : 'Player'
-  const p1Panel = <PlayerSetupPanel key={`p1-${layoutKey}`} idPrefix='p1' caption={p1Caption} host={controlsHost} color={p1Color} onColorChange={handleP1ColorChange} swatches={defaultColors} takenColor={p2Exists && (shared || !cpuColors) ? p2Color : undefined} takenColors={takenColorsFor(1)} allowSwapTaken={!shared && p2Exists} colorCaption={pack.colorCaption} isHuman dark={dark} showReadyButton={false} profiles={profiles} selectedProfileId={lastSelected[1]} takenProfileId={shared ? lastSelected[2] : null} takenProfileIds={takenProfilesFor(1)} guestLabel={pack.guestLabel ?? 'P1'} nullLabel={pack.nullLabel} onProfileSelect={handleP1ProfileSelect} onManageProfiles={() => router.push(profilesHref(1))} previewValue={seatPreview} triggerStyle={triggerStyle} useSeatPickerAlign={seatPickerAlign} />
+  const p1Caption = together ? 'Player 1' : 'Player'
+  const p1Panel = <PlayerSetupPanel key={`p1-${layoutKey}`} idPrefix='p1' caption={p1Caption} host={controlsHost} color={p1Color} onColorChange={handleP1ColorChange} swatches={defaultColors} takenColor={p2Exists && (together || !cpuColors) ? p2Color : undefined} takenColors={takenColorsFor(1)} allowSwapTaken={!together && p2Exists} colorCaption={pack.colorCaption} isHuman dark={dark} showReadyButton={false} profiles={profiles} selectedProfileId={lastSelected[1]} takenProfileId={together ? lastSelected[2] : null} takenProfileIds={takenProfilesFor(1)} guestLabel={pack.guestLabel ?? 'P1'} nullLabel={pack.nullLabel} onProfileSelect={handleP1ProfileSelect} onManageProfiles={() => router.push(profilesHref(1))} previewValue={seatPreview} triggerStyle={triggerStyle} useSeatPickerAlign={seatPickerAlign} />
   // Who sits in seat 2, player 1's to pick in every mode. A game for one player (no seatTwo) has none:
   // seat 1's button stands alone.
   // Player 1 can seat a profile in seat 2 from their opponent menu in a game for two (Jay, 2026-12-05),
@@ -241,7 +259,23 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   // think that the profiles need listed"). A party's 2, 3 and 4 Players rows stay as they are.
   const opponentRoster = useMemo(() => (playerCounts || riders > 2 || seatTwo === 'person' ? undefined : { profiles, takenId: lastSelected[1], guestLabel: pack.nullLabel }), [playerCounts, riders, seatTwo, profiles, lastSelected, pack.nullLabel])
   const opponentPicker = game.seatTwo && <OpponentPicker key={`opponent-${layoutKey}`} idPrefix='p1' host={controlsHost} choices={game.seatTwo} playerCounts={playerCounts} players={players} riders={riders} people={people} cpus={cpus} seatTwo={seatTwo} onChange={changeOpponent} cpuDifficulty={loadout.cpuDifficulty} roster={opponentRoster} profileId={lastSelected[2]} color={p2Color} onColorChange={cpuColors ? undefined : handleP2ColorChange} swatches={defaultColors} takenColor={p1Color} allowSwapTaken={!shared} dark={dark} previewValue={seatPreview} triggerStyle={triggerStyle} usePickerAlign={seatPickerAlign} />
-  const toggleReady = (seat: PartySeat) => setReady((r) => ({ ...r, [seat]: !r[seat] }))
+  // A pass and play table's other people: a seat button each (Player 2 and on, or a profile), on player 1's host
+  // and in their footer, under player 1's own row, wrapping as the table grows. No Ready of their own (player 1's
+  // starts the round) and no controls (nobody steers in a game passed round). Each is lifted while its menu is
+  // open, over the buttons after it.
+  const tableSeat = (seat: Exclude<TableSeat, 1>) => {
+    const second = seat === 2
+    const color = second ? p2Color : partyColors[seat]!
+    const onColorChange = second ? handleP2ColorChange : (next: string) => handlePartyColorChange(seat, next)
+    const onProfileSelect = second ? handleP2ProfileSelect : (profile: Profile | null) => selectProfile(seat, profile?.id ?? null)
+    return (
+      <View key={seat} style={controlsHost.openId?.startsWith(`p${seat}-`) && styles.raised}>
+        <PlayerSetupPanel idPrefix={`p${seat}`} caption={`Player ${seat}`} host={controlsHost} color={color} onColorChange={onColorChange} swatches={defaultColors} takenColors={takenColorsFor(seat)} colorCaption={pack.colorCaption} isHuman dark={dark} showReadyButton={false} profiles={profiles} selectedProfileId={lastSelected[seat] ?? null} takenProfileIds={takenProfilesFor(seat)} guestLabel={pack.guestLabel ?? `P${seat}`} nullLabel={pack.nullLabel} onProfileSelect={onProfileSelect} previewValue={seatPreview} triggerStyle={triggerStyle} useSeatPickerAlign={seatPickerAlign} />
+      </View>
+    )
+  }
+  const tableRow = passing && together && <View style={styles.tableRow}>{humanSeats.filter((seat): seat is Exclude<TableSeat, 1> => seat !== 1).map(tableSeat)}</View>
+  const toggleReady = (seat: TableSeat) => setReady((r) => ({ ...r, [seat]: !r[seat] }))
   // With one person a game can draw its own start among its options (GameLoadout.drawsReady)
   const readyInOptions = !shared && !!loadout.drawsReady
   // With one person a game can place the seat buttons among its own options (GameLoadout.placesSeats).
@@ -266,6 +300,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
         {p1Panel}
         {opponentPicker}
       </Animated.View>
+      {tableRow}
       {!atEdges && p1ControlRow}
     </View>
   )
@@ -502,6 +537,14 @@ const styles = StyleSheet.create({
   seatOneButtons: {
     alignItems: 'center',
     gap: 12
+  },
+  // A pass and play table's other seat buttons, under player 1's row, wrapping and centered at its gap.
+  tableRow: {
+    columnGap: 12,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    rowGap: 12
   },
   // hud's BaseStatsScreen title: the stats screen's header, in the pack's title lettering.
   title: {

@@ -6,7 +6,7 @@ import type { Action, Dispatch } from 'redux'
 import type { ProfileSelectionState } from '../redux/profileSelectionSlice'
 import { profileSelectionActions } from '../redux/profileSelectionSlice'
 import type { ShellState } from '../redux/shellState'
-import type { PartySeat } from '../types'
+import type { TableSeat } from '../types'
 
 // Same group id BoxHockey and LightCycles both declare in app.json's ios.entitlements (and any
 // future @tastic game that wants into the same shared roster) - see @tastic/profile's own README
@@ -26,7 +26,7 @@ interface ProfilesContextValue {
   // Also clears lastSelected for any seat currently pointing at this id, so /loadout immediately
   // reflects Player (no profile) for that seat rather than a dangling id until next reload.
   deleteProfile: (id: string) => void
-  selectProfile: (seat: PartySeat, profileId: string | null) => void
+  selectProfile: (seat: TableSeat, profileId: string | null) => void
 }
 
 const ProfilesContext = createContext<ProfilesContextValue | null>(null)
@@ -119,7 +119,7 @@ export function ProfilesProvider({ children }: Props) {
   )
 
   const selectProfile = useCallback(
-    (seat: PartySeat, profileId: string | null) => {
+    (seat: TableSeat, profileId: string | null) => {
       dispatch(profileSelectionActions.select({ profileId, seat }))
     },
     [dispatch]

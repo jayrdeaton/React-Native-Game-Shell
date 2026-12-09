@@ -1,6 +1,6 @@
 import { defaultColors } from '@rific/auto-paper'
 
-import { colorDistance, CPU_COLOR_GAP, cpuSeatColors, hasCpuColors, secondSeatCpuColor } from '../cpuColors'
+import { colorDistance, CPU_COLOR_GAP, cpuSeatColors, hasCpuColors, laterSeatDefaults, seatDefaults, secondSeatCpuColor } from '../cpuColors'
 
 const SWATCHES = defaultColors.map(({ value }) => value)
 const swatch = (name: string) => defaultColors.find(({ label }) => label === name)!.value
@@ -71,5 +71,35 @@ describe("a pack's CPUs", () => {
   it('have one to pick anywhere else', () => {
     expect(hasCpuColors(pack().games)).toBe(false)
     expect(secondSeatCpuColor(pack(), swatch('Coral'))).toBeUndefined()
+  })
+})
+
+describe('seats 5 to 8 (pass and play)', () => {
+  // The grays (Brown, Taupe, Blue Grey) are nobody's, as they're no CPU's.
+  const COLORFUL = SWATCHES.filter((value) => !['Brown', 'Taupe', 'Blue Grey'].includes(defaultColors.find((color) => color.value === value)!.label))
+
+  it('start on colors worked out from the first four, each as far from every seat before it as any colorful swatch is', () => {
+    const later = laterSeatDefaults(DEFAULTS)
+    expect(later).toHaveLength(4)
+    const all = [...DEFAULTS, ...later]
+    expect(new Set(all).size).toBe(8)
+    const clearance = (color: string, seats: string[]) => Math.min(...seats.map((other) => colorDistance(color, other)))
+    for (let seat = 4; seat < all.length; seat++) {
+      const before = all.slice(0, seat)
+      expect(clearance(all[seat], before)).toBe(Math.max(...COLORFUL.map((value) => clearance(value, before))))
+    }
+  })
+
+  it("follow the pack's own colors, never anyone's in the seats, and come out the same every time", () => {
+    const pack = { seatColors: { 1: BLUE, 2: RED }, partySeatColors: { 3: EMERALD, 4: YELLOW } }
+    expect(seatDefaults(pack)).toEqual([...DEFAULTS, ...laterSeatDefaults(DEFAULTS)])
+    expect(laterSeatDefaults([...DEFAULTS])).toBe(laterSeatDefaults(DEFAULTS))
+    expect(laterSeatDefaults([swatch('Violet'), RED, EMERALD, YELLOW])).not.toEqual(laterSeatDefaults(DEFAULTS))
+  })
+
+  it("change no CPU's color, since a CPU only ever sits up to seat 4", () => {
+    const pack = { seatColors: { 1: BLUE, 2: RED }, partySeatColors: { 3: EMERALD, 4: YELLOW } }
+    expect(cpuSeatColors([swatch('Coral')], seatDefaults(pack))).toEqual(cpus('Coral'))
+    expect(cpuSeatColors([BLUE], seatDefaults(pack))).toEqual([RED, EMERALD, YELLOW])
   })
 })

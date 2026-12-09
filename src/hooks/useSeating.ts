@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useSelector } from 'react-redux'
 
 import type { ShellState } from '../redux/shellState'
-import { type CpuSeat, humanSeatsFor, type PackGameDefinition, type PartySeat, partySeatsFor, type PlayerCount, type RoundMode, roundModeFor, type SeatTwo, seatTwoFor } from '../types'
+import { type CpuSeat, humanSeatsFor, type PackGameDefinition, partySeatsFor, type PlayerCount, type RoundMode, roundModeFor, type SeatTwo, seatTwoFor, type TableSeat } from '../types'
 import { useParty } from './useParty'
 import { useRoomForParty } from './useRoomForParty'
 
@@ -11,11 +11,11 @@ export interface Seating {
   seatTwo: SeatTwo
   mode: RoundMode
   // Every seat in a party round, undefined in any other.
-  partySeats: readonly PartySeat[] | undefined
+  partySeats: readonly TableSeat[] | undefined
   // The ones the CPU has, none in any other round: the last of them, after the people's.
   cpuSeats: readonly CpuSeat[]
   // The people in the round, who each press Ready: the first seats.
-  humanSeats: readonly PartySeat[]
+  humanSeats: readonly TableSeat[]
   // What player 1's opponent menu offers in place of its Player row (OpponentPicker), or undefined
   // where that's one row: a game for two, or no room for more.
   playerCounts: readonly PlayerCount[] | undefined
@@ -27,25 +27,32 @@ export interface Seating {
 }
 
 const NO_CPUS: readonly CpuSeat[] = []
+// What the opponent menu can offer, from 2 Players up.
+const PLAYER_COUNTS: readonly PlayerCount[] = [2, 3, 4, 5, 6, 7, 8]
+// The most who can share a screen at once: one in each corner.
+const MOST_AT_ONCE = 4
 const clamp = (value: number, least: number, most: number) => Math.min(Math.max(value, least), most)
 
 // Who's playing a game: seat 2's saved choice, how many people and how many CPUs, as this game and this
 // window take them. People past the second need the room (useRoomForParty), and CPUs none, since one or two
 // people play a round of four as they play one for two. Without the room, or past the most this game takes,
-// a saved 3 or 4 Players reads as 2, and there are only as many CPUs as there are seats left.
-export function useSeating(game: Pick<PackGameDefinition, 'seatTwo' | 'maxPlayers' | 'partyCpus'> | undefined): Seating {
+// a saved 3 or 4 Players reads as 2, and there are only as many CPUs as there are seats left. A pass and play
+// game (GameDefinition.passAndPlay) needs no room, since its players take turns on one screen: it takes up to
+// its maxPlayers people anywhere, and no CPUs beside them.
+export function useSeating(game: Pick<PackGameDefinition, 'seatTwo' | 'maxPlayers' | 'partyCpus' | 'passAndPlay'> | undefined): Seating {
   const savedSeatTwo = useSelector((state: ShellState) => state.opponent.seatTwo)
   const { players: savedPlayers, cpusAlone, cpusTogether } = useParty()
   const room = useRoomForParty()
   const choices = game?.seatTwo
-  const seats = game?.maxPlayers ?? 2
-  const partyCpus = !!game?.partyCpus
+  const passing = !!game?.passAndPlay
+  const seats = passing ? (game?.maxPlayers ?? 2) : Math.min(game?.maxPlayers ?? 2, MOST_AT_ONCE)
+  const partyCpus = !passing && !!game?.partyCpus
 
   return useMemo(() => {
     const seatTwo = seatTwoFor(savedSeatTwo, choices)
-    const most = room ? seats : 2
+    const most = room || passing ? seats : 2
     const players: PlayerCount = savedPlayers <= most ? savedPlayers : 2
-    const playerCounts = most === 2 ? undefined : ([2, 3, 4] as const).slice(0, most - 1)
+    const playerCounts = most === 2 ? undefined : PLAYER_COUNTS.slice(0, most - 1)
     const alone = seatTwo === 'cpu'
     const people = seatTwo === 'person' ? players : 1
     const least = alone ? 1 : 0
@@ -58,5 +65,5 @@ export function useSeating(game: Pick<PackGameDefinition, 'seatTwo' | 'maxPlayer
     }
     const mode = roundModeFor(seatTwo)
     return { seatTwo, mode, partySeats: undefined, cpuSeats: NO_CPUS, humanSeats: humanSeatsFor(mode), playerCounts, players, cpus, riders }
-  }, [savedSeatTwo, choices, savedPlayers, cpusAlone, cpusTogether, room, seats, partyCpus])
+  }, [savedSeatTwo, choices, savedPlayers, cpusAlone, cpusTogether, room, passing, seats, partyCpus])
 }

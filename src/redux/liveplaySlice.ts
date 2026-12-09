@@ -1,6 +1,6 @@
 import { createSettingsSlice } from '@rific/core'
 
-import type { CpuSeat, PartySeat, RoundMode } from '../types'
+import type { CpuSeat, RoundMode, TableSeat } from '../types'
 
 // The round a loadout committed: which game, how seat 2 was set up, and a snapshot of that game's
 // settings, so changing a setting mid-match only affects the next match. The game's play screen
@@ -11,7 +11,7 @@ export interface ActiveRound {
   settings: object
   // A party round's seats (GameDefinition.maxPlayers), and the ones the CPU has (GameDefinition.partyCpus).
   // Absent in a round for one or two.
-  seats?: readonly PartySeat[]
+  seats?: readonly TableSeat[]
   cpuSeats?: readonly CpuSeat[]
 }
 

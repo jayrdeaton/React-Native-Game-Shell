@@ -6,7 +6,7 @@ import { shallowEqual, useDispatch, useSelector } from 'react-redux'
 import { useSeating } from '../hooks/useSeating'
 import { usePack } from '../PackContext'
 import type { ShellState } from '../redux/shellState'
-import type { GameGuide, PackDefinition, PackGameDefinition, PackGuide } from '../types'
+import type { GameGuide, PackDefinition, PackGameDefinition, PackGuide, PartySeat } from '../types'
 
 // Which How to Play cards: a game's, by its id, or the pack's own.
 export const PACK_GUIDE = '__pack__'
@@ -55,7 +55,10 @@ export function GuideCards({ subject, visible, onClose }: Props) {
   const dispatch = useDispatch()
 
   // The round the cards describe: the one seat 2's last choice makes in this game (useSeating).
-  const { mode, partySeats, cpuSeats } = useSeating(game)
+  const { mode, partySeats: seats, cpuSeats } = useSeating(game)
+  // A party's places on the screen, at most four (useSeating keeps a game that isn't pass and play to them). A pass
+  // and play game's seats aren't places, so its cards get none (GameGuideContext.partySeats).
+  const partySeats = game?.passAndPlay ? undefined : (seats as readonly PartySeat[] | undefined)
   const steps = useMemo(() => {
     if (packGuide) return packGuide.getSteps({ touch })
     return gameGuide ? gameGuide.getSteps(input, partySeats ? { touch, mode, partySeats, cpuSeats } : { touch, mode }) : []

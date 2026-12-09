@@ -5,11 +5,11 @@ import type { UnknownAction } from 'redux'
 import { onProfileRemoved } from './redux/onProfileRemoved'
 import { DEFAULT_PARTY, type PartyState } from './redux/partySlice'
 import type { ShellState } from './redux/shellState'
-import { type PartySeat, partySeatsFor, type Seat } from './types'
+import { type PartySeat, partySeatsFor, type Seat, type TableSeat } from './types'
 
 // Who a seat's saved settings belong to: the profile picked for it, or that seat's guest. Each seat's
 // guest is a different person, so each keeps its own.
-export function seatPlayerKey(selection: Partial<Record<PartySeat, string | null>>, seat: PartySeat): string {
+export function seatPlayerKey(selection: Partial<Record<TableSeat, string | null>>, seat: TableSeat): string {
   return selection[seat] ?? `guest:${seat}`
 }
 
@@ -68,12 +68,14 @@ export function createPlayerSettings<S extends WithControls<C>, C>({ id, default
   // `party` is how many people there are when seat 2 is one (partySlice.ts). With `distinctControls` each
   // seat steps aside for the ones before it, onto the first scheme none of them has, so a seat with no
   // default of its own (3 and 4) gets one too.
-  function compose(saved: PlayerSettingsState<S> | undefined, controls: PlayerControlsState<C> | undefined, selection: Partial<Record<PartySeat, string | null>>, seatTwoIsPerson: boolean, party: PartyState = DEFAULT_PARTY): S {
-    const controlScheme: Partial<Record<PartySeat, C>> = { ...defaults.controlScheme }
+  function compose(saved: PlayerSettingsState<S> | undefined, controls: PlayerControlsState<C> | undefined, selection: Partial<Record<TableSeat, string | null>>, seatTwoIsPerson: boolean, party: PartyState = DEFAULT_PARTY): S {
+    // Any seat's, to a pass and play game's eighth (none past 4 has controls of its own: GameDefinition.passAndPlay)
+    const defaultControls: Partial<Record<TableSeat, C>> = defaults.controlScheme
+    const controlScheme: Partial<Record<TableSeat, C>> = { ...defaultControls }
     const used = new Set<C>()
     for (const seat of partySeatsFor(seatTwoIsPerson ? party.players : 2)) {
       const savedControl = seat === 1 || seatTwoIsPerson ? controls?.[seatPlayerKey(selection, seat)] : undefined
-      let control = savedControl ?? defaults.controlScheme[seat]
+      let control = savedControl ?? defaultControls[seat]
       if (distinctControls && (control === undefined || used.has(control))) control = distinctControls.find((candidate) => !used.has(candidate)) ?? control
       if (control !== undefined) {
         controlScheme[seat] = control
@@ -107,10 +109,12 @@ export function createPlayerSettings<S extends WithControls<C>, C>({ id, default
         const { controlScheme, ...changes } = next
         if (Object.keys(changes).length > 0) dispatch(patch(seatPlayerKey(selection, 1), changes as Partial<Omit<S, 'controlScheme'>>))
         if (!controlScheme) return
-        // The CPU's seat 2 keeps no controls.
+        // The CPU's seat 2 keeps no controls. Read by any seat, to a pass and play game's eighth.
+        const picked: Partial<Record<TableSeat, C>> = controlScheme
+        const current: Partial<Record<TableSeat, C>> = settings.controlScheme
         for (const seat of seatTwoIsPerson ? partySeatsFor(party.players) : ([1] as const)) {
-          const control = controlScheme[seat]
-          if (control !== undefined && control !== settings.controlScheme[seat]) dispatch(setControl(seatPlayerKey(selection, seat), control))
+          const control = picked[seat]
+          if (control !== undefined && control !== current[seat]) dispatch(setControl(seatPlayerKey(selection, seat), control))
         }
       },
       [dispatch, selection, seatTwoIsPerson, party, settings.controlScheme]

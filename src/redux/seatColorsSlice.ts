@@ -1,8 +1,8 @@
 import { createSeatColorsSlice, type SeatColorsState as GenericSeatColorsState } from '@tastic/profile'
 
-import type { PartySeat, Seat } from '../types'
+import type { Seat, TableSeat } from '../types'
 
-type SeatColorDefaults = Record<Seat, string> & Partial<Record<PartySeat, string>>
+type SeatColorDefaults = Record<Seat, string> & Partial<Record<TableSeat, string>>
 const DEFAULT_PARTY_SEAT_COLORS = { 3: '#4caf50', 4: '#fdd835' } as const
 
 // The loadout's per-seat color memory: a thin binding over @tastic/profile's createSeatColorsSlice
@@ -22,7 +22,7 @@ export function defaultSeatColorsState(seatColors: SeatColorDefaults): SeatColor
 // 'pack' only prefixes the action types; the state is stored under seatColors. @tastic/profile's slice keeps
 // whichever seats its defaults have.
 function seatColorsSlice(defaults: SeatColorDefaults) {
-  return createSeatColorsSlice<PartySeat>('pack', defaultSeatColorsState(defaults) as GenericSeatColorsState<PartySeat>)
+  return createSeatColorsSlice<TableSeat>('pack', defaultSeatColorsState(defaults) as GenericSeatColorsState<TableSeat>)
 }
 
 export function createSeatColorsReducer(seatColors: Record<Seat, string>, partySeatColors?: { 3: string; 4: string }) {

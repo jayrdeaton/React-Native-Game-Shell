@@ -2,15 +2,15 @@ import { type AchievementDefinition, type AchievementsState, createAchievementsS
 import { createContext, ReactNode, useCallback, useContext, useMemo } from 'react'
 
 import { forgetProfileAchievements, onProfileRemoved } from './redux/onProfileRemoved'
-import type { PartySeat } from './types'
+import type { TableSeat } from './types'
 
-const SEATS: readonly PartySeat[] = [1, 2, 3, 4]
+const SEATS: readonly TableSeat[] = [1, 2, 3, 4, 5, 6, 7, 8]
 
 // What a recorded result unlocked: device-wide, and per seat for each seat with a profile in it (the
 // package keys per-profile unlocks by profile id; the games think in seats).
 export interface RecordResult<TStats> {
   device: AchievementDefinition<TStats>[]
-  profiles: Partial<Record<PartySeat, AchievementDefinition<TStats>[]>>
+  profiles: Partial<Record<TableSeat, AchievementDefinition<TStats>[]>>
 }
 
 interface GameStatsContextValue<TStats> {
@@ -18,7 +18,7 @@ interface GameStatsContextValue<TStats> {
   unlockedAchievements: UnlockedAchievementsState
   // Applies a result to the stats and returns what it unlocked. `profileIds` maps each seat to the
   // profile in it, for the per-seat breakdown.
-  record: (update: (prev: TStats) => TStats, profileIds?: Partial<Record<PartySeat, string>>) => RecordResult<TStats>
+  record: (update: (prev: TStats) => TStats, profileIds?: Partial<Record<TableSeat, string>>) => RecordResult<TStats>
   // Wipes the game's stats and achievements back to defaults - irreversible, so callers confirm with
   // the player first (the shell's stats screen reset).
   resetAll: () => void
@@ -69,7 +69,7 @@ export function createGameStats<TStats extends { profiles: Record<string, TBucke
     })
 
     const record = useCallback(
-      (update: (prev: TStats) => TStats, profileIds?: Partial<Record<PartySeat, string>>): RecordResult<TStats> => {
+      (update: (prev: TStats) => TStats, profileIds?: Partial<Record<TableSeat, string>>): RecordResult<TStats> => {
         const result = recordOutcome(update)
         return { device: result.device, profiles: mapUnlocksBySeat(SEATS, profileIds, result.profiles) }
       },

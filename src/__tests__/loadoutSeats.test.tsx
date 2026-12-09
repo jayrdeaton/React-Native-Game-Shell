@@ -7,7 +7,7 @@ import { opponentActions } from '../redux/opponentSlice'
 import { partyActions } from '../redux/partySlice'
 import { type LoadoutGame, LoadoutScreen } from '../screens/LoadoutScreen'
 import { shellWrapper, standInGame, standInPack, standInStore } from '../testUtils/pack'
-import type { SeatTwo } from '../types'
+import type { PlayerCount, SeatTwo } from '../types'
 
 // How the loadout seats its panels (@tastic/core 0.15's window-shape rule): 2 Player face to face in
 // any window unless the game seats players side by side at a computer (sideBySideAtComputer) or in a
@@ -97,7 +97,7 @@ async function seatModeFor(game: LoadoutGame, seatTwo: SeatTwo, window: typeof P
 
 const partyGame = standInGame('party', { maxPlayers: 4, seatTwo: ['cpu', 'person'] }) as LoadoutGame
 
-async function partyLoadoutFor(window: typeof PORTRAIT, players: 1 | 2 | 3 | 4, cpus = 0, game: LoadoutGame = partyGame) {
+async function partyLoadoutFor(window: typeof PORTRAIT, players: 1 | PlayerCount, cpus = 0, game: LoadoutGame = partyGame) {
   mockWindow = window
   mockFourZoneLayout.mockClear()
   mockOpponentPicker.mockClear()
@@ -107,7 +107,7 @@ async function partyLoadoutFor(window: typeof PORTRAIT, players: 1 | 2 | 3 | 4, 
   const pack = standInPack([game])
   const store = standInStore(pack)
   store.dispatch(opponentActions.setSeatTwo(players === 1 ? 'cpu' : 'person'))
-  if (players > 1) store.dispatch(partyActions.setPlayers(players as 2 | 3 | 4))
+  if (players > 1) store.dispatch(partyActions.setPlayers(players as PlayerCount))
   store.dispatch(players === 1 ? partyActions.setCpusAlone(cpus) : partyActions.setCpusTogether(cpus))
   await render(<LoadoutScreen game={game} />, { wrapper: shellWrapper(pack, store) as (props: { children: ReactNode }) => ReactNode })
   return store
@@ -282,6 +282,53 @@ describe("the loadout's seats", () => {
       expect(store.getState().party!.cpusTogether).toBe(2)
       await ready()
       expect(store.getState().liveplay.activeRound).toMatchObject({ mode: 'twoPlayer' })
+    })
+  })
+
+  describe('in a pass and play game (passAndPlay)', () => {
+    const passGame = standInGame('pass', { maxPlayers: 8, passAndPlay: true, seatTwo: ['nobody', 'person'] }) as LoadoutGame
+    type Panel = { caption: string; color: string; takenColors?: string[]; showReadyButton?: boolean; onToggleReady?: () => void; host: unknown }
+    const panels = () => mockPlayerPanels.mock.calls.map(([props]) => props as Panel)
+    const lastPanel = (seat: number) => panels().findLast((panel) => panel.caption === `Player ${seat}`)!
+
+    it.each([
+      ['a phone', PORTRAIT],
+      ['a tablet', LANDSCAPE]
+    ])("keeps one person's layout for eight people on %s, a seat button each in player 1's footer", async (_name, window) => {
+      await partyLoadoutFor(window, 8, 0, passGame)
+
+      expect(mockFourZoneLayout).not.toHaveBeenCalled()
+      expect(screen.getByTestId('loadout-footer')).toBeTruthy()
+      // One person's header, the game's name beside Back, not a band shared between players
+      expect(screen.getByText('Game pass')).toBeTruthy()
+      expect(new Set(panels().map(({ caption }) => caption))).toEqual(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seat) => `Player ${seat}`)))
+      for (const seat of [1, 2, 3, 4, 5, 6, 7, 8]) expect(lastPanel(seat)).toMatchObject({ showReadyButton: false, host: lastPanel(1).host })
+      expect(mockOpponentPicker.mock.lastCall![0]).toMatchObject({ playerCounts: [2, 3, 4, 5, 6, 7, 8], players: 8 })
+    })
+
+    it("marks every other seat's color taken in each menu, eight colors apart", async () => {
+      await partyLoadoutFor(PORTRAIT, 8, 0, passGame)
+
+      const seats = [1, 2, 3, 4, 5, 6, 7, 8]
+      for (const seat of seats.slice(2)) expect(lastPanel(seat).takenColors).toHaveLength(7)
+      expect(new Set(seats.slice(2).map((seat) => lastPanel(seat).color)).size).toBe(6)
+    })
+
+    it("starts the round from player 1's Ready alone, with everyone's seats", async () => {
+      const store = await partyLoadoutFor(PORTRAIT, 5, 0, passGame)
+      expect(mockReadyButtons).toHaveBeenCalled()
+      await act(async () => (mockReadyButtons.mock.lastCall![0] as { onToggleReady: () => void }).onToggleReady())
+
+      expect(store.getState().liveplay.activeRound).toEqual({ game: 'pass', mode: 'party', settings: { speed: 'normal' }, seats: [1, 2, 3, 4, 5] })
+    })
+
+    it("seats two people in one person's layout too, not face to face", async () => {
+      const store = await partyLoadoutFor(PORTRAIT, 2, 0, passGame)
+
+      expect(screen.getByTestId('loadout-footer')).toBeTruthy()
+      expect(new Set(panels().map(({ caption }) => caption))).toEqual(new Set(['Player 1', 'Player 2']))
+      await act(async () => (mockReadyButtons.mock.lastCall![0] as { onToggleReady: () => void }).onToggleReady())
+      expect(store.getState().liveplay.activeRound).toEqual({ game: 'pass', mode: 'twoPlayer', settings: { speed: 'normal' } })
     })
   })
 

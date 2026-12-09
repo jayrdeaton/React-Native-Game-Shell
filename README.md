@@ -15,6 +15,11 @@ computer, or in a window at least 700pt on its shortest side) its opponent menu 
 Players, and three or four each get a quarter of the loadout, two to a side with the far pair turned to
 face their end. A pack with no such game builds the same store and draws the same screens as before.
 
+A turn-based game can take up to eight, passing one device round (`GameDefinition.passAndPlay`, 0.30.0+):
+its opponent menu offers 2 Players up to its `maxPlayers` on any screen, a phone's too, and the loadout
+keeps one person's layout for any number, player 1's footer holding a seat button for everyone (their
+profile and color, each marking the others' taken) and one Ready, player 1's, that starts the round.
+
 Every seat button names its seat in a small caption over it (0.20.0+, on `@tastic/profile` 0.29.0 and
 `@tastic/hud` 0.40.0), as the stats screen's PLAYER and GAME pickers do: PLAYER over seat 1's button on
 Home and in a loadout with one person, PLAYER 1 and PLAYER 2 in 2 Player's halves, and OPPONENT over
@@ -125,7 +130,7 @@ the front of an in-app link, so a route starting with a game id equal to the bas
 | `name`, `wordmark`, `colorCaption` | The pack's name, Home's two-line wordmark, and the caption under a seat's Color row while a profile is in it ("DuelTastic only"). |
 | `games` | Every `GameDefinition`, in Home's order. |
 | `seatColors` | Player 1's and player 2's default colors: the theme's primary and secondary, and a fresh install's guest and CPU colors. In a pack with `partyCpus`, the colors its CPUs take come from these and `partySeatColors`. |
-| `partySeatColors?` | Seats 3's and 4's starting colors (`{ 3, 4 }`), for a pack with a game that sets `maxPlayers`, and ignored in any other. Defaults to green and yellow (`DEFAULT_PARTY_SEAT_COLORS`). The theme stays seats 1's and 2's. |
+| `partySeatColors?` | Seats 3's and 4's starting colors (`{ 3, 4 }`), for a pack with a game that sets `maxPlayers`, and ignored in any other. Defaults to green and yellow (`DEFAULT_PARTY_SEAT_COLORS`). The theme stays seats 1's and 2's. A `passAndPlay` game's seats 5 to 8 start on colors worked out from these four. |
 | `appearance?` | The theme's appearance on a fresh install (`'system'` when unset). |
 | `HeroTitle` | Home's wordmark, drawn by the pack (`HeroTitleProps`: `words`, `color`, `p1Color`, `p2Color`, `active`, false while Home is covered or the app is in the background, and `fit`, the box it has beside the preview grid on a wide screen, undefined at its own size, and `scale`, how many times that size to draw it: more than 1 where a big screen has room for all of Home to be bigger, in a pack without previews). |
 | `fonts?` | Fonts the pack's own art needs, loaded behind the splash screen beside the icon font. |
@@ -185,7 +190,8 @@ What a game can leave out or add, each optional, so a two-seat game sets none of
 | Field | |
 | --- | --- |
 | no `seatTwo` (nor `sideBySideWhenWide`) | A game for one player: its loadout has no opponent button, every round is solo (`useActiveRound` falls back to `'solo'`), and its How to Play describes a solo round. |
-| `maxPlayers?: 3 \| 4` | How many people can play it at once, for a game more than two can. Its opponent menu offers 2, 3 and 4 Players up to this in place of its Player row where there's room (`useRoomForParty`); anywhere else the menu is as without it, and a saved 3 or 4 Players reads as 2. Three or four is a `'party'` round. |
+| `maxPlayers?: 3 \| 4 \| 5 \| 6 \| 7 \| 8` | How many people can play it at once, for a game more than two can. Its opponent menu offers 2, 3 and 4 Players up to this in place of its Player row where there's room (`useRoomForParty`); anywhere else the menu is as without it, and a saved 3 or 4 Players reads as 2. Three or more is a `'party'` round. Past 4 only with `passAndPlay`: a game whose players share the screen at once reads more as 4. |
+| `passAndPlay?` | Its players take turns on one device, handing it round, rather than sharing the screen at once (0.30.0+). Nobody needs a part of the screen: the loadout keeps one person's layout whatever the count, with a seat button for each person under player 1's own row in their footer (their profile and color, each menu marking the others' taken; no Ready or controls of their own) and player 1's Ready starting the round. The opponent menu offers 2 Players up to `maxPlayers`, as many as 8, on any screen, needing no room. Two people are a `'twoPlayer'` round, three or more a `'party'`, whose seats `useActiveRound(game, defaults, 'table')` gives as `TableSeat`s; `useLoadout` is handed them too (a method, so a game for up to four keeps a hook typed for `PartySeat`s), and How to Play's `GameGuideContext` gets no `partySeats` for it. People only: `partyCpus` isn't read, and neither are `sideBySideWhenWide` and `sideBySideAtComputer`. Seats 5 to 8 start on colors worked out from seats 1 to 4's (each the colorful swatch furthest from the seats before it). |
 | `partyCpus?` | A round can have more CPUs than seat 2's, up to `maxPlayers` riders in all, on any device: one person against two or three, or CPUs beside two or three people, all at the game's own `cpuDifficulty`. People have the first seats and CPUs the rest (the active round's `cpuSeats`), and the loadout is laid out for the people alone. Player 1's opponent menu then asks for players, CPUs and the CPUs' level, a row each opening its choices. The CPUs' colors are worked out from the people's, in every game of a pack where any sets this: a CPU keeps its seat's (`seatColors`, `partySeatColors`) unless it's too near a person's, and there's no Color row to pick one in. Only read with `maxPlayers`. Unset, a party is all people. |
 | no `'cpu'` in `seatTwo` | A game with no CPU, such as `['nobody', 'person']`. Seat 2's saved choice is the whole pack's and starts on the CPU, so `seatTwoFor` reads a choice a game doesn't offer as the CPU where it has one, and as its first choice where it has none: a fresh install opens this game's loadout on that choice, its How to Play describes it, and `useActiveRound` falls back to it. The saved choice only changes when player 1 picks another. |
 | no `useLoadout` | Nothing to set up first: Home opens its play screen straight away, after its How to Play the first time (where that isn't over its board), and a link to its loadout plays it. Its rule variants go in its play screen's Settings: `<SettingsDialog>` takes `children`. |
@@ -257,7 +263,7 @@ actions and defaults are exported for a pack's own code and its tests.
 | `seatColors` | Each seat's remembered color: `createSeatColorsReducer(seatColors, partySeatColors?)`, starting from `defaultSeatColorsState(seatColors)` (each guest seat on its own seat color, the CPU on seat 2's, no profile picks). A pack with `partyCpus` doesn't read the CPU's. `seatColorsActions`: `setLastGuestColor({ seat, color })`, `setLastCpuColor(color)` and `setProfileColor({ profile, color })`, a profile's pick in this pack (null, or the profile's own color, drops it). |
 | `appSettings` | Settings for the whole pack (`AppSettings`): `deferBottomEdgeGestures`, Edge Guard's switch, false in `DEFAULT_APP_SETTINGS` (a fresh install starts it on in a pack with `edgeGuardDefault`). `appSettingsReducer`, and `appSettingsActions.initialize(patch)`, which merges. Read and written with `useAppSettings`. |
 | `opponent` | Who sits in seat 2 for the whole pack (`OpponentState`: `seatTwo`), the CPU in `DEFAULT_OPPONENT`. `opponentReducer`, and `opponentActions`: `setSeatTwo(seatTwo)` and `initialize(state)`. Read and written with `useOpponent`. A person in seat 2 lasts until the app closes (0.29.0+): a launch that finds one opens on the CPU, as a fresh install does; the CPU and Solo are kept. |
-| `party` | Only in a pack with a game that sets `maxPlayers`: how many people and CPUs player 1 last picked (`PartyState`: `players` (`PlayerCount`, 2 to 4), `cpusAlone`, `cpusTogether`), `{ players: 2, cpusAlone: 1, cpusTogether: 0 }` in `DEFAULT_PARTY`. `partyReducer`, and `partyActions`: `setPlayers(players)`, `setCpusAlone(count)`, `setCpusTogether(count)` and `initialize(state)`. Read and written with `useParty`. |
+| `party` | Only in a pack with a game that sets `maxPlayers`: how many people and CPUs player 1 last picked (`PartyState`: `players` (`PlayerCount`, 2 to 8, past 4 only in a `passAndPlay` game), `cpusAlone`, `cpusTogether`), `{ players: 2, cpusAlone: 1, cpusTogether: 0 }` in `DEFAULT_PARTY`. `partyReducer`, and `partyActions`: `setPlayers(players)`, `setCpusAlone(count)`, `setCpusTogether(count)` and `initialize(state)`. Read and written with `useParty`. |
 | `liveplay` | This round, never saved (`LiveplaySliceState`): `activelyPlaying` (false) and `activeRound` (null until a loadout commits one; `ActiveRound`: `game`, `mode`, `settings`, and a party's `seats` and `cpuSeats`). `liveplayReducer`, and `liveplayActions`: `setActivelyPlaying(on)`, `setActiveRound(round)` and `initialize(state)`. A play screen sets `activelyPlaying` while a round is live and unpaused, and back to false as it unmounts: Edge Guard, when the player has turned it on, only guards while it's true. |
 | `lastActiveGame` | Only in a pack with a `resumable` game: the play screen a cold launch resumes. Not exported. |
 
@@ -316,7 +322,8 @@ actions and defaults are exported for a pack's own code and its tests.
   loadout committed, with its settings over `defaults`, or with none (a direct link, a web reload, a
   game with no loadout) `defaults` and the mode a fresh install's seat 2 makes in this game. A game that
   sets `maxPlayers` passes `true` after `defaults`: its `mode` can then be `'party'`, with the round's
-  `seats` and `cpuSeats`.
+  `seats` and `cpuSeats`. A `passAndPlay` game passes `'table'` instead: its `seats` are `TableSeat`s, up to 8,
+  and it has no CPUs.
 - `useOpponent()`: `{ seatTwo, setSeatTwo }`, seat 2's saved choice for the whole pack.
 - `useParty()`: `{ players, cpusAlone, cpusTogether, setPlayers, setCpusAlone, setCpusTogether }`, how many
   people player 1 last picked and how many CPUs, counted apart for one person and for more
@@ -326,7 +333,7 @@ actions and defaults are exported for a pack's own code and its tests.
   riders }`.
 - `usePartySeatColors(seats, cpuSeats?)`: `{ colors, handleColorChange }`, every seat's color (a profile's pick, or
   the seat's guest color, each later seat moved off the earlier ones, and then the CPUs', worked out from
-  those), for drawing seats 3 and 4.
+  those), for drawing seats 3 and on (up to 8 in a `passAndPlay` game).
   `handleColorChange(seat, color)` changes theirs; seats 1's and 2's are `useSeatColors`' to change.
 - `colorDistance(a, b)`: how far apart two colors look, from 0 (the same) to about 1 (black and white),
   in OKLab; `Infinity` for a color it can't read. Under about 0.15 two riders look alike on a board.
@@ -351,7 +358,7 @@ actions and defaults are exported for a pack's own code and its tests.
 - `roundModeFor(seatTwo)`: `'cpu'` is `'vsCpu'`, `'person'` `'twoPlayer'` and `'nobody'` `'solo'`.
   `humanSeatsFor(mode)`: the seats that press Ready, `[1, 2]` in 2 Player and `[1]` otherwise (a party's are
   its own people, `useSeating`'s `humanSeats`); `partySeatsFor(players)`: the seats of a party of that many.
-  Types: `Seat` is 1 or 2, `PartySeat` 1 to 4, `CpuSeat` 2 to 4, `PlayerCount` 2 to 4, and `RoundMode` a
+  Types: `Seat` is 1 or 2, `PartySeat` 1 to 4, `TableSeat` 1 to 8 (a party's seats or a `passAndPlay` game's), `CpuSeat` 2 to 4, `PlayerCount` 2 to 8 (past 4 only in a `passAndPlay` game), and `RoundMode` a
   `TwoSeatRoundMode` (`'vsCpu'`, `'twoPlayer'`, `'solo'`) or `'party'`.
   `seatTwoFor(saved, choices)`: seat 2's saved choice as one game reads it (see `GameDefinition`).
 - `SettingsDialog` (`SettingsDialogProps`): `visible`, `onDismiss`, `onShowHowToPlay` (optional: shows

@@ -19,24 +19,28 @@ export function colorDistance(a: string, b: string): number {
 // Nearer than this, two riders read as the same color on a board: Red and Coral are 0.05 apart, Emerald and
 // Lime 0.09, Red and Amber 0.18, Blue and Red 0.36.
 export const CPU_COLOR_GAP = 0.15
+// The seats a CPU can sit in end at 4 (CpuSeat).
+const MOST_CPU_SEATS = 4
 // A swatch grayer than this (Brown, Taupe, Blue Grey) is never a CPU's: the boards' walls are gray.
 const MIN_CHROMA = 0.08
 
-// The colors of the CPUs after these people, up to seat 4, in seat order. `defaults` is every seat's own. A CPU
+// The colors of the CPUs after these people, in seat order (a CPU only ever sits up to seat 4). `defaults` is every seat's own. A CPU
 // keeps its seat's, so the red one is the same CPU from round to round, unless that's too near a person's: then
 // it takes the first of the others that's clear of everyone, or whichever swatch is furthest from them. It's
 // always worked out for every seat that's left, so a CPU's color doesn't change as others are added after it.
 export function cpuSeatColors(people: readonly string[], defaults: readonly string[]): string[] {
   const clearOf = (others: readonly string[]) => (color: string) => others.every((other) => colorDistance(color, other) >= CPU_COLOR_GAP)
   const taken = [...people]
-  const colors = defaults.slice(people.length).map((own) => {
+  // Only the seats a CPU can have, so seats 5 to 8 (pass and play's, people only) change none of their colors.
+  const cpuSeats = defaults.slice(0, MOST_CPU_SEATS)
+  const colors = cpuSeats.slice(people.length).map((own) => {
     if (!clearOf(taken)(own)) return undefined
     taken.push(own)
     return own
   })
   return colors.map((own) => {
     if (own) return own
-    const color = defaults.find(clearOf(taken)) ?? furthestSwatch(taken)
+    const color = cpuSeats.find(clearOf(taken)) ?? furthestSwatch(taken)
     taken.push(color)
     return color
   })
@@ -56,9 +60,30 @@ export function hasCpuColors(games: readonly Pick<PackGameDefinition, 'partyCpus
   return games.some(({ partyCpus }) => partyCpus)
 }
 
-// Every seat's own color, in seat order.
+// Every seat's own color, in seat order: the pack's for seats 1 to 4, then seats 5 to 8's, which a pass and play
+// game seats (GameDefinition.passAndPlay), worked out from those (laterSeatDefaults).
 export function seatDefaults({ seatColors, partySeatColors = DEFAULT_PARTY_SEAT_COLORS }: Pick<PackDefinition, 'seatColors' | 'partySeatColors'>): string[] {
-  return [seatColors[1], seatColors[2], partySeatColors[3], partySeatColors[4]]
+  const first = [seatColors[1], seatColors[2], partySeatColors[3], partySeatColors[4]]
+  return [...first, ...laterSeatDefaults(first)]
+}
+
+// How many seats there are past the first four.
+const LATER_SEATS = 4
+const laterSeatCache = new Map<string, string[]>()
+
+// Seats 5 to 8's own colors: each the swatch furthest from every seat's before it (not a gray, as for a CPU), so
+// the eight read as eight on a board. Eight from the 17 colorful swatches can't all keep CPU_COLOR_GAP apart: with
+// blue, red, green and yellow before them they're Magenta, Deep Purple, Amber and Cyan, Cyan 0.13 from Blue. From the pack's own colors for seats 1 to 4, never from whoever sits in them, so a seat's color
+// doesn't move as people come and go. Worked out once per pack.
+export function laterSeatDefaults(first: readonly string[]): string[] {
+  const key = first.join()
+  const cached = laterSeatCache.get(key)
+  if (cached) return cached
+  const taken = [...first]
+  for (let seat = 0; seat < LATER_SEATS; seat++) taken.push(furthestSwatch(taken))
+  const later = taken.slice(first.length)
+  laterSeatCache.set(key, later)
+  return later
 }
 
 // The color of the CPU in seat 2, or undefined in a pack whose CPU has one to pick (seatColors' lastCpuColor).

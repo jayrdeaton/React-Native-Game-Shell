@@ -62,6 +62,35 @@ it('keeps a game that takes none to the CPU it has', async () => {
   expect(await seating(TABLET, 'person', { players: 4, cpusTogether: 2 }, { maxPlayers: undefined, ...none })).toMatchObject({ mode: 'twoPlayer', playerCounts: undefined })
 })
 
+describe('a pass and play game (passAndPlay)', () => {
+  const passing = { maxPlayers: 8, passAndPlay: true, partyCpus: undefined, seatTwo: ['nobody', 'person'] } as const
+
+  it.each([
+    ['a phone', PHONE],
+    ['a tablet', TABLET]
+  ])('seats up to eight people on %s, needing no room', async (_name, window) => {
+    expect(await seating(window, 'person', { players: 6 }, passing)).toMatchObject({ mode: 'party', partySeats: [1, 2, 3, 4, 5, 6], humanSeats: [1, 2, 3, 4, 5, 6], cpuSeats: [], players: 6, playerCounts: [2, 3, 4, 5, 6, 7, 8] })
+    expect(await seating(window, 'person', { players: 8 }, passing)).toMatchObject({ humanSeats: [1, 2, 3, 4, 5, 6, 7, 8] })
+  })
+
+  it('plays two people as 2 Player, and one alone', async () => {
+    expect(await seating(PHONE, 'person', { players: 2 }, passing)).toMatchObject({ mode: 'twoPlayer', partySeats: undefined, humanSeats: [1, 2] })
+    expect(await seating(PHONE, 'nobody', { players: 5 }, passing)).toMatchObject({ mode: 'solo', humanSeats: [1] })
+  })
+
+  it('puts no CPUs beside its people, whatever the game says', async () => {
+    expect(await seating(TABLET, 'person', { players: 3, cpusTogether: 2 }, { ...passing, partyCpus: true })).toMatchObject({ humanSeats: [1, 2, 3], cpuSeats: [], cpus: 0, riders: 2 })
+  })
+
+  it('stops at its own most, and a saved count past it reads as 2', async () => {
+    expect(await seating(PHONE, 'person', { players: 6 }, { ...passing, maxPlayers: 5 })).toMatchObject({ players: 2, humanSeats: [1, 2], playerCounts: [2, 3, 4, 5] })
+  })
+})
+
+it('reads more than four as four where people share the screen at once', async () => {
+  expect(await seating(TABLET, 'person', { players: 4, cpusTogether: 0 }, { maxPlayers: 8, partyCpus: undefined })).toMatchObject({ humanSeats: [1, 2, 3, 4], playerCounts: [2, 3, 4] })
+})
+
 it('keeps its seats the same arrays until something changes', async () => {
   mockWindow = PHONE
   const pack = standInPack([standInGame('ride', { maxPlayers: 4, partyCpus: true, seatTwo: ['cpu', 'person'] })])
