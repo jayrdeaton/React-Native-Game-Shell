@@ -11,6 +11,7 @@ import opponent from './opponentSlice'
 import type { PartyState } from './partySlice'
 import { createProfileSelectionReducer } from './profileSelectionSlice'
 import { createSeatColorsReducer, DEFAULT_PARTY_SEAT_COLORS } from './seatColorsSlice'
+import type { TableState } from './tableSlice'
 
 // The store keys every pack has, whatever its games, built from the pack's own seat colors and
 // appearance (and Edge Guard's default). Each game adds its own keys beside these (see
@@ -54,6 +55,6 @@ export function createShellReducers({ seatColors, partySeatColors, appearance = 
 
 type ShellReducers = ReturnType<typeof createShellReducers>
 
-// Plus the one key only a pack with a resumable game mounts (see createPackStore.ts), so a pack
-// without one saves exactly what it did before resume existed.
-export type ShellState = { [K in keyof ShellReducers]: ReturnType<ShellReducers[K]> } & { lastActiveGame?: LastActiveGameState; party?: PartyState }
+// Plus the keys only some packs mount (see createPackStore.ts): resume's, a party's and the shell's pass and play
+// table, so a pack without them saves exactly what it did before they existed.
+export type ShellState = { [K in keyof ShellReducers]: ReturnType<ShellReducers[K]> } & { lastActiveGame?: LastActiveGameState; party?: PartyState; table?: TableState }

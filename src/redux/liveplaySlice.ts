@@ -1,6 +1,6 @@
 import { createSettingsSlice } from '@rific/core'
 
-import type { CpuSeat, RoundMode, TableSeat } from '../types'
+import type { CpuSeat, RoundMode, TableRoundSeat, TableSeat } from '../types'
 
 // The round a loadout committed: which game, how seat 2 was set up, and a snapshot of that game's
 // settings, so changing a setting mid-match only affects the next match. The game's play screen
@@ -13,6 +13,9 @@ export interface ActiveRound {
   // Absent in a round for one or two.
   seats?: readonly TableSeat[]
   cpuSeats?: readonly CpuSeat[]
+  // A pass and play round's table (GameDefinition.passAndPlay): who sat in each seat and in which color, in turn
+  // order, one seat for a game alone.
+  table?: readonly TableRoundSeat[]
 }
 
 // Transient per-round state, blacklisted from redux-persist in createPackStore.ts: none of it may

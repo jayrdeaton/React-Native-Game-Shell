@@ -21,7 +21,8 @@ jest.mock('expo-router', () => {
   const { useEffect } = require('react')
   return {
     router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
-    useFocusEffect: (effect: () => void) => useEffect(effect, [effect])
+    useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+    useIsFocused: () => true
   }
 })
 jest.mock('../components/GuideHost', () => ({ ...jest.requireActual('../components/GuideHost'), useGameGuide: () => ({ openFirstTime: jest.fn(), openFor: jest.fn(), openPack: jest.fn() }) }))

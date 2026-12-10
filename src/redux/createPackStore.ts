@@ -6,6 +6,7 @@ import type { PackDefinition, PackGameDefinition } from '../types'
 import lastActiveGame from './lastActiveGameSlice'
 import party from './partySlice'
 import { createShellReducers } from './shellState'
+import table from './tableSlice'
 
 export interface PackStoreConfig {
   // On web every Tastic app shares one origin (games.infinitetoken.com) and so one localStorage,
@@ -30,7 +31,12 @@ export interface PackStoreConfig {
 // What the store is built from: the pack's games (each mounts its own keys, GameDefinition.reducers,
 // and whether one is resumable decides the resume key), the pack's own keys (PackDefinition.reducers),
 // and the seat colors, appearance and Edge Guard default the shell's own keys start from.
-export type PackStoreSource = Pick<PackDefinition, 'seatColors' | 'partySeatColors' | 'appearance' | 'seatTheme' | 'reducers' | 'edgeGuard' | 'edgeGuardDefault'> & { games: readonly Pick<PackGameDefinition, 'reducers' | 'resumable' | 'maxPlayers'>[] }
+export type PackStoreSource = Pick<PackDefinition, 'seatColors' | 'partySeatColors' | 'appearance' | 'seatTheme' | 'reducers' | 'edgeGuard' | 'edgeGuardDefault' | 'useTable'> & { games: readonly Pick<PackGameDefinition, 'reducers' | 'resumable' | 'maxPlayers' | 'passAndPlay'>[] }
+
+// Whether the shell keeps a pass and play table for this pack: it has a pass and play game, and no table of its own.
+export function hasShellTable(pack: Pick<PackStoreSource, 'games' | 'useTable'>): boolean {
+  return !pack.useTable && pack.games.some((game) => game.passAndPlay)
+}
 
 // The pack's one Redux store, persisted with redux-persist: the shell's keys (shellState.ts), the
 // pack's own, and every game's own.
@@ -41,7 +47,9 @@ export function createPackStore(pack: PackStoreSource, { keyPrefix, migrate, bla
   // Which play screen the player was last on, for a cold launch to resume (GameDefinition.resumable).
   // Only in a pack with a resumable game, so a pack without one saves exactly what it did before.
   const resumeReducers: Record<string, Reducer> = pack.games.some((game) => game.resumable) ? { lastActiveGame } : {}
-  const rootReducer = combineReducers({ ...createShellReducers(pack, partyEnabled), ...partyReducers, ...resumeReducers, ...pack.reducers, ...gameReducers })
+  // A pass and play table's seats (redux/tableSlice.ts), where the pack keeps none of its own.
+  const tableReducers: Record<string, Reducer> = hasShellTable(pack) ? { table } : {}
+  const rootReducer = combineReducers({ ...createShellReducers(pack, partyEnabled), ...partyReducers, ...resumeReducers, ...tableReducers, ...pack.reducers, ...gameReducers })
 
   const persistedReducer = persistReducer(
     {

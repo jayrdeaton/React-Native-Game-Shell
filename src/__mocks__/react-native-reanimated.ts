@@ -2,6 +2,13 @@
 const RN = require('react-native')
 const passthrough = (value: unknown) => value
 const passthroughLast = (...values: unknown[]) => values[values.length - 1]
+// A layout animation preset (FadeIn, ZoomIn, ...): every modifier hands back the same builder, so a chain like
+// `ZoomIn.duration(200).easing(...)` still ends on one. Nothing animates.
+function layoutAnimation(): Record<string, unknown> {
+  const builder: Record<string, unknown> = {}
+  for (const modifier of ['duration', 'delay', 'easing', 'springify', 'damping', 'stiffness', 'withInitialValues', 'withCallback', 'reduceMotion']) builder[modifier] = () => builder
+  return builder
+}
 
 const Animated = {
   View: RN.View,
@@ -41,9 +48,13 @@ const Animated = {
     EXTEND: 'extend',
     IDENTITY: 'identity'
   },
-  FadeIn: { duration: () => ({}) },
-  FadeOut: { duration: () => ({}) },
-  Layout: { duration: () => ({}) },
+  FadeIn: layoutAnimation(),
+  FadeOut: layoutAnimation(),
+  ZoomIn: layoutAnimation(),
+  ZoomOut: layoutAnimation(),
+  Layout: layoutAnimation(),
+  LayoutAnimationConfig: ({ children }: { children: unknown }) => children,
+  useReducedMotion: jest.fn(() => false),
   default: {
     View: RN.View,
     Text: RN.Text,

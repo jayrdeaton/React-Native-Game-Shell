@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react-native'
 import type { ReactNode } from 'react'
-import { Platform } from 'react-native'
+import { Platform, StyleSheet } from 'react-native'
 
 import type { OpponentPickerProps } from '../components/OpponentPicker'
 import { opponentActions } from '../redux/opponentSlice'
@@ -12,14 +12,20 @@ import type { PlayerCount, SeatTwo } from '../types'
 // How the loadout seats its panels (@tastic/core 0.15's window-shape rule): 2 Player face to face in
 // any window unless the game seats players side by side at a computer (sideBySideAtComputer) or in a
 // wide window (sideBySideWhenWide), and one person's row following the window. The real
-// LoadoutScreen; the window, the platform and core's touch-first reading are stand-ins, and
-// useDualZoneLayout records the seat mode it's handed.
+// LoadoutScreen; the window, the platform and core's touch-first reading are stand-ins,
+// useDualZoneLayout records the window shape it's handed (and can be made to lag, as the real one does
+// for a fade), and DualZoneLayout records the layout it's asked to draw.
 
 const PORTRAIT = { width: 402, height: 874 }
 const LANDSCAPE = { width: 1376, height: 1032 }
 let mockWindow = PORTRAIT
 let mockTouchPrimary = true
 const mockDualZone = jest.fn()
+const mockDualZoneLayout = jest.fn()
+// Whether useDualZoneLayout keeps handing back the first layout it was given, as the real one does until its fade is
+// over, and that first layout.
+let mockLagging = false
+let mockLaggingLayout: object | null = null
 const mockFourZoneLayout = jest.fn()
 const mockOpponentPicker = jest.fn()
 const mockPlayerPanels = jest.fn()
@@ -33,7 +39,8 @@ jest.mock('expo-router', () => {
   const { useEffect } = require('react')
   return {
     router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
-    useFocusEffect: (effect: () => void) => useEffect(effect, [effect])
+    useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+    useIsFocused: () => true
   }
 })
 jest.mock('../components/GuideHost', () => ({ ...jest.requireActual('../components/GuideHost'), useGameGuide: () => ({ openFirstTime: jest.fn(), openFor: jest.fn(), openPack: jest.fn() }) }))
@@ -56,14 +63,18 @@ jest.mock('@tastic/split-screen', () => ({
   ...jest.requireActual('@tastic/split-screen'),
   useDualZoneLayout: (orientationMode: string, p1OnRight: boolean, resolved: boolean, upsideDown: boolean) => {
     mockDualZone({ orientationMode, p1OnRight, resolved, upsideDown })
-    return { panelLayout: { orientationMode, p1OnRight, upsideDown }, panelFadeStyle: {} }
+    const layout = { orientationMode, p1OnRight, upsideDown }
+    return { panelLayout: mockLagging ? (mockLaggingLayout ??= layout) : layout, panelFadeStyle: {} }
   },
-  DualZoneLayout: ({ p1, p2 }: { p1: ReactNode; p2: ReactNode }) => (
-    <>
-      {p1}
-      {p2}
-    </>
-  ),
+  DualZoneLayout: (props: { p1: ReactNode; p2: ReactNode }) => {
+    mockDualZoneLayout(props)
+    return (
+      <>
+        {props.p1}
+        {props.p2}
+      </>
+    )
+  },
   FourZoneLayout: (props: FourZoneProps) => {
     mockFourZoneLayout(props)
     return (
@@ -85,15 +96,24 @@ jest.mock('../components/OpponentPicker', () => ({
 }))
 jest.mock('@tastic/core', () => ({ ...jest.requireActual('@tastic/core'), useIsTouchPrimaryDevice: () => mockTouchPrimary }))
 
-async function seatModeFor(game: LoadoutGame, seatTwo: SeatTwo, window: typeof PORTRAIT) {
+async function renderLoadout(game: LoadoutGame, seatTwo: SeatTwo, window: typeof PORTRAIT) {
   mockWindow = window
   mockDualZone.mockClear()
+  mockDualZoneLayout.mockClear()
   const pack = standInPack([game])
   const store = standInStore(pack)
   store.dispatch(opponentActions.setSeatTwo(seatTwo))
   await render(<LoadoutScreen game={game} />, { wrapper: shellWrapper(pack, store) as (props: { children: ReactNode }) => ReactNode })
-  return mockDualZone.mock.lastCall![0]
+  return store
 }
+
+// The layout 2 Player's halves are drawn in, or, with one person, the window's shape their row follows.
+async function seatModeFor(game: LoadoutGame, seatTwo: SeatTwo, window: typeof PORTRAIT) {
+  await renderLoadout(game, seatTwo, window)
+  return mockDualZoneLayout.mock.lastCall?.[0].panelLayout ?? mockDualZone.mock.lastCall![0]
+}
+
+const flatStyle = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style)
 
 const partyGame = standInGame('party', { maxPlayers: 4, seatTwo: ['cpu', 'person'] }) as LoadoutGame
 
@@ -122,6 +142,8 @@ describe("the loadout's seats", () => {
   afterEach(() => {
     mockWindow = PORTRAIT
     mockTouchPrimary = true
+    mockLagging = false
+    mockLaggingLayout = null
     jest.restoreAllMocks()
   })
 
@@ -132,7 +154,7 @@ describe("the loadout's seats", () => {
 
   it('sits two players side by side at a computer, in a tall window too, where the game asks', async () => {
     onWeb(false)
-    expect(await seatModeFor(atComputerGame, 'person', PORTRAIT)).toEqual({ orientationMode: 'sideBySide', p1OnRight: false, resolved: true, upsideDown: false })
+    expect(await seatModeFor(atComputerGame, 'person', PORTRAIT)).toEqual({ orientationMode: 'sideBySide', p1OnRight: false, upsideDown: false })
     expect((await seatModeFor(atComputerGame, 'person', LANDSCAPE)).orientationMode).toBe('sideBySide')
     // A game that doesn't ask keeps its own rule at a computer.
     expect((await seatModeFor(faceToFaceGame, 'person', LANDSCAPE)).orientationMode).toBe('faceToFace')
@@ -156,12 +178,57 @@ describe("the loadout's seats", () => {
 
   it('keeps two players face to face in a wide window unless the game seats them side by side there', async () => {
     expect((await seatModeFor(faceToFaceGame, 'person', LANDSCAPE)).orientationMode).toBe('faceToFace')
-    expect(await seatModeFor(sideBySideGame, 'person', LANDSCAPE)).toEqual({ orientationMode: 'sideBySide', p1OnRight: false, resolved: true, upsideDown: false })
+    expect(await seatModeFor(sideBySideGame, 'person', LANDSCAPE)).toEqual({ orientationMode: 'sideBySide', p1OnRight: false, upsideDown: false })
   })
 
   it("follows the window with one person, whatever the game's two-player seating", async () => {
     expect((await seatModeFor(faceToFaceGame, 'cpu', LANDSCAPE)).orientationMode).toBe('sideBySide')
     expect((await seatModeFor(faceToFaceGame, 'cpu', PORTRAIT)).orientationMode).toBe('faceToFace')
+  })
+
+  // The layout hook lags a fade behind what it's handed, for a window changing shape. Handed the seating, it
+  // showed 2 Player at a computer face to face for a moment before side by side.
+  it('lands on the new seating at once when someone joins or leaves, the layout hook only ever handed the window', async () => {
+    onWeb(false)
+    mockLagging = true
+    const store = await renderLoadout(atComputerGame, 'cpu', PORTRAIT)
+
+    await act(() => store.dispatch(opponentActions.setSeatTwo('person')))
+    expect(mockDualZoneLayout.mock.calls.map(([props]) => props.panelLayout.orientationMode)).toEqual(expect.arrayContaining(['sideBySide']))
+    expect(mockDualZoneLayout.mock.calls.every(([props]) => props.panelLayout.orientationMode === 'sideBySide')).toBe(true)
+
+    await act(() => store.dispatch(opponentActions.setSeatTwo('cpu')))
+    expect(mockDualZone.mock.calls.every(([args]) => args.orientationMode === 'faceToFace')).toBe(true)
+  })
+
+  it("fades 2 Player's halves across a change of window only where their seating follows the window", async () => {
+    await seatModeFor(sideBySideGame, 'person', LANDSCAPE)
+    expect(mockDualZoneLayout.mock.lastCall![0].panelFadeStyle).toEqual({})
+    await seatModeFor(faceToFaceGame, 'person', LANDSCAPE)
+    expect(mockDualZoneLayout.mock.lastCall![0].panelFadeStyle).toBeUndefined()
+
+    onWeb(false)
+    await seatModeFor(atComputerGame, 'person', LANDSCAPE)
+    expect(mockDualZoneLayout.mock.lastCall![0].panelFadeStyle).toBeUndefined()
+  })
+
+  // DualZoneLayout keeps the halves a fixed 180pt apart: in a 594pt window at a computer player 1's buttons
+  // and Ready ran off the left edge, player 2's off the right.
+  it("lets player 1's half narrow side by side, their seat and opponent buttons wrapping, and nowhere else", async () => {
+    onWeb(false)
+    await renderLoadout(atComputerGame, 'person', PORTRAIT)
+    expect(flatStyle('seat-one')).toEqual(expect.objectContaining({ flexShrink: 1 }))
+    expect(flatStyle('seat-one-buttons')).toEqual(expect.objectContaining({ flexWrap: 'wrap', justifyContent: 'center' }))
+
+    jest.restoreAllMocks()
+    mockTouchPrimary = true
+    await renderLoadout(atComputerGame, 'person', PORTRAIT)
+    expect(flatStyle('seat-one').flexShrink).toBeUndefined()
+    expect(flatStyle('seat-one-buttons').flexWrap).toBeUndefined()
+
+    await renderLoadout(atComputerGame, 'cpu', LANDSCAPE)
+    expect(flatStyle('seat-one').flexShrink).toBeUndefined()
+    expect(flatStyle('seat-one-buttons').flexWrap).toBeUndefined()
   })
 
   it('uses the four-quarter layout for an opted-in four-player game when the window is large enough', async () => {
@@ -282,53 +349,6 @@ describe("the loadout's seats", () => {
       expect(store.getState().party!.cpusTogether).toBe(2)
       await ready()
       expect(store.getState().liveplay.activeRound).toMatchObject({ mode: 'twoPlayer' })
-    })
-  })
-
-  describe('in a pass and play game (passAndPlay)', () => {
-    const passGame = standInGame('pass', { maxPlayers: 8, passAndPlay: true, seatTwo: ['nobody', 'person'] }) as LoadoutGame
-    type Panel = { caption: string; color: string; takenColors?: string[]; showReadyButton?: boolean; onToggleReady?: () => void; host: unknown }
-    const panels = () => mockPlayerPanels.mock.calls.map(([props]) => props as Panel)
-    const lastPanel = (seat: number) => panels().findLast((panel) => panel.caption === `Player ${seat}`)!
-
-    it.each([
-      ['a phone', PORTRAIT],
-      ['a tablet', LANDSCAPE]
-    ])("keeps one person's layout for eight people on %s, a seat button each in player 1's footer", async (_name, window) => {
-      await partyLoadoutFor(window, 8, 0, passGame)
-
-      expect(mockFourZoneLayout).not.toHaveBeenCalled()
-      expect(screen.getByTestId('loadout-footer')).toBeTruthy()
-      // One person's header, the game's name beside Back, not a band shared between players
-      expect(screen.getByText('Game pass')).toBeTruthy()
-      expect(new Set(panels().map(({ caption }) => caption))).toEqual(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seat) => `Player ${seat}`)))
-      for (const seat of [1, 2, 3, 4, 5, 6, 7, 8]) expect(lastPanel(seat)).toMatchObject({ showReadyButton: false, host: lastPanel(1).host })
-      expect(mockOpponentPicker.mock.lastCall![0]).toMatchObject({ playerCounts: [2, 3, 4, 5, 6, 7, 8], players: 8 })
-    })
-
-    it("marks every other seat's color taken in each menu, eight colors apart", async () => {
-      await partyLoadoutFor(PORTRAIT, 8, 0, passGame)
-
-      const seats = [1, 2, 3, 4, 5, 6, 7, 8]
-      for (const seat of seats.slice(2)) expect(lastPanel(seat).takenColors).toHaveLength(7)
-      expect(new Set(seats.slice(2).map((seat) => lastPanel(seat).color)).size).toBe(6)
-    })
-
-    it("starts the round from player 1's Ready alone, with everyone's seats", async () => {
-      const store = await partyLoadoutFor(PORTRAIT, 5, 0, passGame)
-      expect(mockReadyButtons).toHaveBeenCalled()
-      await act(async () => (mockReadyButtons.mock.lastCall![0] as { onToggleReady: () => void }).onToggleReady())
-
-      expect(store.getState().liveplay.activeRound).toEqual({ game: 'pass', mode: 'party', settings: { speed: 'normal' }, seats: [1, 2, 3, 4, 5] })
-    })
-
-    it("seats two people in one person's layout too, not face to face", async () => {
-      const store = await partyLoadoutFor(PORTRAIT, 2, 0, passGame)
-
-      expect(screen.getByTestId('loadout-footer')).toBeTruthy()
-      expect(new Set(panels().map(({ caption }) => caption))).toEqual(new Set(['Player 1', 'Player 2']))
-      await act(async () => (mockReadyButtons.mock.lastCall![0] as { onToggleReady: () => void }).onToggleReady())
-      expect(store.getState().liveplay.activeRound).toEqual({ game: 'pass', mode: 'twoPlayer', settings: { speed: 'normal' } })
     })
   })
 

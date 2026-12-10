@@ -67,6 +67,65 @@ export function partySeatsFor(players: PlayerCount): TableSeat[] {
   return ([1, 2, 3, 4, 5, 6, 7, 8] as const).slice(0, players)
 }
 
+// A seat at a pass and play game's table (GameDefinition.passAndPlay), as the table loadout draws it.
+export interface TableSeatEntry {
+  // The seat's own for as long as it's at the table, whatever its place (p1, p2 and so on in the shell's table).
+  id: string
+  // Who sits there: a profile's id, or null for the seat's guest. A profile the roster no longer has reads as the guest.
+  profileId: string | null
+  // The seat's color, as its button and the board draw it.
+  color: string
+}
+
+// Where a pass and play table's seats live and how they change (PackDefinition.useTable): the shell's own table
+// (redux/tableSlice.ts), or a pack's that keeps more about each seat than who sits there and their color.
+export interface TableSource {
+  // In turn order: one to eight.
+  seats: readonly TableSeatEntry[]
+  // The seat whose things the page shows, in a game where each player has their own (TableLoadout.perPlayer).
+  focusedId: string | null
+  // A seat at the end; nothing past eight.
+  add: () => void
+  // Never the last seat. Called once the table loadout has asked, where its game says something goes with the seat.
+  remove: (id: string) => void
+  // Every seat's id, in its new order.
+  reorder: (ids: readonly string[]) => void
+  focus: (id: string) => void
+  // Who sits in a seat: a profile, or null for the seat's guest.
+  seatProfile: (id: string, profileId: string | null) => void
+  setColor: (id: string, color: string) => void
+  // Wraps a seat's button, for a context of the pack's own around its menu (how its swatches are drawn).
+  wrapSeat?: (id: string, button: ReactNode) => ReactNode
+}
+
+// One seat of a pass and play round, as the table loadout committed it (ActiveRound.table): who sat there and in
+// which color, in turn order. `seat` is its place at the table.
+export interface TableRoundSeat {
+  seat: TableSeat
+  profileId: string | null
+  name: string
+  color: string
+}
+
+// A pass and play game's table, in its loadout (GameLoadout.table).
+export interface TableLoadout {
+  // Each player has their own things on the page (their settings, their packs), so the page shows one seat's at a
+  // time: the seats go first in the list, over the options, and a press on a seat that isn't shown shows it (the
+  // TableSource's focus), ringed; a press on the one shown opens its menu, and only it has a remove glyph. Unset,
+  // the options are the table's: the seats sit in the footer over Ready, every press opens that seat's menu and
+  // every seat has a remove glyph once there are two.
+  perPlayer?: boolean
+  // A seat's standing this session, on its button's corner (text) and read to a screen reader (spoken, after the
+  // seat's name), or null for none.
+  badge?: (id: string) => { text: string; spoken: string } | null
+  // While there's a session to clear: New session after the seats, asking first with this message.
+  newSession?: { message: string; onConfirm: () => void } | null
+  // What goes with a seat if it leaves (its standing), asked before it does, or null to let it go straight away.
+  removalMessage?: (id: string) => string | null
+  // The same for switching who sits in a seat (a new profile, or the guest), with the name of who would sit there.
+  switchMessage?: (id: string, nextName: string) => string | null
+}
+
 // What the loadout's match-options row is handed (see GameLoadout.options): the popover host it
 // shares with seat 1's panel, and the colors the row draws with.
 export interface LoadoutOptionsProps {
@@ -95,6 +154,9 @@ export interface LoadoutOptionsProps {
   // sits in a scroll view, which is the bounds every menu inside it keeps within (hud's
   // PopoverBoundsProvider), and stretches to its width, so the options can run full width.
   compact: boolean
+  // Whether the loadout is out of sight (another screen over it) or under its Settings sheet: nothing on it should
+  // move or play while it is.
+  covered: boolean
 }
 
 // The colors a seat's controls picker draws with: the loadout's tertiary accent, or the seat's own.
@@ -135,6 +197,16 @@ export interface GameLoadout {
   // game with no seat 2 (GameDefinition.seatTwo), or whose CPU has no levels: player 1's opponent
   // menu then offers one plain CPU.
   cpuDifficulty?: { value: string; options: MenuOption<string>[]; onChange: (value: string) => void }
+  // A pass and play game's table (GameDefinition.passAndPlay): what its seats show and ask. Unread in any other.
+  table?: TableLoadout
+  // On a pass and play table: what Ready does, in place of committing the round and opening the play screen, for a
+  // game that starts its rounds itself; and Ready dimmed and off (nothing to play yet).
+  onReady?: () => void
+  readyDisabled?: boolean
+  // On a pass and play table: under Ready in the footer (a text button of the game's own), and over the whole page
+  // (the game's own screens and dialogs, opened from its options).
+  footer?: ReactNode
+  overlays?: ReactNode
 }
 
 // The id a guest's stats are kept under where a pack keeps them (PackDefinition.guestStats): the one
@@ -233,12 +305,13 @@ export interface GameDefinition {
   // anything more as 4, since four corners are all a screen has.
   maxPlayers?: 3 | 4 | 5 | 6 | 7 | 8
   // Its players take turns on one device, handing it round, rather than sharing the screen at once (a
-  // turn-based game with a pass screen between turns). So nobody needs a part of the screen of their own:
-  // the loadout keeps one person's layout whatever the count, player 1's footer holding a seat button for
-  // everyone (their profile and color) and one Ready for the table, and the opponent menu offers 2 Players
-  // up to maxPlayers (as many as 8) on any screen, a phone's too (no useRoomForParty). Its rounds are people
-  // only: partyCpus isn't read, and the 2 Player options (sideBySideWhenWide, sideBySideAtComputer) aren't
-  // either. Players 5 to 8 start on colors worked out from the first four seats' (cpuColors.ts' seatDefaults).
+  // turn-based game with a pass screen between turns). Its loadout is the table (screens/TableLoadoutScreen.tsx):
+  // one to maxPlayers seats (as many as 8) on any screen, added from the header and taken away by a seat's remove
+  // glyph or a swipe, dragged into turn order, one Ready for everyone. There's no opponent menu: one seat is a
+  // game alone, and seatTwo isn't read. Its rounds are people only: partyCpus isn't read, and the 2 Player options
+  // (sideBySideWhenWide, sideBySideAtComputer) aren't either. The seats are the pack's (PackDefinition.useTable),
+  // or the shell's own table, whose seats past the first start on colors worked out from the first four seats'
+  // (cpuColors.ts' seatDefaults).
   passAndPlay?: boolean
   // A round can have more CPUs than seat 2's, up to maxPlayers riders in all, on any device: one person
   // against two or three, or CPUs beside two or three people, at the game's own cpuDifficulty (GameLoadout).
@@ -507,6 +580,10 @@ export interface PackDefinition {
   // profile got its own Edit Profile screen with the swatches on it, 2026-11-20.)
   // `open` is whether this picker's menu is open, and the size is its content's. Unset is hud's own placement.
   usePickerAlign?: PickerAlign
+  // A pass and play table of the pack's own (GameDefinition.passAndPlay), for a pack that keeps more about each
+  // seat than who sits there and their color (each player's own settings). A hook, called on every render of the
+  // screens that read the table. Unset, the shell keeps the table (redux/tableSlice.ts).
+  useTable?: () => TableSource
 }
 
 // What PackDefinition.usePickerAlign is: a hook, called on every render of the screen it serves.

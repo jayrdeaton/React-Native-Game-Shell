@@ -5,9 +5,11 @@ import { Provider } from 'react-redux'
 
 import { LastActiveGameProvider } from '../hooks/useLastActiveGame'
 import { PackProvider } from '../PackContext'
+import { hasShellTable } from '../redux/createPackStore'
 import lastActiveGame from '../redux/lastActiveGameSlice'
 import party from '../redux/partySlice'
 import { createShellReducers } from '../redux/shellState'
+import table from '../redux/tableSlice'
 import type { GameDefinition, GameLoadout, GuidelessGameDefinition, PackDefinition, PackGameDefinition } from '../types'
 
 // Stand-ins for the screens' tests: a game and a pack with every required field, which a test
@@ -65,7 +67,7 @@ export function standInPack(games: readonly PackGameDefinition[], overrides: Par
 export function standInStore(pack: PackDefinition, lastActiveGameId: string | null = null) {
   const partyEnabled = pack.games.some((game) => game.maxPlayers)
   return configureStore({
-    reducer: { ...createShellReducers(pack, partyEnabled), ...(partyEnabled ? { party } : {}), lastActiveGame, ...pack.reducers },
+    reducer: { ...createShellReducers(pack, partyEnabled), ...(partyEnabled ? { party } : {}), ...(hasShellTable(pack) ? { table } : {}), lastActiveGame, ...pack.reducers },
     preloadedState: { lastActiveGame: { gameId: lastActiveGameId } }
   })
 }

@@ -8,6 +8,7 @@ import { usePackGame } from '../PackContext'
 import { playHref } from '../routes'
 import type { PackGameDefinition } from '../types'
 import { type LoadoutGame, LoadoutScreen } from './LoadoutScreen'
+import { TableLoadoutScreen } from './TableLoadoutScreen'
 
 // The game routes, loadout/[game] and play/[game]: a game's loadout and its play screen, by id. An id
 // the pack doesn't have (a stale link, a web URL typed by hand) goes Home. The game id comes second,
@@ -21,6 +22,8 @@ export function LoadoutRoute() {
   if (!game) return <Redirect href='/' />
   // A game with nothing to set up has no loadout (GameDefinition.useLoadout): a link to one plays it.
   if (!hasLoadout(game)) return <Redirect href={playHref(game.id)} />
+  // A pass and play game's is its table.
+  if (game.passAndPlay) return <TableLoadoutScreen key={game.id} game={game} />
   return <LoadoutScreen key={game.id} game={game} />
 }
 

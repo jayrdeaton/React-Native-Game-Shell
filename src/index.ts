@@ -2,7 +2,7 @@
 // and store, and every screen, game and shared piece reads the pack through usePack().
 export { PackProvider, usePack, usePackGame } from './PackContext'
 export { RootLayout } from './RootLayout'
-export { type CpuSeat, type FeedbackSounds, type GameDefinition, type GameGuide, type GameGuideContext, type GameIconProps, type GameLoadout, type GamePreviewProps, type GameRulesProps, GUEST_PLAYER_ID, type GuidelessGameDefinition, type HeroTitleProps, type HomeTab, humanSeatsFor, type LoadoutOptionsProps, type PackDefinition, type PackGameDefinition, type PackGuide, type PackStatsReset, type PackStatsSectionsProps, type PackStatsTab, type PartySeat, partySeatsFor, type PickerAlign, type PlayerCount, type RoundMode, roundModeFor, type Seat, type SeatControlLook, type SeatTwo, seatTwoFor, type StackScreenOptions, type TableSeat, type TwoSeatRoundMode } from './types'
+export { type CpuSeat, type FeedbackSounds, type GameDefinition, type GameGuide, type GameGuideContext, type GameIconProps, type GameLoadout, type GamePreviewProps, type GameRulesProps, GUEST_PLAYER_ID, type GuidelessGameDefinition, type HeroTitleProps, type HomeTab, humanSeatsFor, type LoadoutOptionsProps, type PackDefinition, type PackGameDefinition, type PackGuide, type PackStatsReset, type PackStatsSectionsProps, type PackStatsTab, type PartySeat, partySeatsFor, type PickerAlign, type PlayerCount, type RoundMode, roundModeFor, type Seat, type SeatControlLook, type SeatTwo, seatTwoFor, type StackScreenOptions, type TableLoadout, type TableRoundSeat, type TableSeat, type TableSeatEntry, type TableSource, type TwoSeatRoundMode } from './types'
 
 // The screens behind an app's routes (src/app/ stays in the app: expo-router only reads routes there).
 export { EditProfileRoute } from './screens/EditProfileRoute'
@@ -14,7 +14,7 @@ export { ProfilesRoute } from './screens/ProfilesRoute'
 export { StatsScreen } from './screens/StatsScreen'
 
 // What a game's own screens use.
-export { useGameGuide } from './components/GuideHost'
+export { GuideHost, useGameGuide } from './components/GuideHost'
 export { imageGameIcon } from './components/imageGameIcon'
 export { MATCH_CHIPS_FADE_MS, MatchChips, type MatchChipsProps } from './components/MatchChips'
 export { SettingsDialog, type SettingsDialogProps } from './components/SettingsDialog'
@@ -32,6 +32,7 @@ export { ProfilesProvider, useProfiles } from './hooks/useProfiles'
 export { PARTY_MIN_WINDOW, useRoomForParty } from './hooks/useRoomForParty'
 export { useSeatColors } from './hooks/useSeatColors'
 export { type Seating, useSeating } from './hooks/useSeating'
+export { useTable } from './hooks/useTable'
 export { safeBack } from './navigation'
 
 // The store: the pack's one store, the shell's own keys, and what a game builds its keys from.
@@ -45,6 +46,7 @@ export { DEFAULT_PARTY, partyActions, default as partyReducer, type PartyState }
 export { defaultProfileSelectionState, profileSelectionActions, default as profileSelectionReducer, type ProfileSelectionState } from './redux/profileSelectionSlice'
 export { createSeatColorsReducer, DEFAULT_PARTY_SEAT_COLORS, defaultSeatColorsState, seatColorsActions, type SeatColorsState } from './redux/seatColorsSlice'
 export { createShellReducers, type ShellState } from './redux/shellState'
+export { MOST_TABLE_SEATS, tableActions, type TableState } from './redux/tableSlice'
 
 // A game's per-player settings and its stats and achievements (src/shared/ in the apps until now).
 export { createGameStats, type RecordResult } from './gameStats'

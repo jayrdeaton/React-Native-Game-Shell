@@ -5,6 +5,7 @@ import type { ShellState } from '../redux/shellState'
 import { type CpuSeat, humanSeatsFor, type PackGameDefinition, partySeatsFor, type PlayerCount, type RoundMode, roundModeFor, type SeatTwo, seatTwoFor, type TableSeat } from '../types'
 import { useParty } from './useParty'
 import { useRoomForParty } from './useRoomForParty'
+import { useTable } from './useTable'
 
 export interface Seating {
   // Seat 2 as this game reads it (seatTwoFor).
@@ -37,20 +38,30 @@ const clamp = (value: number, least: number, most: number) => Math.min(Math.max(
 // window take them. People past the second need the room (useRoomForParty), and CPUs none, since one or two
 // people play a round of four as they play one for two. Without the room, or past the most this game takes,
 // a saved 3 or 4 Players reads as 2, and there are only as many CPUs as there are seats left. A pass and play
-// game (GameDefinition.passAndPlay) needs no room, since its players take turns on one screen: it takes up to
-// its maxPlayers people anywhere, and no CPUs beside them.
+// game (GameDefinition.passAndPlay) is whoever sits at its table (useTable), up to its maxPlayers, on any screen:
+// one alone, two as 2 Player, more as a party, and never a CPU.
 export function useSeating(game: Pick<PackGameDefinition, 'seatTwo' | 'maxPlayers' | 'partyCpus' | 'passAndPlay'> | undefined): Seating {
   const savedSeatTwo = useSelector((state: ShellState) => state.opponent.seatTwo)
   const { players: savedPlayers, cpusAlone, cpusTogether } = useParty()
   const room = useRoomForParty()
+  const atTable = useTable().seats.length
   const choices = game?.seatTwo
   const passing = !!game?.passAndPlay
   const seats = passing ? (game?.maxPlayers ?? 2) : Math.min(game?.maxPlayers ?? 2, MOST_AT_ONCE)
   const partyCpus = !passing && !!game?.partyCpus
 
   return useMemo(() => {
+    if (passing) {
+      const people = clamp(atTable, 1, seats)
+      if (people > 2) {
+        const partySeats = partySeatsFor(people as PlayerCount)
+        return { seatTwo: 'person', mode: 'party', partySeats, cpuSeats: NO_CPUS, humanSeats: partySeats, playerCounts: undefined, players: people as PlayerCount, cpus: 0, riders: 2 }
+      }
+      const mode = people === 2 ? 'twoPlayer' : 'solo'
+      return { seatTwo: people === 2 ? 'person' : 'nobody', mode, partySeats: undefined, cpuSeats: NO_CPUS, humanSeats: humanSeatsFor(mode), playerCounts: undefined, players: 2, cpus: 0, riders: 2 }
+    }
     const seatTwo = seatTwoFor(savedSeatTwo, choices)
-    const most = room || passing ? seats : 2
+    const most = room ? seats : 2
     const players: PlayerCount = savedPlayers <= most ? savedPlayers : 2
     const playerCounts = most === 2 ? undefined : PLAYER_COUNTS.slice(0, most - 1)
     const alone = seatTwo === 'cpu'
@@ -65,5 +76,5 @@ export function useSeating(game: Pick<PackGameDefinition, 'seatTwo' | 'maxPlayer
     }
     const mode = roundModeFor(seatTwo)
     return { seatTwo, mode, partySeats: undefined, cpuSeats: NO_CPUS, humanSeats: humanSeatsFor(mode), playerCounts, players, cpus, riders }
-  }, [savedSeatTwo, choices, savedPlayers, cpusAlone, cpusTogether, room, passing, seats, partyCpus])
+  }, [savedSeatTwo, choices, savedPlayers, cpusAlone, cpusTogether, room, passing, seats, partyCpus, atTable])
 }

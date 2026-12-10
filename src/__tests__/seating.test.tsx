@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react-native'
 import { useSeating } from '../hooks/useSeating'
 import { opponentActions } from '../redux/opponentSlice'
 import { partyActions, type PartyState } from '../redux/partySlice'
+import { tableActions } from '../redux/tableSlice'
 import { shellWrapper, standInGame, standInPack, standInStore } from '../testUtils/pack'
 import type { PackGameDefinition, SeatTwo } from '../types'
 
@@ -63,27 +64,39 @@ it('keeps a game that takes none to the CPU it has', async () => {
 })
 
 describe('a pass and play game (passAndPlay)', () => {
-  const passing = { maxPlayers: 8, passAndPlay: true, partyCpus: undefined, seatTwo: ['nobody', 'person'] } as const
+  const passing = { maxPlayers: 8, passAndPlay: true, partyCpus: undefined, seatTwo: undefined } as const
+
+  // Whoever sits at the shell's table (useTable), however seat 2 and the party were last saved.
+  async function tableSeating(window: typeof PHONE, atTable: number, game: Partial<PackGameDefinition> = passing) {
+    mockWindow = window
+    const pack = standInPack([standInGame('pass', game)])
+    const store = standInStore(pack)
+    store.dispatch(opponentActions.setSeatTwo('cpu'))
+    store.dispatch(partyActions.initialize({ players: 2, cpusAlone: 3, cpusTogether: 2 }))
+    for (let seat = 1; seat < atTable; seat++) store.dispatch(tableActions.addSeat())
+    const { result } = await renderHook(() => useSeating(pack.games[0]), { wrapper: shellWrapper(pack, store) })
+    return result.current
+  }
 
   it.each([
     ['a phone', PHONE],
     ['a tablet', TABLET]
-  ])('seats up to eight people on %s, needing no room', async (_name, window) => {
-    expect(await seating(window, 'person', { players: 6 }, passing)).toMatchObject({ mode: 'party', partySeats: [1, 2, 3, 4, 5, 6], humanSeats: [1, 2, 3, 4, 5, 6], cpuSeats: [], players: 6, playerCounts: [2, 3, 4, 5, 6, 7, 8] })
-    expect(await seating(window, 'person', { players: 8 }, passing)).toMatchObject({ humanSeats: [1, 2, 3, 4, 5, 6, 7, 8] })
+  ])('seats everyone at its table on %s, up to eight, needing no room', async (_name, window) => {
+    expect(await tableSeating(window, 6)).toMatchObject({ mode: 'party', partySeats: [1, 2, 3, 4, 5, 6], humanSeats: [1, 2, 3, 4, 5, 6], cpuSeats: [], players: 6, playerCounts: undefined })
+    expect(await tableSeating(window, 8)).toMatchObject({ humanSeats: [1, 2, 3, 4, 5, 6, 7, 8] })
   })
 
   it('plays two people as 2 Player, and one alone', async () => {
-    expect(await seating(PHONE, 'person', { players: 2 }, passing)).toMatchObject({ mode: 'twoPlayer', partySeats: undefined, humanSeats: [1, 2] })
-    expect(await seating(PHONE, 'nobody', { players: 5 }, passing)).toMatchObject({ mode: 'solo', humanSeats: [1] })
+    expect(await tableSeating(PHONE, 2)).toMatchObject({ seatTwo: 'person', mode: 'twoPlayer', partySeats: undefined, humanSeats: [1, 2] })
+    expect(await tableSeating(PHONE, 1)).toMatchObject({ seatTwo: 'nobody', mode: 'solo', humanSeats: [1] })
   })
 
   it('puts no CPUs beside its people, whatever the game says', async () => {
-    expect(await seating(TABLET, 'person', { players: 3, cpusTogether: 2 }, { ...passing, partyCpus: true })).toMatchObject({ humanSeats: [1, 2, 3], cpuSeats: [], cpus: 0, riders: 2 })
+    expect(await tableSeating(TABLET, 3, { ...passing, partyCpus: true })).toMatchObject({ humanSeats: [1, 2, 3], cpuSeats: [], cpus: 0, riders: 2 })
   })
 
-  it('stops at its own most, and a saved count past it reads as 2', async () => {
-    expect(await seating(PHONE, 'person', { players: 6 }, { ...passing, maxPlayers: 5 })).toMatchObject({ players: 2, humanSeats: [1, 2], playerCounts: [2, 3, 4, 5] })
+  it('stops at its own most', async () => {
+    expect(await tableSeating(PHONE, 7, { ...passing, maxPlayers: 5 })).toMatchObject({ players: 5, humanSeats: [1, 2, 3, 4, 5] })
   })
 })
 
