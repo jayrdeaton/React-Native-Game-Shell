@@ -1,6 +1,12 @@
+import type { PopoverHost } from '@tastic/hud/chrome'
 import type { Profile } from '@tastic/profile'
+import { render } from '@testing-library/react-native'
+import { type StyleProp, StyleSheet, type ViewStyle } from 'react-native'
 
-import { applyOpponentSelection, getOpponentOptions, getOpponentValue, getRiderQuestions, getRidersLabel } from '../components/OpponentPicker'
+import { applyOpponentSelection, getOpponentOptions, getOpponentValue, getRiderQuestions, getRidersLabel, OpponentPicker } from '../components/OpponentPicker'
+
+// The button's own pickers are @tastic/profile's, drawn by its own tests.
+jest.mock('@tastic/profile', () => ({ ...jest.requireActual('@tastic/profile'), OptionPicker: () => null, QuestionPicker: () => null }))
 
 const LEVELS = [
   { value: 'easy', label: 'Drone', icon: 'emoticon-happy-outline' },
@@ -152,5 +158,21 @@ describe('the three questions', () => {
     [4, 0, '3 Players']
   ])('says who player 1 is up against, with %d players and %d CPUs', (people, cpus, label) => {
     expect(getRidersLabel({ people, cpus, cpuDifficulty: { value: 'normal', options: LEVELS, onChange: jest.fn() } })).toBe(label)
+  })
+})
+
+// Player 1's half in 2 Player side by side narrows in a narrow window, and the opponent button with it (the
+// loadout hands it a trigger style with a flexShrink: its label is then cut short).
+describe("the opponent button's own box", () => {
+  const host = { openId: null, toggle: jest.fn(), close: jest.fn() } as unknown as PopoverHost
+  const buttonStyle = async (triggerStyle?: object) => {
+    const { toJSON } = await render(<OpponentPicker idPrefix='p1' host={host} choices={['cpu', 'person']} players={2} seatTwo='person' onChange={jest.fn()} color='#f44336' swatches={[]} dark={false} triggerStyle={triggerStyle} />)
+    return StyleSheet.flatten((toJSON() as unknown as { props: { style: StyleProp<ViewStyle> } }).props.style)
+  }
+
+  it('gives way in its row where its trigger does, and keeps its width otherwise', async () => {
+    expect(await buttonStyle([{ borderRadius: 999 }, { flexShrink: 1 }])).toEqual(expect.objectContaining({ flexDirection: 'row', flexShrink: 1 }))
+    expect((await buttonStyle({ borderRadius: 999 })).flexShrink).toBeUndefined()
+    expect((await buttonStyle()).flexShrink).toBeUndefined()
   })
 })

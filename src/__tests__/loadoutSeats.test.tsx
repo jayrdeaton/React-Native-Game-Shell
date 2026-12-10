@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import type { ReactNode } from 'react'
 import { Platform, StyleSheet } from 'react-native'
 
@@ -229,6 +229,27 @@ describe("the loadout's seats", () => {
     await renderLoadout(atComputerGame, 'cpu', LANDSCAPE)
     expect(flatStyle('seat-one').flexShrink).toBeUndefined()
     expect(flatStyle('seat-one-buttons').flexWrap).toBeUndefined()
+  })
+
+  // Then, in a 469pt window, a party's longer label ("P2 + 1 CPU") pushed both halves off screen again: the half
+  // couldn't narrow past its widest button until it had a width of its own.
+  it("gives player 1's half side by side what the window leaves it, the opponent button giving way in it", async () => {
+    const NARROW = { width: 469, height: 806 }
+    const opponentTrigger = () => StyleSheet.flatten(mockOpponentPicker.mock.lastCall![0].triggerStyle) ?? {}
+    onWeb(false)
+    await renderLoadout(atComputerGame, 'person', NARROW)
+    // Before player 2's half has been measured: half of what the 180pt gap leaves, 4pt in from each edge.
+    expect(flatStyle('seat-one').maxWidth).toBe((469 - 8 - 180) / 2)
+    expect(flatStyle('seat-one-buttons').maxWidth).toBe('100%')
+    expect(opponentTrigger().flexShrink).toBe(1)
+    await fireEvent(screen.getByTestId('seat-two'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 150, height: 200 } } })
+    expect(flatStyle('seat-one').maxWidth).toBe(469 - 8 - 180 - 150)
+
+    // One person: no cap, and the opponent button keeps its width.
+    await renderLoadout(atComputerGame, 'cpu', NARROW)
+    expect(flatStyle('seat-one').maxWidth).toBeUndefined()
+    expect(opponentTrigger().flexShrink).toBeUndefined()
+    expect(screen.queryByTestId('seat-two')).toBeNull()
   })
 
   it('uses the four-quarter layout for an opted-in four-player game when the window is large enough', async () => {

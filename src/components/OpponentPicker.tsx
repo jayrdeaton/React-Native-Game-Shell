@@ -228,14 +228,21 @@ export function OpponentPicker({ idPrefix, host, choices, playerCounts, players,
   const align = useAlign(host.openId === pickerId, size.width, size.height)
   const icon = seatTwo === 'cpu' ? CPU_ICON : seatTwo === 'nobody' ? NOBODY_ICON : people > 2 || cpus > 0 ? PEOPLE_ICON : PERSON_ICON
   const menu = { id: pickerId, host, color: drawn, dark, icon, alignOverride: align, triggerStyle }
+  // A flexShrink in the trigger style lets the button give way in its row too (the trigger in it then narrows,
+  // its label cut short: PickerMenu's own `shrinks`), as player 1's half does side by side in a narrow window.
+  const flexShrink = StyleSheet.flatten(triggerStyle)?.flexShrink
 
-  return <View style={[styles.button, host.openId === pickerId && styles.buttonOpen]}>{asks ? <QuestionPicker {...menu} caption={seatTwo === 'nobody' ? 'Playing' : 'Against'} label={getRidersLabel(answers)} questions={questions} /> : <OptionPicker {...menu} colorSection={colorSection} caption='Opponent' options={options} value={getOpponentValue(seatTwo, cpuDifficulty, playerCounts && players, seatTwoProfile)} onChange={(next) => applyOpponentSelection(next, cpuDifficulty, onChange)} />}</View>
+  return <View style={[styles.button, !!flexShrink && { flexShrink }, host.openId === pickerId && styles.buttonOpen]}>{asks ? <QuestionPicker {...menu} caption={seatTwo === 'nobody' ? 'Playing' : 'Against'} label={getRidersLabel(answers)} questions={questions} /> : <OptionPicker {...menu} colorSection={colorSection} caption='Opponent' options={options} value={getOpponentValue(seatTwo, cpuDifficulty, playerCounts && players, seatTwoProfile)} onChange={(next) => applyOpponentSelection(next, cpuDifficulty, onChange)} />}</View>
 }
 
 const styles = StyleSheet.create({
-  // Its own column, so a row of seat buttons doesn't stretch the pill to the tallest of them.
+  // Its own row, the pill at its top, so a row of seat buttons doesn't stretch the pill to the tallest of them.
+  // A row rather than a column, so a trigger given a flexShrink can narrow in it (PickerMenu shrinks its
+  // anchor in its host's row).
   button: {
-    alignItems: 'center'
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    justifyContent: 'center'
   },
   // A popover escaping this button needs the button itself elevated to paint above a later sibling.
   buttonOpen: {

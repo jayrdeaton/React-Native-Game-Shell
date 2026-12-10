@@ -6,7 +6,7 @@ import type { Profile } from '@tastic/profile'
 import { DualZoneLayout, FourZoneLayout, needsSharedNeutralZone, useDualZoneLayout } from '@tastic/split-screen'
 import { router, useFocusEffect, useIsFocused } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
+import { type LayoutChangeEvent, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native'
 import { Text } from 'react-native-paper'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -56,6 +56,10 @@ const HEADER_TITLE_LEFT = 64
 const HEADER_TITLE_RIGHT = 60
 // The loadout's own side padding, inside which everything but the one-person list's scroll view sits.
 const FRAME_PADDING = 16
+// 2 Player side by side: @tastic/split-screen's DualZoneLayout keeps the two halves this far apart (its
+// playersRow's gap), and a half that has to narrow stays at least this far in from the window's edge.
+const SIDE_BY_SIDE_GAP = 180
+const SIDE_BY_SIDE_EDGE = 4
 
 // A game that has a loadout (GameDefinition.useLoadout): the loadout route sends any other straight
 // to its play screen, and a pass and play game's to its table (TableLoadoutScreen).
@@ -205,6 +209,25 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   const readySurface = pack.Backdrop ? themeColors.surface : undefined
 
   const isPortrait = panelLayout.orientationMode === 'faceToFace'
+  // 2 Player side by side: player 1's half gives up width where the window is narrow (a browser window at a
+  // computer, the halves a fixed gap apart), their seat button and opponent button wrapping onto two lines
+  // and the opponent button's label cut short with an ellipsis, so both halves stay on screen (Jay,
+  // 2026-12-10: in a 594pt window player 1's buttons and Ready ran off the left edge and player 2's off the
+  // right; then in a 469pt one with a party's longer label, "P2 + 1 CPU").
+  const sideBySideTwo = shared && !crowd && !isPortrait
+  // The most player 1's half may take side by side: the window less the gap and player 2's half, a few points
+  // in from each edge. Player 2's half is measured (its buttons are stacked already and never narrow); until it
+  // has been, the first time, it's taken as half of what the gap leaves. Without a width of its own the half
+  // couldn't narrow past its widest button, which a cut-short label never is: the row of halves is as wide as
+  // what's in it can get.
+  const { width: windowWidth } = useWindowDimensions()
+  const [p2HalfWidth, setP2HalfWidth] = useState<number | null>(null)
+  const handleP2HalfLayout = useCallback((event: LayoutChangeEvent) => setP2HalfWidth(event.nativeEvent.layout.width), [])
+  const halvesRoom = windowWidth - 2 * SIDE_BY_SIDE_EDGE - SIDE_BY_SIDE_GAP
+  const p1HalfMax = sideBySideTwo ? Math.max(0, halvesRoom - (p2HalfWidth ?? halvesRoom / 2)) : undefined
+  // The opponent button gives way in player 1's half (a flexShrink in its trigger style: OpponentPicker and
+  // @tastic/profile's PickerMenu), its label cut short where the half is narrower than it.
+  const opponentTriggerStyle = useMemo(() => (sideBySideTwo ? [triggerStyle, styles.givesWay] : triggerStyle), [sideBySideTwo, triggerStyle])
   // See @tastic/split-screen's needsSharedNeutralZone: whether back/settings/randomize/reset fold
   // into one band between the two players instead of sitting in the corners. Only where people share the
   // screen.
@@ -255,7 +278,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   // menu is only for taking the seat back (Jay, the same day: "when its already in two player mode, I don't
   // think that the profiles need listed"). A party's 2, 3 and 4 Players rows stay as they are.
   const opponentRoster = useMemo(() => (playerCounts || riders > 2 || seatTwo === 'person' ? undefined : { profiles, takenId: lastSelected[1], guestLabel: pack.nullLabel }), [playerCounts, riders, seatTwo, profiles, lastSelected, pack.nullLabel])
-  const opponentPicker = game.seatTwo && <OpponentPicker key={`opponent-${layoutKey}`} idPrefix='p1' host={controlsHost} choices={game.seatTwo} playerCounts={playerCounts} players={players} riders={riders} people={people} cpus={cpus} seatTwo={seatTwo} onChange={changeOpponent} cpuDifficulty={loadout.cpuDifficulty} roster={opponentRoster} profileId={lastSelected[2]} color={p2Color} onColorChange={cpuColors ? undefined : handleP2ColorChange} swatches={defaultColors} takenColor={p1Color} allowSwapTaken={!shared} dark={dark} previewValue={seatPreview} triggerStyle={triggerStyle} usePickerAlign={seatPickerAlign} />
+  const opponentPicker = game.seatTwo && <OpponentPicker key={`opponent-${layoutKey}`} idPrefix='p1' host={controlsHost} choices={game.seatTwo} playerCounts={playerCounts} players={players} riders={riders} people={people} cpus={cpus} seatTwo={seatTwo} onChange={changeOpponent} cpuDifficulty={loadout.cpuDifficulty} roster={opponentRoster} profileId={lastSelected[2]} color={p2Color} onColorChange={cpuColors ? undefined : handleP2ColorChange} swatches={defaultColors} takenColor={p1Color} allowSwapTaken={!shared} dark={dark} previewValue={seatPreview} triggerStyle={opponentTriggerStyle} usePickerAlign={seatPickerAlign} />
   const toggleReady = (seat: TableSeat) => setReady((r) => ({ ...r, [seat]: !r[seat] }))
   // With one person a game can draw its own start among its options (GameLoadout.drawsReady)
   const readyInOptions = !shared && !!loadout.drawsReady
@@ -273,14 +296,9 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   // then Ready at the edge, clear of the home indicator for player 1 and the Dynamic Island for player 2
   // (@tastic/split-screen's DualZoneLayout puts each half's panel at its edge).
   const atEdges = shared && !crowd && isPortrait
-  // 2 Player side by side: player 1's half gives up width where the window is narrow (a browser window at a
-  // computer, the halves a fixed gap apart), their seat button and opponent button wrapping onto two lines,
-  // so both halves stay on screen (Jay, 2026-12-10: in a 594pt window player 1's buttons and Ready ran off
-  // the left edge and player 2's off the right).
-  const sideBySideTwo = shared && !crowd && !isPortrait
   const p1ControlRow = p1Control && !controlInList && <View style={[styles.controlRow, p1ControlOpen && styles.raised]}>{p1Control}</View>
   const seatButtons = (
-    <View style={[styles.seatOneButtons, p1PickerOpen && styles.raised]}>
+    <View style={[styles.seatOneButtons, sideBySideTwo && styles.withinHalf, p1PickerOpen && styles.raised]}>
       {atEdges && p1ControlRow}
       <Animated.View testID='seat-one-buttons' style={[styles.playersRow, sideBySideTwo && styles.playersRowWrap, p1PickerOpen && styles.raised, !shared && playersRowFade]}>
         {p1Panel}
@@ -292,7 +310,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   // With one person the column's own empty space (between and beside its buttons) passes presses on to the
   // footer's press-away, as Ready does while a menu is open (readyPassesThrough).
   const seatOne = (
-    <View testID='seat-one' pointerEvents={shared ? undefined : 'box-none'} style={[styles.seatOne, !shared && styles.seatOneAlone, sideBySideTwo && styles.seatOneNarrowing, atEdges && { paddingBottom: Math.max(insets.bottom, 16) }, p1PickerOpen && !seatsInOptions && styles.raised]}>
+    <View testID='seat-one' pointerEvents={shared ? undefined : 'box-none'} style={[styles.seatOne, !shared && styles.seatOneAlone, sideBySideTwo && [styles.seatOneNarrowing, { maxWidth: p1HalfMax }], atEdges && { paddingBottom: Math.max(insets.bottom, 16) }, p1PickerOpen && !seatsInOptions && styles.raised]}>
       {!seatsInOptions && seatButtons}
       {/* Drawn the same while a menu is open, a press on it closing the menu (see readyPassesThrough) */}
       {!readyInOptions && <ReadyButton color={p1Drawn} ready={ready[1]} onToggleReady={() => toggleReady(1)} surfaceColor={readySurface} dark={dark} style={readyPassesThrough && styles.readyPassThrough} />}
@@ -341,6 +359,11 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   const p2Panel = atEdges ? (
     <View style={[styles.seatOne, { paddingBottom: Math.max(insets.top, 16) }, p2Host.openId !== null && styles.raised]}>
       {p2Control && <View style={[styles.controlRow, p2Host.openId === P2_CONTROL_ID && styles.raised]}>{p2Control}</View>}
+      {p2SetupPanel}
+    </View>
+  ) : sideBySideTwo ? (
+    // Measured, so player 1's half knows how much the window leaves it (p1HalfMax)
+    <View testID='seat-two' onLayout={handleP2HalfLayout} style={p2Host.openId !== null && styles.raised}>
       {p2SetupPanel}
     </View>
   ) : (
@@ -471,6 +494,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: FRAME_PADDING
   },
+  // The opponent button's trigger side by side: it narrows with player 1's half (see opponentTriggerStyle).
+  givesWay: {
+    flexShrink: 1
+  },
   headerTitle: {
     height: HEADER_ROW_HEIGHT,
     justifyContent: 'center',
@@ -503,10 +530,11 @@ const styles = StyleSheet.create({
     gap: 12
   },
   // Where player 1's half is narrowed (seatOneNarrowing), the opponent button goes under their seat button,
-  // both centered.
+  // both centered, and narrows itself once it's wider than the half (givesWay).
   playersRowWrap: {
     flexWrap: 'wrap',
-    justifyContent: 'center'
+    justifyContent: 'center',
+    maxWidth: '100%'
   },
   // Lifts whichever piece of player 1's has a menu open above its later siblings (each View is its
   // own stacking context on the web).
@@ -532,14 +560,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12
   },
-  // Player 1's half in 2 Player side by side: it narrows when the row of halves is wider than the window
-  // (player 2's half keeps its width: its buttons are stacked already). With the 140pt seat buttons and
-  // split-screen's 180pt gap both halves stay inside a window down to about 460pt wide.
+  // Player 1's half in 2 Player side by side: it narrows when the row of halves is wider than the window,
+  // to what the window leaves it (p1HalfMax; player 2's half keeps its width: its buttons are stacked
+  // already). With the 140pt seat buttons and split-screen's 180pt gap both halves stay inside a window
+  // down to about 470pt wide, whatever the opponent button says.
   seatOneNarrowing: {
     flexShrink: 1
   },
   // hud's BaseStatsScreen title: the stats screen's header, in the pack's title lettering.
   title: {
     fontWeight: 'bold'
+  },
+  // Player 1's buttons no wider than their half side by side, so a button too wide for it narrows rather than
+  // hanging past its edges.
+  withinHalf: {
+    maxWidth: '100%'
   }
 })
