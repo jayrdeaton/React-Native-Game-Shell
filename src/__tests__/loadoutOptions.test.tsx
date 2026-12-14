@@ -1,9 +1,12 @@
-import { type AlignResult, usePopoverBounds } from '@tastic/hud/chrome'
+import { FeedbackPressProvider } from '@rific/feedback-press'
+import { usePopoverBounds } from '@tastic/hud/chrome'
+import { DIAL_ICON_SIZE, DIAL_LABEL_GAP, DIAL_SIZE } from '@tastic/hud/chrome'
 import { useOptionsCompact } from '@tastic/hud/lobby'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { router } from 'expo-router'
-import { createRef, type ReactNode } from 'react'
-import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
+import { type ReactNode } from 'react'
+import { BackHandler, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
+import * as RNPaper from 'react-native-paper'
 
 import { opponentActions } from '../redux/opponentSlice'
 import { type LoadoutGame, LoadoutScreen } from '../screens/LoadoutScreen'
@@ -17,9 +20,9 @@ import type { GameLoadout, LoadoutOptionsProps, PackDefinition, SeatControlLook,
 // pack without them keeps the loadout as it was. The real loadout over the real store and pack; the
 // insets, expo-router, How to Play host, Settings, profiles and seat colors are stand-ins, and so are
 // hud's seat panels, Ready button, corner buttons and shared band, @tastic/profile's menu button
-// (player 1's opponent button) and split-screen's zones, which record what they're handed. Also who
-// picks seat 2 (Jay, 2026-11-07): player 1, from the CPU's levels and Player, never a profile, and a
-// person there gets a button of their own with the profiles and never the CPU.
+// (the CPU button's menu) and split-screen's zones, which record what they're handed. Also who sits in
+// seat 2 (Jay, 2026-12-11): a person added by Add player, who leaves by the glyph on their own seat
+// button, with the profiles and never the CPU on it, and the CPUs and their level in the match options.
 
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }))
 jest.mock('expo-router', () => {
@@ -41,17 +44,20 @@ const mockPanel = jest.fn()
 const mockPanelMounts = jest.fn()
 const mockReady = jest.fn()
 const mockCorner = jest.fn()
+// The corners' Settings press, as the page hands it to them.
+const mockCornerSettings: { current?: () => void } = {}
 const mockBand = jest.fn()
 const mockBandOpen = jest.fn()
 jest.mock('@tastic/hud/lobby', () => {
-  const { View: RNView } = require('react-native')
+  const { Pressable: RNPress, View: RNView } = require('react-native')
   const { useEffect: useReactEffect } = require('react')
   return {
     ...jest.requireActual('@tastic/hud/lobby'),
+    // Remove stands in for the row at the end of the seat's own menu (hud's and @tastic/profile's own, tested there).
     PlayerSetupPanel: (props: Record<string, unknown>) => {
       mockPanel(props)
       useReactEffect(() => mockPanelMounts(props.idPrefix), [])
-      return <RNView testID={props.idPrefix === 'p1' ? 'seat-1' : 'seat-2'} />
+      return <RNView testID={props.idPrefix === 'p1' ? 'seat-1' : 'seat-2'}>{props.onRemove ? <RNPress accessibilityLabel={props.removeLabel as string} onPress={props.onRemove as () => void} /> : null}</RNView>
     },
     ReadyButton: (props: { color: string }) => {
       mockReady(props)
@@ -66,20 +72,23 @@ jest.mock('@tastic/hud/lobby', () => {
 })
 jest.mock('@tastic/hud/chrome', () => ({
   ...jest.requireActual('@tastic/hud/chrome'),
-  CornerActionButtons: ({ fg }: { fg: string }) => {
+  CornerActionButtons: ({ fg, onSettings }: { fg: string; onSettings: () => void }) => {
     mockCorner(fg)
+    mockCornerSettings.current = onSettings
     return null
   }
 }))
 // The panels' fade runs on Reanimated, which the package's mock doesn't animate: the layout follows
 // the reading at once, and 2 Player's two halves and the band between them are all drawn.
+const mockZones = jest.fn()
 jest.mock('@tastic/split-screen', () => {
   const { View: RNView } = require('react-native')
   return {
     ...jest.requireActual('@tastic/split-screen'),
     useDualZoneLayout: (orientationMode: string, p1OnRight: boolean, _resolved: boolean, upsideDown: boolean) => ({ panelLayout: { orientationMode, p1OnRight, upsideDown }, panelFadeStyle: {} }),
-    DualZoneLayout: ({ p1, p2, shared }: { p1: ReactNode; p2: ReactNode; shared: ReactNode }) => (
+    DualZoneLayout: ({ p1, p2, shared, ...rest }: { p1: ReactNode; p2: ReactNode; shared: ReactNode }) => (
       <RNView>
+        {mockZones(rest)}
         {p1}
         {shared}
         {p2}
@@ -87,31 +96,25 @@ jest.mock('@tastic/split-screen', () => {
     )
   }
 })
-const mockOptionPicker = jest.fn()
+const mockSegmentedPicker = jest.fn()
 jest.mock('@tastic/profile', () => {
   const { View: RNView } = require('react-native')
   return {
     ...jest.requireActual('@tastic/profile'),
-    OptionPicker: (props: { id: string }) => {
-      mockOptionPicker(props)
+    SegmentedPicker: (props: { id: string }) => {
+      mockSegmentedPicker(props)
       return <RNView testID={props.id} />
     }
   }
 })
 
-// The last props each seat's panel was handed (seat 2's only exists for a person), and the opponent
-// button's.
+// The last props each seat's panel was handed (seat 2's only exists for a person), and the Players button's menu's.
 const panelFor = (idPrefix: 'p1' | 'p2') =>
   mockPanel.mock.calls
     .map(([props]) => props)
     .filter((props) => props.idPrefix === idPrefix)
     .pop()
 const lastPanel = () => panelFor('p1')
-const lastOpponent = () =>
-  mockOptionPicker.mock.calls
-    .map(([props]) => props)
-    .filter((props) => props.id === 'p1-opponent')
-    .pop()
 const panelMounts = (idPrefix: 'p1' | 'p2') => mockPanelMounts.mock.calls.filter(([prefix]) => prefix === idPrefix).length
 
 // A loadout that records what its options row, seat controls and CPU level are handed.
@@ -137,81 +140,264 @@ async function renderLoadout(overrides: Partial<PackDefinition> = {}, seatTwo: S
   const pack = standInPack([game], overrides)
   const store = standInStore(pack)
   store.dispatch(opponentActions.setSeatTwo(seatTwo))
-  const view = await render(<LoadoutScreen game={game} />, { wrapper: shellWrapper(pack, store) as (props: { children: ReactNode }) => ReactNode })
+  const Shell = shellWrapper(pack, store) as (props: { children: ReactNode }) => ReactNode
+  // Paper for feedback-press's buttons, so they render as Paper's, labels and all.
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <Shell>
+      <FeedbackPressProvider paper={RNPaper}>{children}</FeedbackPressProvider>
+    </Shell>
+  )
+  const view = await render(<LoadoutScreen game={game} />, { wrapper })
   return { ...view, store }
 }
 
 beforeEach(() => {
-  for (const mock of [mockPanel, mockPanelMounts, mockReady, mockCorner, mockBand, mockBandOpen, mockOptionPicker, optionsArgs, controlLooks, cpuLevel]) mock.mockClear()
+  for (const mock of [mockPanel, mockPanelMounts, mockReady, mockCorner, mockBand, mockBandOpen, mockSegmentedPicker, mockZones, optionsArgs, controlLooks, cpuLevel]) mock.mockClear()
 })
 
 describe('who sits in seat 2', () => {
-  const CPU_LEVELS = [
-    { value: 'cpu:easy', label: 'Easy', icon: 'speedometer-slow', heading: 'CPU' },
-    { value: 'cpu:normal', label: 'Normal', icon: 'speedometer-medium' }
-  ]
-  // Player headed Players, then the profiles (Jay, 2026-12-05: "when Im playing one of my kids, I can just
-  // select them myself"; it was the CPU and Player only, never a profile, since 2026-11-07).
-  const PLAYER = { value: 'person', label: 'Player', icon: 'account-outline', dividerBefore: true, heading: 'Players' }
-  const PEOPLE = [PLAYER, { value: 'profile:ada', label: 'Ada', profile: ADA, disabled: false, dividerBefore: false }]
+  type Segments = { heading: string; options: { value: string; label: string; disabled?: boolean }[]; value: string; note?: string; onChange: (value: string) => void }
+  type Menu = {
+    label: string
+    caption: string
+    host: { openId: string | null; toggle: (id: string) => void; close: () => void }
+    sizingLabels: { label: string }[]
+    segments: Segments[]
+    section?: { options: { value: string; label: string; detail?: string }[]; value: string; disabled?: boolean; onChange: (value: string) => void }
+  }
+  const menu = () => mockSegmentedPicker.mock.lastCall?.[0] as Menu | undefined
+  const row = (heading: string) => menu()!.segments.find((segments) => segments.heading === heading)
+  const pick = (heading: string, value: string) => act(async () => row(heading)!.onChange(value))
 
-  it("is player 1's to pick in every mode, from the CPU's levels, Player and the profiles, these only while no person sits there", async () => {
+  // Jay, 2026-12-11: who plays as one Players button, people and CPUs, the level's plain word first, centered under
+  // the game's options and never in the row of people.
+  it('puts the Players button under the options in a game for two, people and the level in its menu', async () => {
     await renderLoadout({}, 'cpu')
-    expect(lastOpponent().options).toEqual([...CPU_LEVELS, ...PEOPLE])
-    expect(lastOpponent().value).toBe('cpu:normal')
-    expect(lastOpponent().host).toBe(lastPanel().host)
+    expect(menu()).toMatchObject({ caption: 'Players', label: '1 + 1 CPU' })
+    expect(row('People')!.options.map(({ value, disabled }) => [value, !!disabled])).toEqual([
+      ['1', false],
+      ['2', false]
+    ])
+    // One CPU always, with nobody else: no count to pick
+    expect(row('CPUs')).toBeUndefined()
+    expect(menu()!.section!.options.map(({ value, label, detail }) => [value, label, detail])).toEqual([
+      ['easy', 'Easy', undefined],
+      // The game's own name is left off where it's only another word for the level
+      ['normal', 'Medium', undefined]
+    ])
+    // With one person, the list's last row, not beside player 1 at the bottom
+    expect(within(screen.getByTestId('loadout-list')).getByTestId('shell-players')).toBeTruthy()
+    expect(within(screen.getByTestId('seat-one-buttons')).queryByTestId('shell-players')).toBeNull()
 
-    // Player 2 has their own button: the menu only takes the seat back (Jay, 2026-12-05)
+    // Two people: no CPU, so no level, the button just their count, still not in their row
     await renderLoadout({}, 'person')
-    expect(lastOpponent().options).toEqual([...CPU_LEVELS, PLAYER])
-    expect(lastOpponent().value).toBe('person')
-    expect(lastOpponent().host).toBe(lastPanel().host)
+    expect(menu()).toMatchObject({ label: '2', section: undefined })
+    expect(within(screen.getByTestId('seat-one-buttons')).queryByTestId('shell-players')).toBeNull()
   })
 
-  it('offers Solo there too in a game with a solo mode, each kind of choice behind a divider', async () => {
+  it('has the CPUs as segments too in a game with a solo mode, None being solo, the level off with none', async () => {
     const snake = standInGame('snake', { seatTwo: ['cpu', 'person', 'nobody'], useLoadout: () => recordingLoadout }) as LoadoutGame
-    await renderLoadout({}, 'nobody', snake)
+    const { store } = await renderLoadout({}, 'nobody', snake)
 
-    expect(lastOpponent().options).toEqual([...CPU_LEVELS, { value: 'nobody', label: 'Solo', icon: 'account-off-outline', dividerBefore: true }, ...PEOPLE])
-    expect(lastOpponent().value).toBe('nobody')
+    expect(row('CPUs')!.options.map(({ value, label }) => [value, label])).toEqual([
+      ['0', 'None'],
+      ['1', '1']
+    ])
+    expect(menu()).toMatchObject({ label: '1', section: { disabled: true } })
+    expect(row('CPUs')!.value).toBe('0')
+    // As wide whatever it says
+    expect(menu()!.sizingLabels.map(({ label }) => label)).toEqual(['1', '1 + 1 CPU', '2'])
+
+    const close = jest.spyOn(menu()!.host, 'close')
+    await pick('CPUs', '1')
+    expect(store.getState().opponent.seatTwo).toBe('cpu')
+    expect(menu()).toMatchObject({ label: '1 + 1 CPU', section: { disabled: false } })
+    // CPUs and the level leave the menu open
+    expect(close).not.toHaveBeenCalled()
+    await pick('CPUs', '0')
+    expect(store.getState().opponent.seatTwo).toBe('nobody')
   })
 
-  it("hands seat 2 to a person and takes it back for the CPU at a level, from player 1's button", async () => {
+  // Jay, 2026-12-12: "Yes, keep it open", so 1 person then 3 CPUs is one visit. The menu goes where the button does,
+  // placed again there (relayoutKey).
+  it("seats a person from the Players button, its menu staying open, back to the CPU from Remove in their menu, and sets the CPU's level", async () => {
     const { store } = await renderLoadout({}, 'cpu')
+    const close = jest.spyOn(menu()!.host, 'close')
+    expect(menu()).toMatchObject({ relayoutKey: 1 })
 
-    await act(async () => lastOpponent().onChange('person'))
+    await pick('People', '2')
+    expect(close).not.toHaveBeenCalled()
+    expect(menu()).toMatchObject({ relayoutKey: 2 })
     expect(store.getState().opponent.seatTwo).toBe('person')
     expect(panelFor('p2')).toBeDefined()
 
-    await act(async () => lastOpponent().onChange('cpu:easy'))
+    await fireEvent.press(screen.getByLabelText('Remove Player 2'))
     expect(store.getState().opponent.seatTwo).toBe('cpu')
+    await act(async () => menu()!.section!.onChange('easy'))
     expect(cpuLevel).toHaveBeenLastCalledWith('easy')
+
+    await pick('People', '2')
+    await pick('People', '1')
+    expect(store.getState().opponent.seatTwo).toBe('cpu')
   })
 
-  it('seats a profile in seat 2 from there, and Player as the guest', async () => {
-    const { store } = await renderLoadout({}, 'cpu')
-    mockSelectProfile.mockClear()
+  // Jay, 2026-12-12: "Yes, switch to that". The chip's glyph is the CPUs' level's own icon, and the ring counts the
+  // game's seats, people, CPUs and empty; a screen reader hears the level after the count.
+  it("shows the CPUs' level as the chip's glyph and rings it with the game's seats", async () => {
+    await renderLoadout({}, 'cpu')
+    const ring = () => (menu() as Menu & { ring?: { props: Record<string, unknown> } }).ring
+    const spoken = () => (menu() as Menu & { accessibilityDetail?: string }).accessibilityDetail
+    expect(menu()).toMatchObject({ icon: 'speedometer-medium' })
+    expect(ring()?.props).toMatchObject({ filled: 2, seats: 2 })
+    expect(spoken()).toBe('Medium')
 
-    await act(async () => lastOpponent().onChange('profile:ada'))
-    expect(store.getState().opponent.seatTwo).toBe('person')
-    expect(mockSelectProfile).toHaveBeenLastCalledWith(2, 'ada')
-
-    await act(async () => lastOpponent().onChange('person'))
-    expect(mockSelectProfile).toHaveBeenLastCalledWith(2, null)
-
-    // A CPU level leaves seat 2's profile alone, for the next time a person sits there
-    mockSelectProfile.mockClear()
-    await act(async () => lastOpponent().onChange('cpu:easy'))
-    expect(mockSelectProfile).not.toHaveBeenCalled()
+    await pick('People', '2')
+    expect(menu()).toMatchObject({ icon: 'account-multiple' })
+    expect(ring()?.props).toMatchObject({ filled: 2, seats: 2 })
+    expect(spoken()).toBeUndefined()
   })
 
+  // Jay, 2026-12-12, "Yes, match them": under the options it takes their dials' size, its ring on their arcs' line
+  it("draws the Players button's chip, glyph and ring at the dials' size", async () => {
+    await renderLoadout({}, 'cpu')
+    const ring = (menu() as Menu & { ring?: { props: Record<string, unknown> } }).ring
+    expect(menu()).toMatchObject({ chipSize: DIAL_SIZE, iconSize: DIAL_ICON_SIZE })
+    expect(ring?.props).toMatchObject({ size: DIAL_SIZE, dial: true })
+    // Jay, 2026-12-12, "the padding here is not the same": as far from PLAYERS as a dial row's dial from its label
+    expect(menu()).toMatchObject({ chipGap: DIAL_LABEL_GAP })
+  })
+
+  // With a new count of people no longer closing it, these are the ways left to close it, with a press away (as at
+  // the table).
+  it('closes the Players menu on Android back, then leaves back to the router, and for Settings', async () => {
+    type Listener = Parameters<typeof BackHandler.addEventListener>[1]
+    const listeners: Listener[] = []
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      listeners.push(handler)
+      return { remove: () => listeners.splice(listeners.indexOf(handler), 1) }
+    })
+    const pressBack = async () => {
+      let handled = false
+      await act(async () => {
+        for (let i = listeners.length - 1; i >= 0 && !handled; i--) handled = Boolean(listeners[i]({} as Parameters<Listener>[0]))
+      })
+      return handled
+    }
+    await renderLoadout({}, 'cpu')
+    await act(async () => menu()!.host.toggle('shell-players'))
+    expect(menu()!.host.openId).toBe('shell-players')
+
+    expect(await pressBack()).toBe(true)
+    expect(menu()!.host.openId).toBeNull()
+    expect(await pressBack()).toBe(false)
+
+    await act(async () => menu()!.host.toggle('shell-players'))
+    await act(async () => mockCornerSettings.current!())
+    expect(menu()!.host.openId).toBeNull()
+    jest.restoreAllMocks()
+  })
+
+  // Jay, 2026-12-12: "Yes, fix it" (the Players menu stayed open after a tap in the other player's half: each person's
+  // press-away closed only their own menus, and a press on a seat's column or the band between two halves stopped
+  // there), then "each player should be able to have their menu open". The frame takes a press nothing else takes,
+  // wherever it lands, and closes the band's menus and the menus of the player whose part it lands in, nobody else's.
+  describe('a press away, with two people', () => {
+    // The frame and the band as measured on a 400x800 window, face to face: player 2's half above the band, player 1's below.
+    const measure = () =>
+      jest.spyOn(View.prototype, 'measureInWindow').mockImplementation(function (this: { props: { testID?: string } }, callback) {
+        if (this.props.testID === 'loadout-frame') callback(0, 0, 400, 800)
+        if (this.props.testID === 'loadout-band') callback(0, 350, 400, 100)
+      })
+    afterEach(() => jest.restoreAllMocks())
+    const pressAt = (x: number, y: number) => fireEvent(screen.getByTestId('loadout-frame'), 'responderRelease', { nativeEvent: { pageX: x, pageY: y } })
+    const open = async () => {
+      await act(async () => lastPanel().host.toggle('p1-profile'))
+      await act(async () => panelFor('p2').host.toggle('p2-profile'))
+      await act(async () => menu()!.host.toggle('shell-players'))
+    }
+    const openIds = () => [lastPanel().host.openId, panelFor('p2').host.openId, menu()!.host.openId]
+
+    it("keeps each player's menu open while the others pick, the Players menu included", async () => {
+      measure()
+      await renderLoadout({}, 'person')
+      expect(screen.getByTestId('loadout-frame').props.onStartShouldSetResponder).toBeUndefined()
+      expect(screen.queryByLabelText('Dismiss')).toBeNull()
+      // The band's menus are nobody's: a host of their own, so opening them closes nobody's
+      expect(menu()!.host).not.toBe(lastPanel().host)
+      expect(menu()!.host).not.toBe(panelFor('p2').host)
+
+      await open()
+      expect(openIds()).toEqual(['p1-profile', 'p2-profile', 'shell-players'])
+      expect(screen.getByTestId('loadout-frame').props.onStartShouldSetResponder()).toBe(true)
+      expect(screen.getAllByLabelText('Dismiss')).toHaveLength(1)
+    })
+
+    it("closes the Players menu from a press anywhere outside it, and a player's own only from their part", async () => {
+      measure()
+      await renderLoadout({}, 'person')
+      await open()
+
+      // Player 2's half: their menu and the Players menu, never player 1's
+      await pressAt(200, 100)
+      expect(openIds()).toEqual(['p1-profile', null, null])
+
+      // Level with the band: the Players menu alone
+      await act(async () => panelFor('p2').host.toggle('p2-profile'))
+      await act(async () => menu()!.host.toggle('shell-players'))
+      await pressAt(20, 400)
+      expect(openIds()).toEqual(['p1-profile', 'p2-profile', null])
+
+      // Player 1's half: theirs, never player 2's
+      await pressAt(200, 700)
+      expect(openIds()).toEqual([null, 'p2-profile', null])
+
+      // A screen reader's Dismiss has no position to go by: every menu
+      await open()
+      await fireEvent.press(screen.getByLabelText('Dismiss'))
+      expect(openIds()).toEqual([null, null, null])
+    })
+
+    // Jay, 2026-12-12: the Players menu drew under player 2's open menu, and under player 1's chevron and Ready.
+    it('raises each part of the screen with a menu open, the one opened last on top', async () => {
+      await renderLoadout({}, 'person')
+      const zones = () => mockZones.mock.lastCall![0] as { sharedElevated: number; p1Elevated: number; p2Elevated: number }
+      expect(zones()).toMatchObject({ sharedElevated: 0, p1Elevated: 0, p2Elevated: 0 })
+
+      await act(async () => panelFor('p2').host.toggle('p2-profile'))
+      await act(async () => menu()!.host.toggle('shell-players'))
+      expect(zones()).toMatchObject({ sharedElevated: 2, p1Elevated: 0, p2Elevated: 1 })
+      await act(async () => lastPanel().host.toggle('p1-profile'))
+      expect(zones()).toMatchObject({ sharedElevated: 2, p1Elevated: 3, p2Elevated: 1 })
+      // Player 2 opening another menu is on top again
+      await act(async () => panelFor('p2').host.toggle('p2-control'))
+      expect(zones()).toMatchObject({ sharedElevated: 1, p1Elevated: 2, p2Elevated: 3 })
+    })
+
+    it('keeps the Players menu open through a new count of people, one person or more', async () => {
+      await renderLoadout({}, 'cpu')
+      await act(async () => menu()!.host.toggle('shell-players'))
+      await pick('People', '2')
+      expect(menu()!.host).not.toBe(lastPanel().host)
+      expect(menu()!.host.openId).toBe('shell-players')
+      expect(lastPanel().host.openId).toBeNull()
+
+      await pick('People', '1')
+      expect(menu()!.host).toBe(lastPanel().host)
+      expect(menu()!.host.openId).toBe('shell-players')
+    })
+  })
+
+  // Jay, 2026-12-05: "when Im playing one of my kids, I can just select them myself". Player 2's own button picks it.
   it('gives a person in seat 2 their own button in their half, with the profiles and never the CPU', async () => {
     await renderLoadout({}, 'person')
 
-    expect(panelFor('p2')).toEqual(expect.objectContaining({ isHuman: true, profiles: [ADA], selectedProfileId: null, takenProfileId: null, guestLabel: 'P2', color: '#f44336', takenColor: '#2196f3' }))
+    expect(panelFor('p2')).toEqual(expect.objectContaining({ isHuman: true, profiles: [ADA], selectedProfileId: null, takenProfileId: null, guestLabel: 'P2', color: '#f44336', takenColor: '#2196f3', onColorChange: expect.any(Function) }))
     expect(panelFor('p2').cpuDifficulty).toBeUndefined()
     expect(panelFor('p2').onManageProfiles).toBeUndefined()
     expect(panelFor('p2').host).not.toBe(lastPanel().host)
+    mockSelectProfile.mockClear()
+    await act(async () => panelFor('p2').onProfileSelect(ADA))
+    expect(mockSelectProfile).toHaveBeenLastCalledWith(2, 'ada')
   })
 
   it("opens Profiles for seat 1 from its button's Manage, so a profile made there is picked for it", async () => {
@@ -220,11 +406,10 @@ describe('who sits in seat 2', () => {
     expect(router.push).toHaveBeenLastCalledWith({ pathname: '/profiles', params: { seat: '1' } })
   })
 
-  // Jay, 2026-11-25: each seat button names its seat, as the stats screen's pickers do
-  it('captions each seat button: PLAYER and OPPONENT with one person, PLAYER 1 and PLAYER 2 in 2 Player', async () => {
+  // Jay, 2026-11-25: each seat button names its seat, as the stats screen's pickers do.
+  it('captions each seat button: PLAYER with one person, PLAYER 1 and PLAYER 2 in 2 Player', async () => {
     await renderLoadout({}, 'cpu')
     expect(panelFor('p1').caption).toBe('Player')
-    expect(lastOpponent().caption).toBe('Opponent')
 
     await renderLoadout({}, 'person')
     expect(panelFor('p1').caption).toBe('Player 1')
@@ -236,19 +421,16 @@ describe('who sits in seat 2', () => {
 
     expect(panelFor('p2')).toBeUndefined()
   })
-
-  it("carries the CPU's color on player 1's button, and a person's on their own", async () => {
-    await renderLoadout({}, 'cpu')
-    expect(lastOpponent().colorSection).toEqual(expect.objectContaining({ value: '#f44336', takenValue: '#2196f3', allowSwapTaken: true }))
-
-    await renderLoadout({}, 'person')
-    expect(lastOpponent().colorSection).toBeUndefined()
-    expect(panelFor('p2')).toEqual(expect.objectContaining({ color: '#f44336', onColorChange: expect.any(Function) }))
-  })
 })
 
 describe("a pack's Backdrop and foreground", () => {
-  const rootBackground = () => StyleSheet.flatten((screen.toJSON() as unknown as { props: { style: StyleProp<ViewStyle> } }).props.style).backgroundColor
+  // The loadout's own root, inside the views Paper's provider draws around it: the first with a background
+  type Node = { props: { style?: StyleProp<ViewStyle> }; children?: Node[] | null }
+  const rootBackground = () => {
+    let node = [screen.toJSON()].flat()[0] as unknown as Node | undefined
+    while (node && !('backgroundColor' in (StyleSheet.flatten(node.props.style) ?? {}))) node = node.children?.[0]
+    return node && StyleSheet.flatten(node.props.style).backgroundColor
+  }
 
   it('leave the loadout opaque, in black or white, with plain seat buttons, by default', async () => {
     await renderLoadout()
@@ -257,15 +439,13 @@ describe("a pack's Backdrop and foreground", () => {
     expect(mockCorner).toHaveBeenLastCalledWith('#000000')
     expect(optionsArgs.mock.lastCall![0].mutedColor).toBe('rgba(0,0,0,0.5)')
     expect(lastPanel().triggerStyle).toBeUndefined()
-    expect(lastOpponent().triggerStyle).toBeUndefined()
     expect(mockReady.mock.lastCall![0].surfaceColor).toBeUndefined()
   })
 
   it("keep 2 Player's Ready buttons the outline by default", async () => {
     await renderLoadout({}, 'person')
 
-    expect(mockReady.mock.lastCall![0].surfaceColor).toBeUndefined()
-    expect(panelFor('p2').readySurfaceColor).toBeUndefined()
+    expect(mockReady.mock.calls.slice(-2).map(([props]) => props.surfaceColor)).toEqual([undefined, undefined])
   })
 
   it('draw the loadout transparent over the backdrop, in the foreground and half of it, with the seat buttons on a surface', async () => {
@@ -277,15 +457,13 @@ describe("a pack's Backdrop and foreground", () => {
     expect(controlLooks.mock.lastCall![1].mutedColor).toBe('rgba(245,241,230,0.5)')
     const pill = expect.objectContaining({ borderRadius: 999, backgroundColor: expect.any(String) })
     expect(StyleSheet.flatten(lastPanel().triggerStyle)).toEqual(pill)
-    expect(StyleSheet.flatten(lastOpponent().triggerStyle)).toEqual(pill)
   })
 
   it("draw every Ready button as a pill on the seat buttons' surface, labelled for the mode", async () => {
     await renderLoadout({ Backdrop: () => null }, 'person')
 
     const surface = StyleSheet.flatten(lastPanel().triggerStyle).backgroundColor
-    expect(mockReady.mock.lastCall![0]).toEqual(expect.objectContaining({ surfaceColor: surface, dark: expect.any(Boolean) }))
-    expect(panelFor('p2').readySurfaceColor).toBe(surface)
+    for (const [props] of mockReady.mock.calls.slice(-2)) expect(props).toEqual(expect.objectContaining({ surfaceColor: surface, dark: expect.any(Boolean) }))
   })
 
   it("draw 2 Player's shared band in the foreground too", async () => {
@@ -379,12 +557,10 @@ describe("the header: the game's name beside Back", () => {
 })
 
 describe("seat 1's button", () => {
-  it('says P1 for a guest by default, and what the pack says where it says', async () => {
+  it('says P1 for a guest and leaves the guest row to the picker, the same in every pack', async () => {
     await renderLoadout()
-    expect(lastPanel()).toEqual(expect.objectContaining({ guestLabel: 'P1', nullLabel: undefined }))
-
-    await renderLoadout({ guestLabel: 'GUEST', nullLabel: 'Guest' })
-    expect(lastPanel()).toEqual(expect.objectContaining({ guestLabel: 'GUEST', nullLabel: 'Guest' }))
+    expect(lastPanel().guestLabel).toBe('P1')
+    expect(lastPanel().nullLabel).toBeUndefined()
   })
 })
 
@@ -396,9 +572,6 @@ describe("the seats' colors", () => {
 
     expect(lastPanel().color).toBe('#2196f3')
     expect(lastPanel().previewValue('#ff0000')).toBe('#ff0000/light')
-    expect(lastOpponent().color).toBe('#f44336/light')
-    expect(lastOpponent().colorSection.value).toBe('#f44336')
-    expect(lastOpponent().colorSection.previewValue('#ff0000')).toBe('#ff0000/light')
     expect(mockReady.mock.lastCall![0].color).toBe('#2196f3/light')
     expect(controlLooks).toHaveBeenLastCalledWith(1, expect.objectContaining({ seatColor: '#2196f3/light' }))
   })
@@ -408,50 +581,28 @@ describe("the seats' colors", () => {
 
     expect(panelFor('p2').color).toBe('#f44336')
     expect(panelFor('p2').previewValue('#ff0000')).toBe('#ff0000/light')
-    expect(lastOpponent().color).toBe('#f44336/light')
+    expect(mockReady.mock.calls.slice(-2).map(([props]) => props.color)).toEqual(['#2196f3/light', '#f44336/light'])
   })
 
   it('draw raw, with no preview, in a pack without one', async () => {
     await renderLoadout()
 
     expect(lastPanel().previewValue).toBeUndefined()
-    expect(lastOpponent().color).toBe('#f44336')
-    expect(lastOpponent().colorSection.previewValue).toBeUndefined()
     expect(mockReady.mock.lastCall![0].color).toBe('#2196f3')
   })
 })
 
 describe("the seat buttons' menu placement", () => {
-  // A stand-in placement that says where it was asked to place what.
-  const placement = (open: boolean, width: number, height: number): AlignResult => ({ align: 'center', verticalAlign: open ? 'above' : 'below', maxHeight: width + height, measured: true, triggerRef: createRef() })
-
-  it("is the panels' own by default", async () => {
+  it("is the panels' own in every pack, with one person and in 2 Player", async () => {
     await renderLoadout()
+    expect(lastPanel().useSeatPickerAlign).toBeUndefined()
 
+    await renderLoadout({}, 'person')
     expect(lastPanel().useSeatPickerAlign).toBeUndefined()
   })
 
-  it("is the pack's own in the one-human row, for seat 1's menu and seat 2's", async () => {
-    const usePickerAlign = jest.fn(placement)
-    await renderLoadout({ usePickerAlign })
-
-    expect(lastPanel().useSeatPickerAlign).toBe(usePickerAlign)
-    expect(lastOpponent().alignOverride.verticalAlign).toBe('below')
-    const [open, width, height] = usePickerAlign.mock.lastCall!
-    expect(open).toBe(false)
-    expect(lastOpponent().alignOverride.maxHeight).toBe(width + height)
-  })
-
-  it("keeps each menu in its own player's half in 2 Player", async () => {
-    const usePickerAlign = jest.fn(placement)
-    await renderLoadout({ usePickerAlign }, 'person')
-
-    expect(lastPanel().useSeatPickerAlign).toBeUndefined()
-    expect(usePickerAlign).not.toHaveBeenCalled()
-  })
-
-  it("remounts seat 1's panel when the layout changes, so its placement hook never changes under it", async () => {
-    const { store } = await renderLoadout({ usePickerAlign: jest.fn(placement) })
+  it("remounts seat 1's panel when the layout changes", async () => {
+    const { store } = await renderLoadout()
     expect(panelMounts('p1')).toBe(1)
 
     await act(async () => store.dispatch(opponentActions.setSeatTwo('person')))
@@ -558,8 +709,7 @@ describe('the form of the options', () => {
 
   it("leaves 2 Player's Ready for player 1 as it was while one of their menus is open", async () => {
     await renderLoadout({}, 'person', controller)
-    const { host } = optionsArgs.mock.calls.at(-1)![0]
-    await act(async () => host.toggle('p1-profile'))
+    await act(async () => lastPanel().host.toggle('p1-profile'))
     expect(mockReady.mock.calls.at(-1)[0].style).toBeFalsy()
   })
 

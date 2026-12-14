@@ -3,7 +3,7 @@ import { type Profile, profilesActions } from '@tastic/profile'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { router } from 'expo-router'
 import { type ReactNode, useSyncExternalStore } from 'react'
-import { BackHandler, Pressable, type StyleProp, StyleSheet, Text, type ViewStyle } from 'react-native'
+import { BackHandler, Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 import * as RNPaper from 'react-native-paper'
 import type { UnknownAction } from 'redux'
 
@@ -20,6 +20,7 @@ import type { GameLoadout, PackDefinition, TableLoadout, TableSeatEntry, TableSo
 const mockPanels = jest.fn()
 // Each confirm as it opens: its title and whether it's drawn in the danger color.
 const mockConfirms = jest.fn()
+const mockPlayersButton = jest.fn()
 let mockProfiles: Profile[] = []
 
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }))
@@ -31,6 +32,13 @@ jest.mock('expo-router', () => {
     useIsFocused: () => true
   }
 })
+jest.mock('../components/PlayersButton', () => ({
+  ...jest.requireActual('../components/PlayersButton'),
+  PlayersButton: (props: Record<string, unknown>) => {
+    mockPlayersButton(props)
+    return null
+  }
+}))
 jest.mock('../components/GuideHost', () => ({ ...jest.requireActual('../components/GuideHost'), useGameGuide: () => ({ openFirstTime: jest.fn(), openFor: jest.fn(), openPack: jest.fn(), openReplay: jest.fn() }) }))
 jest.mock('../components/SettingsDialog', () => {
   const { Text: Label } = require('react-native')
@@ -39,17 +47,23 @@ jest.mock('../components/SettingsDialog', () => {
 jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: mockProfiles, lastSelected: { 1: null, 2: null }, selectProfile: jest.fn() }) }))
 const mockUseSeatColors = jest.fn((_p2IsHuman: boolean) => ({ p1Color: '#2196f3', p2Color: '#f44336', handleP1ColorChange: jest.fn(), handleP2ColorChange: jest.fn() }))
 jest.mock('../hooks/useSeatColors', () => ({ useSeatColors: (p2IsHuman: boolean) => mockUseSeatColors(p2IsHuman) }))
+// Remove, standing in for the row at the end of the seat's own menu (hud's PlayerSetupPanel hands `onRemove` and
+// `removeLabel` to @tastic/profile's picker, whose tests press the row itself).
 jest.mock('@tastic/hud/lobby', () => {
   const { Pressable: Press, Text: Label } = require('react-native')
   return {
     ...jest.requireActual('@tastic/hud/lobby'),
-    PlayerSetupPanel: (props: { idPrefix: string; host: { toggle: (id: string) => void }; guestLabel: string; selectedProfileId: string | null; profiles: { id: string; name: string }[] }) => {
-      mockPanels(props)
+    PlayerSetupPanel: (props: { idPrefix: string; host: { toggle: (id: string) => void }; guestLabel: string; selectedProfileId: string | null; profiles: { id: string; name: string }[]; onRemove?: () => void; removeLabel?: string }) => {
+      // The bounds its menu is placed in (hud's popover bounds context), for the seat menus' room test.
+      mockPanels({ ...props, bounds: jest.requireActual('@tastic/hud/chrome').usePopoverBounds() })
       const name = props.profiles.find((p) => p.id === props.selectedProfileId)?.name ?? props.guestLabel
       return (
-        <Press testID={`${props.idPrefix}-button`} onPress={() => props.host.toggle(`${props.idPrefix}-profile`)}>
-          <Label>{name}</Label>
-        </Press>
+        <>
+          <Press testID={`${props.idPrefix}-button`} onPress={() => props.host.toggle(`${props.idPrefix}-profile`)}>
+            <Label>{name}</Label>
+          </Press>
+          {props.onRemove ? <Press accessibilityLabel={props.removeLabel} onPress={props.onRemove} /> : null}
+        </>
       )
     },
     ReadyButton: ({ onToggleReady }: { onToggleReady: () => void }) => (
@@ -87,13 +101,16 @@ jest.mock('@tastic/hud/chrome', () => {
   }
 })
 
-type Panel = { idPrefix: string; host: { openId: string | null }; guestLabel: string; caption?: string; color: string; takenColors: string[]; takenProfileIds: string[]; onProfileSelect: (profile: { id: string } | null) => void; onColorChange: (color: string) => void }
+type Panel = { bounds?: { current: unknown }; idPrefix: string; host: { openId: string | null }; guestLabel: string; caption?: string; color: string; takenColors: string[]; takenProfileIds: string[]; onProfileSelect: (profile: { id: string } | null) => void; onColorChange: (color: string) => void }
 const lastPanel = (seatId: string) => mockPanels.mock.calls.map(([props]) => props as Panel).findLast((panel) => panel.idPrefix === `seat-${seatId}`)!
+const players = () => mockPlayersButton.mock.lastCall![0] as { people: number; mostPeople: number; cpus?: unknown; host: { openId: string | null; toggle: (id: string) => void }; onPeopleChange: (count: number) => void }
+const seatPeople = (count: number) => act(async () => players().onPeopleChange(count))
 const seatIds = () => screen.getAllByTestId(/^seat-slot-/).map((slot) => slot.props.testID.replace('seat-slot-', ''))
 
 beforeEach(() => {
   mockPanels.mockClear()
   mockConfirms.mockClear()
+  mockPlayersButton.mockClear()
   mockUseSeatColors.mockClear()
   mockProfiles = []
   restoredSwipes.length = 0
@@ -121,18 +138,81 @@ async function renderTable(game: LoadoutGame, seats = 1, packOverrides: Partial<
 }
 
 describe("the shell's table", () => {
-  it("names the game beside Back, and adds players from the header up to the game's most", async () => {
+  // Jay, 2026-12-11: who plays is the Players button, in every game, not Add player in the header. Since 2026-12-12 it
+  // sits above the seats ("Then it would be the same on every screen"), no longer after the last one.
+  it("names the game beside Back, and seats more people from the Players button, up to the game's most", async () => {
     const store = await renderTable(tableGame({}, 3))
     expect(screen.getByText('Game pass')).toBeTruthy()
-    await fireEvent.press(screen.getByLabelText('Add player'))
-    await fireEvent.press(screen.getByLabelText('Add player'))
+    expect(screen.queryByLabelText('Add player')).toBeNull()
+    expect(players()).toMatchObject({ people: 1, mostPeople: 3 })
+    // No CPUs at the table
+    expect(players().cpus).toBeUndefined()
+    // The seat pills' height, not the two-seat page's dial size (Jay, 2026-12-12, "Yes, match them")
+    expect((players() as { dial?: boolean }).dial).toBeFalsy()
+    // On its own row, first in the seats block, out of the seats' row
+    expect(screen.getByTestId('table-seats').children[0]).toBe(screen.getByTestId('players-slot'))
+    expect(within(screen.getByTestId('sortable-flex')).queryByTestId('players-slot')).toBeNull()
+    const exiting = () => (screen.getByTestId('sortable-flex').props as { itemExiting: unknown }).itemExiting
+    expect(exiting()).toBeTruthy()
+    // Its menu stays open through a new count (Jay, 2026-12-12)
+    await act(async () => players().host.toggle('shell-players'))
+    // and a seat it drops goes at once: shrinking away, sortables would draw it over the menu
+    expect(exiting()).toBeNull()
+    await seatPeople(3)
     expect(store.getState().table!.seats.map((seat) => seat.id)).toEqual(['p1', 'p2', 'p3'])
-    expect(screen.getByLabelText('Add player')).toBeDisabled()
+    expect(players().people).toBe(3)
+    expect(players().host.openId).toBe('shell-players')
   })
 
-  it('gives each seat an uncaptioned button in the footer over Ready, a guest as Player and its place, in a color of its own', async () => {
+  it('drops the last seats for fewer people, each asking first where the game says something goes with it', async () => {
+    const removalMessage = (id: string) => (id === 'p2' || id === 'p3' ? `${id}'s standing goes with them.` : null)
+    const store = await renderTable(tableGame({ table: { removalMessage } }), 4)
+    const ids = () => store.getState().table!.seats.map((seat) => seat.id)
+    await act(async () => players().host.toggle('shell-players'))
+
+    await seatPeople(1)
+    // The question is the one thing up: the menu closes for it
+    expect(players().host.openId).toBeNull()
+    // Seat 4 has nothing to lose and goes at once; seat 3 asks
+    expect(ids()).toEqual(['p1', 'p2', 'p3'])
+    expect(screen.getByText('Remove Player 3?')).toBeTruthy()
+    await fireEvent.press(screen.getByText('Remove'))
+    // Then seat 2, with its own wording
+    expect(ids()).toEqual(['p1', 'p2'])
+    expect(screen.getByText("p2's standing goes with them.")).toBeTruthy()
+    // A Cancel keeps that seat and every one before it
+    await fireEvent.press(screen.getByText('Cancel'))
+    expect(ids()).toEqual(['p1', 'p2'])
+    expect(screen.queryByTestId('confirm')).toBeNull()
+  })
+
+  // Jay, 2026-12-12, at AlphaTastic's table of 8: a lower row's menu opened up under the rows above. In the one
+  // scroll, a seat's menu has the list as it shows down to the seats' top, so no room below: it opens up.
+  it("opens every seat's menu up over the list, later seats drawn over earlier ones", async () => {
+    let seatsTop = 300
+    jest.spyOn(View.prototype, 'measureInWindow').mockImplementation(function (this: { props: { testID?: string } }, callback) {
+      if (this.props.testID === 'loadout-list-bounds') callback(0, 60, 375, 500)
+      if (this.props.testID === 'table-seats-block') callback(16, seatsTop, 343, 320)
+    })
+    try {
+      await renderTable(tableGame(), 4)
+      const room = jest.fn()
+      const bounds = lastPanel('p4').bounds?.current as { measureInWindow: (done: jest.Mock) => void }
+      bounds.measureInWindow(room)
+      expect(room).toHaveBeenLastCalledWith(0, 60, 375, 240)
+      // Scrolled until the seats' top has gone past the list's: no room at all.
+      seatsTop = 20
+      bounds.measureInWindow(room)
+      expect(room).toHaveBeenLastCalledWith(0, 60, 375, 0)
+    } finally {
+      jest.restoreAllMocks()
+    }
+    expect((screen.getByTestId('sortable-flex').props as { stackingOrder?: string }).stackingOrder).toBe('asc')
+  })
+
+  it('gives each seat an uncaptioned button at the bottom of the list over Ready, a guest as Player and its place, in a color of its own', async () => {
     await renderTable(tableGame(), 4)
-    expect(screen.getByTestId('loadout-footer')).toContainElement(screen.getByTestId('table-seats'))
+    expect(screen.getByTestId('loadout-list')).toContainElement(screen.getByTestId('table-seats'))
     for (const [index, id] of ['p1', 'p2', 'p3', 'p4'].entries()) {
       expect(lastPanel(id).guestLabel).toBe(`Player ${index + 1}`)
       expect(lastPanel(id).caption).toBeUndefined()
@@ -159,7 +239,7 @@ describe("the shell's table", () => {
     expect(lastPanel('p2').color).toBe('#00bcd4')
   })
 
-  it('takes a seat away by its remove glyph, every seat having one once there are two, but never the last', async () => {
+  it('takes a seat away by Remove in its menu, every seat having it once there are two, but never the last', async () => {
     const store = await renderTable(tableGame(), 2)
     expect(screen.getByLabelText('Remove Player 1')).toBeTruthy()
     await fireEvent.press(screen.getByLabelText('Remove Player 2'))
@@ -371,6 +451,30 @@ describe('a tap away from an open menu', () => {
     expect(screen.getByTestId('table-seats-block').props.onStartShouldSetResponder).toBeUndefined()
   })
 
+  // A group lifted over the catchers while its menu is open (the options, for one of theirs) stopped a press on its
+  // empty space, and the menu stayed open (2026-12-12). The frame takes a press nothing else takes and closes it.
+  it("closes the menu from a press nothing else takes, on a lifted group's empty space too", async () => {
+    let optionsHost: { openId: string | null; toggle: (id: string) => void } | undefined
+    await renderTable(
+      tableGame({
+        optionIds: ['difficulty'],
+        options: ({ host }) => {
+          optionsHost = host
+          return null
+        }
+      }),
+      2
+    )
+    expect(screen.getByTestId('loadout-frame').props.onStartShouldSetResponder).toBeUndefined()
+    await act(async () => optionsHost!.toggle('difficulty'))
+    expect(StyleSheet.flatten(screen.getByTestId('table-options').props.style).zIndex).toBe(100)
+    expect(screen.getByTestId('table-options').props.onStartShouldSetResponder).toBeUndefined()
+    expect(screen.getByTestId('loadout-frame').props.onStartShouldSetResponder()).toBe(true)
+    await fireEvent(screen.getByTestId('loadout-frame'), 'responderRelease')
+    expect(optionsHost!.openId).toBeNull()
+    expect(screen.getByTestId('loadout-frame').props.onStartShouldSetResponder).toBeUndefined()
+  })
+
   // hud's panel lifts itself to zIndex 100 while its menu is open; without a layer of its own the ring let that reach
   // the badge beside it, whose left half went under the button (Jay, 2026-12-10).
   it("keeps the lift of a seat's open menu inside its ring, under the badge", async () => {
@@ -380,16 +484,39 @@ describe('a tap away from an open menu', () => {
 })
 
 describe("a pack's own table, each player's things on the page (perPlayer)", () => {
-  it('puts the seats first in the list, over the options, and shows another seat on a press rather than opening it', async () => {
+  // Jay, 2026-12-12: "I think the player pickers should be at the bottom too, like in the other games"
+  // Jay, 2026-12-12: "Yes, one scroll" (eight seats in a fixed footer left AlphaTastic's packs card out of sight).
+  it('puts the seats in the one scroll after the options, resting over Ready, and leaves Ready alone fixed', async () => {
     const own = packTable(['p1', 'p2', 'p3'])
     await renderTable(tableGame({ table: { perPlayer: true } }), 1, { useTable: own.useTable })
-    expect(screen.getByTestId('loadout-list')).toContainElement(screen.getByTestId('table-seats'))
+    const list = screen.getByTestId('loadout-list')
+    expect(list).toContainElement(screen.getByTestId('table-seats'))
+    expect(screen.getByTestId('loadout-footer')).not.toContainElement(screen.getByTestId('table-seats'))
+    expect(screen.getByTestId('loadout-footer')).toContainElement(screen.getByTestId('ready-holder'))
+    // The options take the room the seats leave, so the seats rest at the list's bottom while it all fits.
+    const parent = screen.getByTestId('table-options').parent
+    const order = parent?.children.map((child) => (typeof child === 'string' ? child : child.props.testID))
+    expect(order?.indexOf('table-seats-block')).toBeGreaterThan(order?.indexOf('table-options') ?? Infinity)
+    expect(StyleSheet.flatten(screen.getByTestId('table-options').props.style as StyleProp<ViewStyle>)).toMatchObject({ flexGrow: 1, justifyContent: 'center' })
     expect(screen.getByTestId('wrapped-p2')).toBeTruthy()
-    await fireEvent.press(screen.getByTestId('seat-p2-button'))
-    expect(own.get().focusedId).toBe('p2')
   })
 
-  it('gives only the seat shown its remove glyph, and shows the seat after it once it leaves', async () => {
+  // Jay tried one press showing a seat and opening its menu (2026-12-12) and went back: walking the players through
+  // their art took a press more each, since an open menu takes the next press to close it.
+  it('shows another seat on a press rather than opening it, and opens the seat shown on the next', async () => {
+    const own = packTable(['p1', 'p2', 'p3'])
+    await renderTable(tableGame({ table: { perPlayer: true } }), 1, { useTable: own.useTable })
+    await fireEvent.press(screen.getByTestId('seat-p2-button'))
+    expect(own.get().focusedId).toBe('p2')
+    expect(lastPanel('p2').host.openId).toBeNull()
+    await fireEvent.press(screen.getByTestId('seat-p3-button'))
+    expect(own.get().focusedId).toBe('p3')
+    await fireEvent.press(screen.getByTestId('seat-p3-button'))
+    expect(lastPanel('p3').host.openId).toBe('seat-p3-profile')
+    expect(own.get().focusedId).toBe('p3')
+  })
+
+  it('gives only the seat shown Remove in its menu, and shows the seat after it once it leaves', async () => {
     const own = packTable(['p1', 'p2', 'p3'])
     await renderTable(tableGame({ table: { perPlayer: true } }), 1, { useTable: own.useTable })
     expect(screen.getByLabelText('Remove Player 1')).toBeTruthy()

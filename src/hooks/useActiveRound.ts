@@ -3,12 +3,13 @@ import { useSelector } from 'react-redux'
 import { usePackGame } from '../PackContext'
 import { DEFAULT_OPPONENT } from '../redux/opponentSlice'
 import type { ShellState } from '../redux/shellState'
-import { type CpuSeat, type PartySeat, type RoundMode, roundModeFor, seatTwoFor, type TableRoundSeat, type TableSeat, type TwoSeatRoundMode } from '../types'
+import { type CpuSeat, type PartySeat, type RoundMode, roundModeFor, seatTwoChoices, seatTwoFor, type TableRoundSeat, type TableSeat, type TwoSeatRoundMode } from '../types'
+import { useAtComputer } from './useAtComputer'
 
 // The round a play screen is playing: committed by the loadout when every human player readied up
 // (see liveplaySlice.ts). A play screen reached without one (a direct link, a web reload, or a game
 // with no loadout, which Home opens straight away) plays its game's defaults: a fresh install's seat
-// 2 as that game reads it (seatTwoFor), so against the CPU, solo in a game with no seat 2
+// 2 as that game reads it on this device (seatTwoChoices, seatTwoFor), so against the CPU, solo in a game with no seat 2
 // (GameDefinition.seatTwo), and the game's first choice in one without a CPU.
 //
 // `party` is for a game that sets GameDefinition.maxPlayers: its round can also be a party, with the
@@ -21,7 +22,7 @@ export function useActiveRound<S extends object>(game: string, defaults: S, part
 export function useActiveRound<S extends object>(game: string, defaults: S, party: 'table'): { mode: RoundMode; settings: S; seats?: readonly TableSeat[]; table?: readonly TableRoundSeat[] }
 export function useActiveRound<S extends object>(game: string, defaults: S, party?: true | 'table'): { mode: RoundMode; settings: S; seats?: readonly TableSeat[]; cpuSeats?: readonly CpuSeat[]; table?: readonly TableRoundSeat[] } {
   const round = useSelector((state: ShellState) => state.liveplay.activeRound)
-  const choices = usePackGame(game)?.seatTwo
+  const choices = seatTwoChoices(usePackGame(game), useAtComputer())
   const fallback = { mode: roundModeFor(seatTwoFor(DEFAULT_OPPONENT.seatTwo, choices)), settings: defaults }
   if (!round || round.game !== game) return fallback
   const settings = { ...defaults, ...(round.settings as Partial<S>) }

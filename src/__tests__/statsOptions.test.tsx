@@ -1,7 +1,6 @@
-import type { AlignResult } from '@tastic/hud/chrome'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native'
 import { router } from 'expo-router'
-import { createRef, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 
 import { StatsScreen } from '../screens/StatsScreen'
@@ -154,11 +153,17 @@ describe("a guest's own stats (guestStats)", () => {
     expect(rows.filter(({ dividerBefore }) => dividerBefore).map(({ label }) => label)).toEqual(['Manage'])
   })
 
-  it('are left out by default: no Guest, and the screen opens on Everyone', async () => {
+  it("are left out by default: no Guest, the screen opening on seat 1's profile, or Everyone for a guest", async () => {
     mockSeatOne = 'ada'
     await renderStats()
 
     expect(lastPicker('stats-player').options.map((option: { value: string }) => option.value)).toEqual(['__everyone__', 'ada', '__manage__'])
+    expect(lastPicker('stats-player').value).toBe('ada')
+    expect(screen.getByTestId('stats-klondike')).toHaveTextContent('ada')
+
+    mockSeatOne = null
+    await renderStats()
+    expect(lastPicker('stats-player').value).toBe('__everyone__')
     expect(screen.getByTestId('stats-klondike')).toHaveTextContent('null')
   })
 })
@@ -296,20 +301,10 @@ describe("the pack's own Reset", () => {
 })
 
 describe("the pickers' menu placement", () => {
-  const placement = (open: boolean): AlignResult => ({ align: 'center', verticalAlign: open ? 'above' : 'below', maxHeight: 300, measured: true, triggerRef: createRef() })
-
-  it("is the pack's own where it has one, each picker told when its own menu opens", async () => {
-    await renderStats({ usePickerAlign: jest.fn(placement) })
-    expect(lastPicker('stats-player').alignOverride.verticalAlign).toBe('below')
-
-    await act(async () => fireEvent.press(screen.getByTestId('stats-game')))
-    expect(lastPicker('stats-game').alignOverride.verticalAlign).toBe('above')
-    expect(lastPicker('stats-player').alignOverride.verticalAlign).toBe('below')
-  })
-
-  it("is hud's own by default", async () => {
+  it("is hud's own in every pack", async () => {
     await renderStats()
 
+    expect(lastPicker('stats-player').alignOverride).toBeUndefined()
     expect(lastPicker('stats-game').alignOverride).toBeUndefined()
   })
 })

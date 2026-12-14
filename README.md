@@ -11,32 +11,101 @@ How to Play and stats tabs into the same screens.
 The stats screen's player picker is always there, with no profile yet too: Everyone, each profile
 (and Guest, with `guestStats`, once one exists), then Manage, which opens the Profiles screen.
 A game can take three or four people (`GameDefinition.maxPlayers`): where there's room for them (at a
-computer, or in a window at least 700pt on its shortest side) its opponent menu offers 2, 3 and 4
-Players, and three or four each get a quarter of the loadout, two to a side with the far pair turned to
-face their end. A pack with no such game builds the same store and draws the same screens as before.
+computer, or in a window at least 700pt on its shortest side) the Players button takes the loadout up to 4,
+and three or four each get a quarter of the loadout, two to a side with the far pair turned to
+face their end. A game passed round one device (`GameDefinition.passedAround`, 0.32.0+: a card game with hidden
+hands and a pass screen) keeps its loadout one person's page for any number of people up to `maxPlayers`, with
+CPUs beside them where it sets `partyCpus`: every person's seat button in one row and one Ready, on any screen.
+A pack with no such game builds the same store and draws the same screens as before.
 
 A turn-based game can take up to eight, passing one device round (`GameDefinition.passAndPlay`): its
-loadout is a table (Jay, 2026-12-10, from AlphaTastic's). The game's name sits beside Back, Add player
-just left of Settings, and each seat is an uncaptioned button saying who sits there (a profile by name,
-a guest as Player and its place) in their color. A seat leaves by its remove glyph or a sideways swipe,
+loadout is a table (Jay, 2026-12-10, from AlphaTastic's). The game's name sits beside Back, the Players button
+on its own row above the seats (0.32.0+), and each seat is an uncaptioned button saying who sits there (a profile by name,
+a guest as Player and its place) in their color. A seat leaves by Remove, the last row of its own menu, or a sideways swipe,
 asking first where the game says something goes with it, and held still it can be dragged into a new
-place in the turn order. One seat is a game alone; there's no opponent menu. The seats are the shell's
+place in the turn order. One seat is a game alone; there are no CPU rows. The seats are the shell's
 own (`table`), or the pack's (`PackDefinition.useTable`) for a pack that keeps more about each player,
 and a game can show one seat's things at a time (`TableLoadout.perPlayer`), standings on the seats and a
-New session button. One Ready, the shell's READY? pill, starts the round.
+New session button. The seats sit at the bottom of the page, right over one Ready, the shell's READY? pill, which
+starts the round. The page is one scrolling list (0.32.0+): the game's options, then the Players button and the
+seats, resting over Ready while it all fits and scrolling as one once it doesn't, with only Ready fixed.
 
 Every seat button names its seat in a small caption over it (0.20.0+, on `@tastic/profile` 0.29.0 and
 `@tastic/hud` 0.40.0), as the stats screen's PLAYER and GAME pickers do: PLAYER over seat 1's button on
-Home and in a loadout with one person, PLAYER 1 and PLAYER 2 in 2 Player's halves, and OPPONENT over
-player 1's opponent button.
-Inside, the menus head what they list (0.29.0+, on `@tastic/profile` 0.33.0): a seat button's
-players under PLAYERS (`ProfilePicker`'s own heading), and the opponent button's CPU levels under CPU
-(`getOpponentOptions`, a `heading` on the first level; a lone CPU row names itself) and its Player row
-under PLAYERS. In a game for two (no party), while seat 2 isn't a person, the opponent menu lists the
-profiles after Player too (0.29.0+, on `@tastic/profile` 0.33.0's `OptionPickerOption.profile`),
-favorites first, player 1's own faded: picking one makes it 2 Player with that profile in seat 2, and
-Player seats player 2's guest. Once a person sits there player 2 has their own button, so the menu
-lists only the CPU (and Solo) and Player, for taking the seat back.
+Home and in a loadout with one person, and PLAYER 1 to PLAYER 4 over each person's button with more.
+A seat button's menu heads its players PLAYERS (`ProfilePicker`'s own heading, 0.29.0+ on
+`@tastic/profile` 0.33.0).
+
+Every seat button is the same in every pack (0.32.0+, Jay, 2026-12-13): a guest's reads P1, P2 and on (Player 3
+and on at the pass and play table, whose buttons have no caption), its menu's no-profile row reads Guest
+(`@tastic/profile` 0.34.0's default), and hud places every seat and picker menu. The pack options that changed them
+(`guestLabel`, `nullLabel`, `usePickerAlign` and the `PickerAlign` type) are gone.
+
+Who plays is set in two places (0.32.0+, Jay, 2026-12-11), the same in every game, with no opponent
+button and no Add player:
+- **The Players button**, built like a seat button (the people glyph in a ring of the theme's tertiary color, PLAYERS
+  over "1 + 1 CPU", "2 + 2 CPUs", or just "2" in a game with no CPU), as wide whatever it says, so a pick
+  never moves it. On the two-seat loadout it's always centered under the game's options, never in the row of
+  people: with one person after the list's last row (player 1's controls included), so the bottom keeps only
+  player 1's seat button and Ready; with two or more, on its own line under the game's dials (side by side,
+  face to face and with three or four people), so the players' row keeps its full width. At the pass and play table it's on
+  its own row above the seats, centered, never dragged (0.32.0+; it was after the last seat), so every setup page
+  reads the options, the Players button, the seat buttons, then Ready. Its menu is one page (`@tastic/profile`'s
+  `SegmentedPicker`), each row of plain choices with only the picked one filled: PEOPLE over 1 to the game's
+  most (`maxPlayers`, or 2 in a game a person can join), the counts the window can't take faded and off with
+  why under them ("3 or 4 need a bigger screen", one line at the menu's 240pt; in a game whose people need a touch
+  screen, `peopleNeedTouch`, at a computer 2 and up are off and "2 need a touch screen"); then, in a game with a CPU, CPUS over None (where
+  the game has a solo mode, or with two or more people) up to the seats left, left out where it could only
+  ever be one number, and LEVEL over the game's `cpuDifficulty`, each read plainly (a saved value of `easy`,
+  `normal` or `medium`, and `hard` reads Easy, Medium and Hard) with the game's own name beside it where it
+  says more ("Easy", "Garter") and its own icon, or a CPU's (`robot-outline`) where it has none, dimmed and off at None. Every pick leaves the menu open, a new count of people
+  too, so 1 person then 3 CPUs is one visit: the seats lay out again around the button (a second person on
+  a phone turns the page face to face, and at the table it moves along the seats) and the menu goes with it,
+  placed again where it lands once the page has settled. More people are guests added at the end; fewer drop
+  the last seats, and at the table a seat the game says loses something asks first, as its Remove
+  does, the menu closing for the question. A press away, Android back and Settings close it, on either
+  page. Its chip says the same at a glance. While CPUs play its glyph is their level's own icon from the
+  game's options (Snake's happy, neutral or devil face), and a screen reader hears the level after the count
+  ("PLAYERS, 1 + 2 CPUS, Medium"); with none, or a level with no icon, it's the people glyph. The ring around
+  it shows how full the game is: one segment per seat the game takes (its most people, or its most people
+  and CPUs together: Snake's four), all the same length and gap, in fixed places from 12 o'clock clockwise.
+  Every seat taken, person or CPU, is solid in the button's color, filling from the first; the rest are a
+  faint thin track. So Snake's "1 + 2 CPUs" is three solid and one faint, like "3". A new count only fills
+  or empties segments, none moves, and a pick in the open menu updates the ring and glyph at once. The
+  button keeps its width. The glyph is in the text color, white on dark and ink on light, as the dials'
+  glyphs are; only the ring carries color (0.32.0+). On the two-seat loadout the chip, ring and glyph are the
+  game's dials' size, read from `@tastic/hud`'s `DIAL_SIZE`, `DIAL_ICON_SIZE` and its arcs' widths (0.45.0+),
+  with round ends spaced as the dials' dashes (`DIAL_DASH_GAP`), 55 across as they are, so the button reads as
+  one of them, its pill growing to hold it, and PLAYERS sits as far from the ring as a list row's label from
+  its dial (`DIAL_LABEL_GAP`, less how far a dial's gauge reaches past it); at the table it keeps the seat
+  pills' height and its thin ring, round-ended too, with the same room past the ring.
+  At the table, a seat the menu drops goes at once rather than shrinking away, which drew it over the
+  menu. There's no button in a game for
+  one, or where nothing in it could change. The game's options are only its own, so Randomize and Reset
+  don't reach who plays.
+- **Remove**, the last row of every person's seat menu, player 1's included, once two or more are
+  seated, in the danger red and named "Remove Player 2" (or the profile's name) for a screen reader. It
+  was an x on each seat's corner until 0.32.0: with the Players button setting the count, an x on every
+  seat was mostly clutter, and the menu row still removes one seat in the middle. The people after them move up a seat, each with their profile and guest color, so player 1
+  leaving makes player 2 player 1 (the seat Home and Settings' Profile row show). The last but one leaving
+  leaves the one left against the CPU, or alone in a game without one. Player 2 picks their own profile from
+  their own seat button. At the table a seat can also be swiped away.
+- **Each player keeps their own menu open** while the others pick, and the menus in the band between them
+  (the game's options and the Players button) are nobody's: opening one never closes another's (0.32.0+, with
+  `@tastic/hud` 0.45.0+, whose menu box keeps a press on its own padding). A press away from them closes the
+  band's menus wherever it lands, another player's half included, and the menus of the player whose part of
+  the screen it lands in, nobody else's. A screen reader's Dismiss closes them all. A press on another control
+  still works that control: a seat button or an option opens its own menu. Where two menus overlap, the one
+  opened last draws on top, and a player with nothing open stays under the band's menu (on the web; natively
+  a half side by side, or a quarter, goes up with its neighbor's open menu).
+
+A game for two (no `partyCpus`) has no CPU color to pick any more: it keeps the one last picked, moved
+off player 1's where they'd clash.
+
+In 2 Player side by side (0.32.0+) the halves come closer than split-screen's 180pt, down to 24, where
+player 1's seat button wouldn't otherwise fit (a narrow window), and out from the loadout's padding to 4pt
+from the window's edges where that's what fits; only past that is the seat button's label cut short. The
+halves are level at their feet, so the two Readys line up.
 
 Built from the shell PuckTastic and DuelTastic each carried in `src/shell/` (made identical on
 2026-10-28), so the packs and the next ones (CardTastic) share one copy. Part of the `@tastic`
@@ -66,7 +135,7 @@ package ecosystem, on [`@tastic/hud`](https://github.com/jayrdeaton/react-native
   kept per player), `createGameStats` (its stats and achievements), `createGameGuideSlice` (which
   version of its How to Play a player has seen), `onProfileRemoved` (forget a deleted profile),
   `usePack` and `usePackGame`, `useActiveRound`, `useProfiles`, `useSeatColors`, `useOpponent`,
-  `useAppSettings`, `useGameGuide`, `useGuideCovering`, `useAtComputer`, `roundModeFor`, `humanSeatsFor`, `seatTwoFor`,
+  `useAppSettings`, `useGameGuide`, `useGuideCovering`, `useAtComputer`, `roundModeFor`, `humanSeatsFor`, `seatTwoFor`, `seatTwoChoices`,
   `useParty`, `useSeating`, `useRoomForParty`, `usePartySeatColors`, `partySeatsFor`, `colorDistance`,
   `MatchChips`, `SettingsDialog`, `safeBack`, `useBackBlock` (Android's and the browser's back
   mid-match open Quit Match?), `Staged` (a long page a few parts at a time) and `imageGameIcon` (see [Hooks and helpers](#hooks-and-helpers)).
@@ -166,17 +235,15 @@ PuckTastic and DuelTastic draw what they always did:
 | `previewColor?` | `(hex, dark) => string`: how every profile color is drawn (the seat buttons and their swatches on Home and in the loadouts, a loadout's Ready button and seat controls, each `ProfileChip`), mounted as `@tastic/profile`'s `ProfileColorProvider`. Saved colors stay as picked. |
 | `guide?` | The pack's own How to Play (`PackGuide`: `version`, `selectVersionSeen`, `markSeen`, `getSteps({ touch })`), for cards that teach every game with none of its own at once: shown over the board the first time any of those games is started (0.23.0; on Home's first launch before), and replayed from Home's Settings. Each of those games' play screens holds while `useGuideCovering()` is true (see [How to Play](#how-to-play)). Its seen version is a key of the pack's own. |
 | `HowToPlay?` | The dialog every set of How to Play cards is drawn in (hud's `HowToPlayDialogProps`), in place of hud's `HowToPlayDialog`: a pack's own around it, such as a theme that keeps its titles readable (0.23.0). |
-| `guestLabel?`, `nullLabel?` | Seat 1's button on Home and in every loadout: the chip's label for a guest (default `'P1'`) and the guest row's in its menu. A 2 Player loadout's seat 2 button takes the same two (its guest default `'P2'`). |
-| `guestStats?` | The stats screen keeps a guest's stats under `GUEST_PLAYER_ID` (`'guest'`): a Guest entry between Everyone and the profiles once a profile exists, and the screen opens on seat 1's player. Without it the screen opens on Everyone, where guests count. |
+| `guestStats?` | The stats screen keeps a guest's stats under `GUEST_PLAYER_ID` (`'guest'`): a Guest entry between Everyone and the profiles once a profile exists, which the screen opens on while a guest is in seat 1. Without it a guest in seat 1 opens it on Everyone, where guests count. In every pack the screen opens on seat 1's profile (0.32.0+; with `guestStats` only until then). |
 | `useTable?` | A hook returning the pass and play table (`TableSource`) for a pack that keeps more about each player than a profile and a color (AlphaTastic: each player's own art, packs and stats, and its sessions' standings). Its seats (`TableSeatEntry`: `id`, `profileId`, `color`) in turn order, the one shown (`focusedId`, with `TableLoadout.perPlayer`), and `add`, `remove(id)`, `reorder(ids)`, `focus(id)`, `seatProfile(id, profileId)` and `setColor(id, color)`, with an optional `wrapSeat(id, button)` drawn around each seat's button. Unset, the shell keeps the table itself (its `table` key). |
-| `useStatsPlayer?` | A hook returning the profile id the stats screen opens on, for a pack that keeps its own idea of who is playing (AlphaTastic's active player). Null, or an id not on the roster, opens on Everyone. Takes precedence over `guestStats`' opening on seat 1. |
+| `useStatsPlayer?` | A hook returning the profile id the stats screen opens on, for a pack that keeps its own idea of who is playing (AlphaTastic's active player). Null, or an id not on the roster, opens on Everyone. Takes precedence over opening on seat 1's player. |
 | `AchievementList?` | One achievement list across the pack's games, on the Achievements tab, with the game picker hidden there. |
 | `statsTabs?` | Tabs of the pack's own between Stats and Achievements (`PackStatsTab`: `value`, `label`, `Content`, handed both filters). With them every tab is as wide as its label, with no icons, so three fit a phone. |
 | `resetStats?` | The stats screen's Reset where the pack resets stats itself (`PackStatsReset`: a `useReset` hook returning `(profileId) => void`, and the `labels` for a player's name, Guest, or `null` for Everyone). It follows the player picker, not the game picker. |
 | `statsGameTitles?` | `false` leaves each game's name off its sections on All Games, where the sections name it. |
 | `newProfileColor?` | A new profile's starting color on its Edit Profile screen. Unset is auto-paper's first swatch. |
 | `ProfileSections?` | `ComponentType<{ profile }>`: the pack's own sections on a saved profile's Edit Profile screen, under Color and above Delete Profile, drawn with `@tastic/profile`'s `EditProfileSection` and `EditProfileRow`. A pack with online play puts its `ProfileOnlineSection` (`@tastic/profile/online`) there. |
-| `usePickerAlign?` | `(open, contentWidth, contentHeight) => AlignResult` (`PickerAlign`), a hook: where seat 1's menu on Home, both seat buttons' menus in a loadout's one-human row (2 Player keeps each menu in its own player's half) and the stats screen's two pickers open. It was added because hud's own placement measured a button in a frame turned by `@tastic/core`'s drawn rotation against the upright window (Solitaire's `useFrameAutoAlign`); nothing turns since core 0.15, so a pack may no longer need one. (A profile's color swatch used it too, until the swatches moved onto the Edit Profile screen.) Unset is hud's placement. |
 | `resumeHref?` | `(gameId) => Href \| null`: where a cold launch goes back into a resumable game, for a pack with more than one way to be playing it. Null, or unset, is the game's play screen. |
 | `homePlayerPicker?` | `false` leaves seat 1's button off Home, for a pack whose every game opens a loadout, where the player is picked anyway. |
 | `homeTabs?` | Tabs splitting Home's games (`HomeTab`: a `label`, and `includes(game)`, which of the pack's games it shows, in the pack's order): a switch under seat 1's button, or over the grid on a wide screen, on the theme's surface over a `Backdrop`, showing one tab's games at a time. It opens on the first tab and keeps the one picked while Home is covered or the window changes. The other tabs' games are built once Home has been on screen a moment (at once on the web, or when their tab is picked), and stay mounted, hidden, so a switch draws nothing new. A game no tab includes isn't on Home. Unset, or a single tab, shows every game with no switch. Solitaire's: Solitaire (no `seatTwo`) and Two Player. The stats screen's game picker groups its games by them too: All Games, then a row per tab opening its page of an All row (the pill then reads the tab's name) and its games. |
@@ -195,13 +262,15 @@ What a game can leave out or add, each optional, so a two-seat game sets none of
 
 | Field | |
 | --- | --- |
-| no `seatTwo` (nor `sideBySideWhenWide`) | A game for one player: its loadout has no opponent button, every round is solo (`useActiveRound` falls back to `'solo'`), and its How to Play describes a solo round. |
-| `maxPlayers?: 3 \| 4 \| 5 \| 6 \| 7 \| 8` | How many people can play it at once, for a game more than two can. Its opponent menu offers 2, 3 and 4 Players up to this in place of its Player row where there's room (`useRoomForParty`); anywhere else the menu is as without it, and a saved 3 or 4 Players reads as 2. Three or more is a `'party'` round. Past 4 only with `passAndPlay`: a game whose players share the screen at once reads more as 4. |
-| `passAndPlay?` | Its players take turns on one device, handing it round, rather than sharing the screen at once. Its loadout is a table (`TableLoadoutScreen`, in place of the two-seat loadout): the game's name beside Back, Add player just left of Settings (up to `maxPlayers`, as many as 8, on any screen), and a seat button for each person, uncaptioned, a guest named Player and its place, a profile by name, each menu marking the others' colors and profiles taken. A seat leaves by its remove glyph (on every seat once there are two) or a sideways swipe, and a seat held still is dragged into a new place in the turn order; one seat is always left. There's no opponent menu and `seatTwo` isn't read: one seat is a `'solo'` round, two `'twoPlayer'`, three or more a `'party'`, whose seats `useActiveRound(game, defaults, 'table')` gives as `TableSeat`s with `table`, who sat in each and in which color, in turn order; `useLoadout` is handed them too (a method, so a game for up to four keeps a hook typed for `PartySeat`s), and How to Play's `GameGuideContext` gets no `partySeats` for it. People only: `partyCpus` isn't read, and neither are `sideBySideWhenWide` and `sideBySideAtComputer`. The seats are the shell's own `table` key, seat 1's color and profile being Home's player's, or the pack's (`PackDefinition.useTable`). What the game puts on the page is `GameLoadout`'s `table`, `onReady`, `readyDisabled`, `footer` and `overlays`. |
-| `partyCpus?` | A round can have more CPUs than seat 2's, up to `maxPlayers` riders in all, on any device: one person against two or three, or CPUs beside two or three people, all at the game's own `cpuDifficulty`. People have the first seats and CPUs the rest (the active round's `cpuSeats`), and the loadout is laid out for the people alone. Player 1's opponent menu then asks for players, CPUs and the CPUs' level, a row each opening its choices. The CPUs' colors are worked out from the people's, in every game of a pack where any sets this: a CPU keeps its seat's (`seatColors`, `partySeatColors`) unless it's too near a person's, and there's no Color row to pick one in. Only read with `maxPlayers`. Unset, a party is all people. |
+| no `seatTwo` (nor `sideBySideWhenWide`) | A game for one player: its loadout has no Players button, every round is solo (`useActiveRound` falls back to `'solo'`), and its How to Play describes a solo round. |
+| `maxPlayers?: 3 \| 4 \| 5 \| 6 \| 7 \| 8` | How many people can play it at once, for a game more than two can. The Players button's PEOPLE row goes up to this, the counts past 2 off where there's no room (`useRoomForParty`), saying 3 or 4 need a bigger screen; a saved 3 or 4 Players reads as 2 there. A `passedAround` game needs no room. Three or more is a `'party'` round. Past 4 only with `passAndPlay`: a game whose players share the screen at once reads more as 4. |
+| `passAndPlay?` | Its players take turns on one device, handing it round, rather than sharing the screen at once. Its loadout is a table (`TableLoadoutScreen`, in place of the two-seat loadout): the game's name beside Back, the Players button on its own row above the seats (PEOPLE up to `maxPlayers`, as many as 8, on any screen; fewer drops the last seats), and a seat button for each person, uncaptioned, a guest named Player and its place, a profile by name, each menu marking the others' colors and profiles taken. A seat leaves by Remove in its own menu (every seat's once there are two) or a sideways swipe, and a seat held still is dragged into a new place in the turn order; one seat is always left. There are no CPU rows and `seatTwo` isn't read: one seat is a `'solo'` round, two `'twoPlayer'`, three or more a `'party'`, whose seats `useActiveRound(game, defaults, 'table')` gives as `TableSeat`s with `table`, who sat in each and in which color, in turn order; `useLoadout` is handed them too (a method, so a game for up to four keeps a hook typed for `PartySeat`s), and How to Play's `GameGuideContext` gets no `partySeats` for it. People only: `partyCpus` isn't read, and neither are `sideBySideWhenWide` and `sideBySideAtComputer`. The seats are the shell's own `table` key, seat 1's color and profile being Home's player's, or the pack's (`PackDefinition.useTable`). What the game puts on the page is `GameLoadout`'s `table`, `onReady`, `readyDisabled`, `footer` and `overlays`. |
+| `passedAround?` | 0.32.0+. Its people take turns on one device, handing it round between turns (CardTastic's Crazy Eights and Four Crowns), rather than each having a part of the screen, but it isn't a `passAndPlay` table: seat 2 is still the CPU, a person or nobody, and CPUs sit beside people with `partyCpus`. Its two-seat loadout stays one person's page however many play: the options as a list, then every person's seat button in one row under it (Player 1 to 4, each a guest or a profile, its menu marking the others' colors and profiles taken and ending in Remove; on the game's options with `placesSeats`), their `seatControl` and `partySeatControl` rows in the list, and player 1's one Ready for everyone. Never halves or quarters, so 3 or 4 people need no bigger screen. `sideBySideWhenWide` and `sideBySideAtComputer` aren't read. With `maxPlayers` 4 and `partyCpus`, the round is a `'party'` of every rider, its people first and its CPUs after (`useActiveRound(game, defaults, true)`'s `seats` and `cpuSeats`). |
+| `peopleNeedTouch?` | 0.32.0+. Its people play at the same moment on one screen (CardTastic's RatSlap, Slapjack and Speed), which takes a touch screen: at a computer (`useAtComputer`) seat 2 is only ever the CPU, a `'person'` in `seatTwo` left out wherever seat 2's choices are read (`seatTwoChoices`: the loadout, `useSeating`, `useActiveRound`'s fallback), and the Players button keeps PEOPLE with 2 and up faded and "2 need a touch screen" under them. A saved 2 Player plays the CPU there. On a phone or tablet, natively or in its browser, `seatTwo` is read as it is. |
+| `partyCpus?` | A round can have more CPUs than seat 2's, up to `maxPlayers` riders in all, on any device: one person against two or three, or CPUs beside two or three people, all at the game's own `cpuDifficulty`. People have the first seats and CPUs the rest (the active round's `cpuSeats`), and the loadout is laid out for the people alone. The Players button's CPUS row then counts them, from None to the seats left, beside the CPU level. The CPUs' colors are worked out from the people's, in every game of a pack where any sets this: a CPU keeps its seat's (`seatColors`, `partySeatColors`) unless it's too near a person's, and there's no Color row to pick one in. Only read with `maxPlayers`. Unset, a party is all people. |
 | no `'cpu'` in `seatTwo` | A game with no CPU, such as `['nobody', 'person']`. Seat 2's saved choice is the whole pack's and starts on the CPU, so `seatTwoFor` reads a choice a game doesn't offer as the CPU where it has one, and as its first choice where it has none: a fresh install opens this game's loadout on that choice, its How to Play describes it, and `useActiveRound` falls back to it. The saved choice only changes when player 1 picks another. |
 | no `useLoadout` | Nothing to set up first: Home opens its play screen straight away, after its How to Play the first time (where that isn't over its board), and a link to its loadout plays it. Its rule variants go in its play screen's Settings: `<SettingsDialog>` takes `children`. |
-| no `cpuDifficulty` (in `GameLoadout`) | A CPU with no levels: player 1's opponent menu offers one plain CPU. |
+| no `cpuDifficulty` (in `GameLoadout`) | A CPU with no levels: the Players button's menu has no LEVEL rows. |
 | `resumable` | A cold launch drops the player back into its play screen if they left the app there rather than backing out of it, with its loadout (when it has one) and Home beneath it, as if they'd walked there, so every way back is a pop. The shell remembers only which game (`lastActiveGame`); the game saves and restores its own board. |
 | `Preview` | Drawn on Home in place of the icon (`GamePreviewProps`: `width`, `height`, the seats' colors, `dark`), in a box of `PREVIEW_ASPECT` (360:200), a frame after Home first paints. While any game has one, Home shows tiles: rows upright, and on a wide screen a grid beside the hero and seat 1's button. A game without one keeps its icon. |
 | no `icon` | Only with a `Preview`, which Home draws in its place. |
@@ -220,17 +289,17 @@ settings for the round `mode` seat 2 makes:
 | Field | |
 | --- | --- |
 | `roundSettings` | The settings the round plays with, committed (liveplay's `activeRound.settings`) once every human seat is Ready. The play screen reads them back with `useActiveRound`. |
-| `options` | `(props: LoadoutOptionsProps) => ReactNode`: the match-options row (board, rules, puck), drawn under the loadout's popover `host` in its colors (`accentColor`, `mutedColor`, `onAccentColor`, `dark`). `onRandomize` and `onReset` are undefined while the loadout folds them into its shared action band. `titleShown` says whether the loadout's header already names the game (beside Back, as the stats screen's title): everywhere but 2 Player face to face, whose back and settings fold into the band between the players, so a game that names itself among its options does so only when it's false. `compact` (0.29.0+) is the form to draw them in: `false` with one person, who has the screen, for a full-width list of settings with titles and captions; `true` whenever two or more people share it (face to face, side by side at a computer, a party), for the compact row of dials that leaves each their half. Draw both from one description with `@tastic/hud`'s `OptionGroup` (0.44.0+) handed `compact`, its `SectionedDropdown`s becoming rows or dials. With one person the list runs the screen's width in a scroll view whose edges fade while there's more to scroll (auto-paper's `FadingScrollView`), every menu inside keeping within it (hud's `PopoverBoundsProvider`); seat 1's controls (Box Hockey's Shot style) are the list's last row, and the seat buttons and Ready sit in a footer under it, always on screen, clear of the home indicator. Ready looks the same while a menu is open, and a press on it, or anywhere in the footer outside the menu, closes the menu without readying. 2 Player face to face (0.29.0+, on `@tastic/split-screen` 0.7.1) gives each person the same at their own edge of the screen: their controls (`seatControl`), then their seat buttons, then Ready nearest the edge, clear of the home indicator for player 1 and the Dynamic Island for player 2, turned to face them, with the dials in the band between. `covered` is true while the loadout is out of sight or under Settings, for options that animate or play something to hold still. |
+| `options` | `(props: LoadoutOptionsProps) => ReactNode`: the match-options row (board, rules, puck), drawn under the loadout's popover `host` in its colors (`accentColor`, `mutedColor`, `onAccentColor`, `dark`). `onRandomize` and `onReset` are undefined while the loadout folds them into its shared action band. `titleShown` says whether the loadout's header already names the game (beside Back, as the stats screen's title): everywhere but 2 Player face to face, whose back and settings fold into the band between the players, so a game that names itself among its options does so only when it's false. `compact` (0.29.0+) is the form to draw them in: `false` with one person, who has the screen, for a full-width list of settings with titles and captions; `true` whenever two or more people share it (face to face, side by side at a computer, a party), for the compact row of dials that leaves each their half. Draw both from one description with `@tastic/hud`'s `OptionGroup` (0.44.0+) handed `compact`, its `SectionedDropdown`s becoming rows or dials. With one person the list runs the screen's width in a scroll view whose edges fade while there's more to scroll (auto-paper's `FadingScrollView`), every menu inside keeping within it (hud's `PopoverBoundsProvider`); seat 1's controls (Box Hockey's Shot style) are the list's last row, and the seat buttons and Ready sit in a footer under it, always on screen, clear of the home indicator. Ready looks the same while a menu is open, and a press on it, or anywhere in the footer outside the menu, closes the menu without readying. 2 Player face to face (0.29.0+, on `@tastic/split-screen` 0.7.1) gives each person the same at their own edge of the screen: their controls (`seatControl`), then their seat buttons, then Ready nearest the edge, clear of the home indicator for player 1 and the Dynamic Island for player 2, turned to face them, with the dials in the band between. Three or four people (0.32.0+, on `@tastic/split-screen` 0.7.2) are seated at their edges too, each in their quarter, their menus opening toward the middle: face to face as two are; at a computer, upright, each column in its own order (the seat button, the controls, then Ready), the far side's seat buttons at the top edge and the near side's Ready at the bottom. `covered` is true while the loadout is out of sight or under Settings, for options that animate or play something to hold still. |
 | `placesSeats?` | With one person the seat buttons sit in the footer under `options`, over Ready. `true` passes them to `options` as `seats` instead (seat 1's controls with them), so a game can put them where it likes (CardTastic: first, above its Daily Deal and rules); the footer then holds Ready alone. 2 Player's seats stay in each person's half. |
 | `drawsReady?` | With one person Ready sits in the footer under `options` (under the seat buttons). `true` draws no Ready and passes `options` an `onReady` that starts the round, for a game that starts it from a control of its own (CardTastic's solitaire games: a New Deal or Continue row in a card, as their Daily Deal's); the footer then holds the seat buttons alone, and with `placesSeats` too there's no footer. 2 Player's Ready buttons stay in each person's half. |
-| `table?` | For a `passAndPlay` game (`TableLoadout`): `perPlayer` (each player has their own things on the page: the seats come first, over the options, a press on a seat shows that seat's rather than opening its menu, the seat shown is ringed and only it has a remove glyph; unset, the options are the table's and the seats sit in the footer over Ready), `badge(id)` (a seat's standing, `{ text, spoken }`, on its top-right corner), `newSession` (`{ message, onConfirm }`: a New session button after the seats, its confirm saying `message`), `removalMessage(id)` (what goes with a seat leaving: a confirm says it first; null leaves straight away) and `switchMessage(id, nextName)` (the same for a seat changing who sits there). |
+| `table?` | For a `passAndPlay` game (`TableLoadout`): `perPlayer` (each player has their own things on the page: the options are the seat shown's, a press on a seat shows that seat's rather than opening its menu, the seat shown is ringed and only its menu has Remove; unset, the options are the table's; either way the seats come after the options in the one scrolling list, resting over Ready while it all fits, only Ready fixed, 0.32.0+, where before a `perPlayer` table put them first in the list and any other in a fixed footer), `badge(id)` (a seat's standing, `{ text, spoken }`, on its top-right corner), `newSession` (`{ message, onConfirm }`: a New session button after the seats, its confirm saying `message`), `removalMessage(id)` (what goes with a seat leaving: a confirm says it first; null leaves straight away) and `switchMessage(id, nextName)` (the same for a seat changing who sits there). |
 | `onReady?`, `readyDisabled?` | A `passAndPlay` game's own start in place of the round the table commits, and Ready held off and dimmed while there's nothing to play. |
 | `footer?`, `overlays?` | A `passAndPlay` game's own things under Ready (AlphaTastic's New Puzzle), and its own layers over the page (its pack chooser, its confirms). |
 | `optionIds` | The popover ids the options row opens, so the loadout lifts the row while one is open: a dial's id, which its list row's menu opens under too. |
 | `randomize`, `reset` | The loadout's randomize and reset buttons. |
-| `seatControl` | `(seat, host, look) => ReactNode \| undefined`: a human seat's controls picker (shot style, keys) in `look`'s colors (`SeatControlLook`: `accentColor`, `seatColor`, `mutedColor`, `dark`), or undefined where the game has none. With one person, unless `placesSeats`, seat 1's is drawn inside an `OptionGroup` as the list's last row (0.29.0+), so a `SectionedDropdown` (hud's `ControlSchemePicker` is one) is a row there and a dial everywhere else. |
+| `seatControl` | `(seat, host, look) => ReactNode \| undefined`: a human seat's controls picker (shot style, keys) in `look`'s colors (`SeatControlLook`: `accentColor`, `seatColor`, `mutedColor`, `dark`), or undefined where the game has none. With one person, unless `placesSeats`, seat 1's is drawn inside an `OptionGroup` as the list's last row (0.29.0+), so a `SectionedDropdown` (hud's `ControlSchemePicker` is one) is a row there and a dial everywhere else. Where people share the screen each person's sits beside their seat button, one row over their Ready (0.32.0+), wrapping under it only where their part of the screen can't hold both. |
 | `partySeatControl?` | The same for seats 3 and 4, in a game that sets `maxPlayers`. Its own field so a game for two keeps a `seatControl` that only knows seats 1 and 2. |
-| `cpuDifficulty?` | The CPU's levels (`{ value, options, onChange }`, the options hud's `MenuOption`s), saved per game, in player 1's opponent menu. Left out by a game with no seat 2, or whose CPU has no levels. |
+| `cpuDifficulty?` | The CPU's levels (`{ value, options, onChange }`, the options hud's `MenuOption`s, easiest first), saved per game, picked in the Players button's LEVEL rows (the shell's, not the game's `options`). A level whose value is `easy`, `normal` or `medium`, or `hard` reads Easy, Medium or Hard there, its label beside it where it's another name ("Rattler"); any other value reads as its label. Left out by a game with no seat 2, or whose CPU has no levels. |
 
 A game's `guide` (`GameGuide`) builds its How to Play cards from the live settings: `version`,
 `selectVersionSeen(state)` and `markSeen(version)` (from `createGameGuideSlice`), `selectInput(state)`
@@ -341,8 +410,11 @@ actions and defaults are exported for a pack's own code and its tests.
   people player 1 last picked and how many CPUs, counted apart for one person and for more
   (`useRoomForParty()` says whether three or four people fit: at a computer, or a window at least
   `PARTY_MIN_WINDOW`, 700pt, on its shortest side). `useSeating(game)`: what those and seat 2's choice
-  come to in one game (`Seating`): `{ seatTwo, mode, partySeats, cpuSeats, humanSeats, playerCounts, players, cpus,
-  riders }`.
+  come to in one game (`Seating`): `{ choices, seatTwo, mode, partySeats, cpuSeats, humanSeats, gamePeople,
+  mostPeople, needsTouch, cpus, riders }` (0.32.0+: `choices` seat 2's choices on this device, `gamePeople` the most
+  people the game takes at once, 1 with no person for seat 2, `mostPeople` the most the window has room for now, in
+  place of `playerCounts` and `players`, and `needsTouch` whether a `peopleNeedTouch` game is at a computer, where
+  `mostPeople` is 1).
 - `usePartySeatColors(seats, cpuSeats?)`: `{ colors, handleColorChange }`, every seat's color (a profile's pick, or
   the seat's guest color, each later seat moved off the earlier ones, and then the CPUs', worked out from
   those), for drawing seats 3 and on (up to 8 in a `passAndPlay` game).
@@ -369,6 +441,8 @@ actions and defaults are exported for a pack's own code and its tests.
 - `useAtComputer()`: true on the web without a touch-first screen (`@tastic/core`'s
   `useIsTouchPrimaryDevice`), where `sideBySideAtComputer` and `MatchChips` see a computer.
 - `roundModeFor(seatTwo)`: `'cpu'` is `'vsCpu'`, `'person'` `'twoPlayer'` and `'nobody'` `'solo'`.
+  `seatTwoChoices(game, atComputer)` (0.32.0+): a game's `seatTwo` on this device, without `'person'` at a
+  computer in a `peopleNeedTouch` game.
   `humanSeatsFor(mode)`: the seats that press Ready, `[1, 2]` in 2 Player and `[1]` otherwise (a party's are
   its own people, `useSeating`'s `humanSeats`); `partySeatsFor(players)`: the seats of a party of that many.
   Types: `Seat` is 1 or 2, `PartySeat` 1 to 4, `TableSeat` 1 to 8 (a party's seats or a `passAndPlay` game's), `CpuSeat` 2 to 4, `PlayerCount` 2 to 8 (past 4 only in a `passAndPlay` game), and `RoundMode` a
@@ -541,10 +615,11 @@ what the shell started using (noted in the table).
 | `@rific/toaster` | >=0.10.1 | toasts |
 | `@tastic/core` | >=0.16.0 | the seat mode from the window's shape, the root background, the test for a computer behind `useAtComputer` (0.16.0's `useIsTouchPrimaryDevice`) |
 | `react-native-sortables`, `@rific/gestures` | >=1.10.1, >=0.1.5 | a pass and play table's seats dragged into a new order and swiped away |
-| `@tastic/hud` | >=0.44.0 | Settings, the stats screen, the loadout's panels (its Skia-free `/lobby` entry, new in 0.26.0; 0.27.1's options for a pack drawn on its own backdrop; 0.28.0's Ready pill; 0.29.0's leading Settings sections), How to Play, and `ScreenFrame` around the stats screen, Profiles, Edit Profile and the toaster (0.34.0, where `RotatedFrame` became `ScreenFrame`), a pack's lettering (0.35.0's `LetteringProvider`), Settings' Profile row (0.37.0's `profilesRow`), the stats screen with no header band in a landscape window (0.41.0's `tabs` and `maxContentWidth`), a party's seats taken by several others (0.42.0's `takenColors` and `takenProfileIds`), a game's options as a list with one person and every dialog's header compact (0.44.0's `OptionGroup`, `OptionActions` and `DialogHeader`) |
-| `@tastic/profile` | >=0.33.0 | profiles and the shared roster, the seat buttons, seat colors, the dividers in player 1's opponent menu (0.18.0's `dividerBefore`), and each profile's Edit Profile screen (0.22.0's `EditProfileScreen`, behind `EditProfileRoute`, with a pack's sections from 0.25.0), the seat buttons' captions (0.29.0), Profiles and Edit Profile with no header band in a landscape window (0.30.0's `maxContentWidth`), favorites (0.31.0's `groupProfiles` and Edit Profile's Favorite switch), the opponent menu's questions and a party's colors (0.32.0's `QuestionPicker` and `avoidSeatColorClash` for any number of seats), the opponent menu's headings and its profiles (0.33.0's option `heading` and `profile`) |
+| `react-native-svg` | >=15.16.0 | the Players button's seat ring (hud's own dials are Skia, which a pack may not have) |
+| `@tastic/hud` | >=0.45.0 | Settings, the stats screen, the loadout's panels (its Skia-free `/lobby` entry, new in 0.26.0; 0.27.1's options for a pack drawn on its own backdrop; 0.28.0's Ready pill; 0.29.0's leading Settings sections), How to Play, and `ScreenFrame` around the stats screen, Profiles, Edit Profile and the toaster (0.34.0, where `RotatedFrame` became `ScreenFrame`), a pack's lettering (0.35.0's `LetteringProvider`), Settings' Profile row (0.37.0's `profilesRow`), the stats screen with no header band in a landscape window (0.41.0's `tabs` and `maxContentWidth`), a party's seats taken by several others (0.42.0's `takenColors` and `takenProfileIds`), a game's options as a list with one person and every dialog's header compact (0.44.0's `OptionGroup`, `OptionActions` and `DialogHeader`), Remove in a seat's menu (0.45.0's `PlayerSetupPanel` `onRemove` and `removeLabel`, and its dial measurements, `DIAL_SIZE` and the rest, which size the Players button beside the dials) |
+| `@tastic/profile` | >=0.35.0 | profiles and the shared roster, the seat buttons, seat colors, the dividers in the stats screen's player picker (0.18.0's `dividerBefore`), and each profile's Edit Profile screen (0.22.0's `EditProfileScreen`, behind `EditProfileRoute`, with a pack's sections from 0.25.0), the seat buttons' captions (0.29.0), Profiles and Edit Profile with no header band in a landscape window (0.30.0's `maxContentWidth`), favorites (0.31.0's `groupProfiles` and Edit Profile's Favorite switch), a party's colors (0.32.0's `avoidSeatColorClash` for any number of seats), the menus' headings and profile rows (0.33.0's option `heading` and `profile`), the Players button (0.34.0's `SegmentedPicker`, its rows, faded counts and note, its `relayoutKey`, and its `ring` and `accessibilityDetail` for the seat ring and the CPUs' level; `ProfilePicker`'s `onRemove` and `removeLabel` for a seat's Remove row, and the guest row's Guest default), and a seat menu slid back into a party's quarter (0.35.0's `shift`, with hud 0.45.0) |
 | `@tastic/achievements` | >=0.6.0 | `createGameStats`, `forgetProfileAchievements` |
-| `@tastic/split-screen` | >=0.7.1 | the 2 Player loadout's two halves, each player's column at their own edge (0.7.1), and a party's quarters (0.7.0's `FourZoneLayout`) |
+| `@tastic/split-screen` | >=0.7.2 | the 2 Player loadout's two halves, each player's column at their own edge (0.7.1), the gaps beside the shared band giving way in a short window and the halves brought closer in a narrow one (0.7.2's `sideBySideGap` and `SIDE_BY_SIDE_GAP`), a party's quarters (0.7.0's `FourZoneLayout`), each at its own edge (0.7.2), and which open menu draws on top (0.7.2's numbered `*Elevated`) |
 | `@tastic/edge-guard` | >=0.2.0 | Edge Guard during play (`useEdgeGestureGuard` on iOS, `edgeGuardScreenOptions` on Android) |
 
 The two UI sounds every button plays (`assets/sounds/select.wav` and `notification.wav`) ship with the

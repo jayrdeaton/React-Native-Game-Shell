@@ -1,5 +1,4 @@
 import { FadingScrollView, getRgb, useAutoPaperTheme } from '@rific/auto-paper'
-import { IconButton } from '@rific/feedback-press'
 import { ConfirmDialog, CornerActionButtons, PopoverBoundsProvider, PressAwayOverlay, useLettering, usePopoverHost, type ViewInstance } from '@tastic/hud/chrome'
 import { ReadyButton } from '@tastic/hud/lobby'
 import { router, useFocusEffect, useIsFocused } from 'expo-router'
@@ -13,6 +12,7 @@ import type { Action, Dispatch } from 'redux'
 
 import { replaySubject } from '../components/GuideCards'
 import { useGameGuide } from '../components/GuideHost'
+import { PLAYERS_BUTTON_ID, PlayersButton } from '../components/PlayersButton'
 import { SettingsDialog } from '../components/SettingsDialog'
 import { isTableSeatMenuOpen, TableSeats } from '../components/TableSeats'
 import { useProfiles } from '../hooks/useProfiles'
@@ -28,18 +28,18 @@ import type { TableSeat } from '../types'
 import type { LoadoutGame } from './LoadoutScreen'
 
 // The header, placed as the two-seat loadout's (LoadoutScreen): the game's name beside Back, centered on the
-// corner buttons' 52pt row, clear of Add player and the Settings button on the right.
+// corner buttons' 52pt row, clear of the Settings button on the right.
 const HEADER_TOP = 8
 const HEADER_ROW_HEIGHT = 52
 const HEADER_TITLE_LEFT = 64
-// Settings' 52pt corner (8pt from the edge, Paper's 6pt margins around its 40pt box), then Add player's.
-const CORNER_BUTTON = 52
-const HEADER_TITLE_RIGHT = 8 + 2 * CORNER_BUTTON + 4
+const HEADER_TITLE_RIGHT = 60
 const FRAME_PADDING = 16
 // Ready while there's nothing to play: there, dimmed, and off.
 const DISABLED_OPACITY = 0.38
 
-type Confirm = { kind: 'remove'; id: string; title: string; message: string } | { kind: 'switch'; id: string; profileId: string | null; title: string; message: string } | { kind: 'session'; message: string }
+// A seat leaving asks first where the game says something goes with it; a lower count of people (`then`) goes on
+// dropping the seats after it once that's answered.
+type Confirm = { kind: 'remove'; id: string; title: string; message: string; then?: readonly string[] } | { kind: 'switch'; id: string; profileId: string | null; title: string; message: string } | { kind: 'session'; message: string }
 
 // Claims a touch nothing inside claimed (the seats' group while a menu is open).
 const claimTap = () => true
@@ -53,14 +53,19 @@ function SeatOneTheme() {
 }
 
 // A pass and play game's loadout (GameDefinition.passAndPlay; Jay, 2026-12-10, from AlphaTastic's table): one to
-// eight seats taking turns on one device. The game's name beside Back, Add player just left of Settings (where it
-// never moves as seats come and go), the game's options as one person's full-width list, and one Ready in the
-// footer. A seat's button says who sits there (a profile, or its guest, Player and its place) and their color; a
-// seat leaves by its remove glyph or a sideways swipe, asking first where the game says something goes with it
+// eight seats taking turns on one device. The game's name beside Back, the game's options as one person's
+// full-width list, and one Ready under it. Who plays is the Players button on its own row above the seats (PlayersButton,
+// Jay 2026-12-11: one way to say who plays in every game), its PEOPLE row 1 to the game's most. A seat's button says who sits there (a profile, or its guest, Player and its place) and their color; a
+// seat leaves by Remove in its own menu or a sideways swipe, asking first where the game says something goes with it
 // (TableLoadout.removalMessage); held still, it can be dragged into a new place in the turn order. One seat is a
-// game alone. Where each player has their own things on the page (TableLoadout.perPlayer) the seats come first,
-// over the options, and the page shows one seat's at a time; otherwise the options are the table's and the seats
-// sit in the footer over Ready. Remounted per game (the route keys it by id).
+// game alone. The seats sit at the bottom, right over Ready, as the player pickers do on every other game's setup
+// page (Jay, 2026-12-12, for AlphaTastic: "I think the player pickers should be at the bottom too, like in the
+// other games"), but in the one scrolling list with the options, only Ready fixed under it (Jay, the same day,
+// "Yes, one scroll": in a fixed footer, eight seats left AlphaTastic's packs card out of sight under them, "When
+// picking 8 players the pack picker completely goes away"). While it all fits the seats rest at the list's
+// bottom; once it doesn't, the options and then the seats scroll as one, the list's edges fading. Where each player
+// has their own things on the page (TableLoadout.perPlayer) the options above them are one seat's at a time, that
+// seat ringed; otherwise they're the table's. Remounted per game (the route keys it by id).
 export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
   const pack = usePack()
   const table = useTable()
@@ -169,17 +174,46 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
     },
     [table, nameOf]
   )
-  const handleAdd = useCallback(() => {
-    host.close()
-    table.add()
-  }, [host, table])
+  // Seats dropped from the end, the last first, each asking first as its Remove does; a Cancel keeps it and
+  // every seat before it. A confirm closes the Players button's menu, so the question is the one thing up.
+  const dropSeats = useCallback(
+    (ids: readonly string[]) => {
+      for (let index = 0; index < ids.length; index++) {
+        const id = ids[index]!
+        const message = tableLoadout?.removalMessage?.(id)
+        if (message) {
+          host.close()
+          setConfirm({ kind: 'remove', id, title: `Remove ${nameOf(id)}?`, message, then: ids.slice(index + 1) })
+          return
+        }
+        table.remove(id)
+      }
+    },
+    [tableLoadout, nameOf, table, host]
+  )
+  // A new count of people from the Players button (its menu staying open): guests added at the end, as Add player
+  // did, or the last seats dropped, the seat shown moving to the last one kept.
+  const handlePeopleChange = useCallback(
+    (count: number) => {
+      if (count > seats.length) {
+        for (let added = seats.length; added < count; added++) table.add()
+        return
+      }
+      const dropping = seats.slice(count).map((seat) => seat.id)
+      if (perPlayer && table.focusedId !== null && dropping.includes(table.focusedId)) table.focus(seats[count - 1]!.id)
+      dropSeats(dropping.reverse())
+    },
+    [seats, table, perPlayer, dropSeats]
+  )
   const newSession = tableLoadout?.newSession
   const handleNewSession = useMemo(() => (newSession ? () => setConfirm({ kind: 'session', message: newSession.message }) : undefined), [newSession])
   const handleConfirm = () => {
     if (!confirm) return
     setConfirm(null)
-    if (confirm.kind === 'remove') removeNow(confirm.id)
-    else if (confirm.kind === 'switch') table.seatProfile(confirm.id, confirm.profileId)
+    if (confirm.kind === 'remove') {
+      removeNow(confirm.id)
+      if (confirm.then) dropSeats(confirm.then)
+    } else if (confirm.kind === 'switch') table.seatProfile(confirm.id, confirm.profileId)
     else newSession?.onConfirm()
   }
 
@@ -195,15 +229,33 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
     router.push(playHref(game.id))
   }
 
-  const seatMenuOpen = isTableSeatMenuOpen(host.openId)
+  const listBounds = useRef<ViewInstance>(null)
+  const seatsRef = useRef<ViewInstance>(null)
+  // The room the seats' and the Players button's menus open into: the list as it shows, down to the seats' top. So
+  // every one opens up, over the options (or the seats before its own), never down over the seats after it (which
+  // TableSeats draws over it) or past the list's bottom, as when the seats sat in a fixed footer under the list.
+  // One too tall for that room scrolls. Only its measureInWindow is read (hud's placement, on each open), so a
+  // ref-shaped object stands in for a view. The seats' top above the list's (scrolled past) leaves it no room.
+  const seatMenuBounds = useMemo(() => {
+    const measureInWindow = (done: (x: number, y: number, width: number, height: number) => void) => {
+      const list = listBounds.current
+      const seatsView = seatsRef.current
+      if (!list || !seatsView) return list?.measureInWindow(done)
+      list.measureInWindow((x, y, width, height) => seatsView.measureInWindow((_sx, seatsTop) => done(x, y, width, Math.max(0, Math.min(height, seatsTop - y)))))
+    }
+    return { current: { measureInWindow } as unknown as ViewInstance }
+  }, [])
+  // Made once per change, so the seats (memoized) don't draw again for it.
+  const playersButton = useMemo(() => <PlayersButton host={host} people={seats.length} mostPeople={most} onPeopleChange={handlePeopleChange} color={themeColors.tertiary} mutedColor={fgMuted} dark={dark} triggerStyle={triggerStyle} />, [host, fgMuted, seats.length, most, handlePeopleChange, themeColors.tertiary, dark, triggerStyle])
+  const seatMenuOpen = isTableSeatMenuOpen(host.openId) || host.openId === PLAYERS_BUTTON_ID
   const menuOpen = host.openId !== null
   // Raised over the catcher beside it while a seat's menu is open (the menu draws over what follows), so a tap in the
   // group itself never reaches that catcher: the group closes the menu on any tap nothing in it claims. While a menu
   // is open the other seats and New session let touches through to it (TableSeats), so a tap on them only closes
   // the menu too.
   const seatsBlock = (
-    <View testID='table-seats-block' collapsable={false} onStartShouldSetResponder={menuOpen ? claimTap : undefined} onResponderRelease={menuOpen ? host.close : undefined} style={[styles.seats, seatMenuOpen && styles.raised]}>
-      <TableSeats seats={seats} names={names} profiles={profiles} host={host} perPlayer={perPlayer} focusedId={table.focusedId} motion={motion} badge={tableLoadout?.badge} removingId={confirm?.kind === 'remove' ? confirm.id : null} onFocus={handleFocus} onPick={handlePick} onRemove={handleRemove} onReorder={table.reorder} onColorChange={table.setColor} onNewSession={handleNewSession} onManageProfiles={() => router.push(profilesHref(1))} wrapSeat={table.wrapSeat} dark={dark} colorCaption={pack.colorCaption} nullLabel={pack.nullLabel} previewValue={seatPreview} triggerStyle={triggerStyle} surfaceColor={themeColors.surface} usePickerAlign={pack.usePickerAlign} />
+    <View ref={seatsRef} testID='table-seats-block' collapsable={false} onStartShouldSetResponder={menuOpen ? claimTap : undefined} onResponderRelease={menuOpen ? host.close : undefined} style={[styles.seats, seatMenuOpen && styles.raised]}>
+      <TableSeats seats={seats} names={names} profiles={profiles} host={host} perPlayer={perPlayer} focusedId={table.focusedId} motion={motion} badge={tableLoadout?.badge} removingId={confirm?.kind === 'remove' ? confirm.id : null} onFocus={handleFocus} onPick={handlePick} onRemove={handleRemove} onReorder={table.reorder} onColorChange={table.setColor} onNewSession={handleNewSession} playersButton={playersButton} onManageProfiles={() => router.push(profilesHref(1))} wrapSeat={table.wrapSeat} dark={dark} colorCaption={pack.colorCaption} previewValue={seatPreview} triggerStyle={triggerStyle} surfaceColor={themeColors.surface} />
     </View>
   )
   const options = loadout.options({ compact: false, host, accentColor: themeColors.tertiary, mutedColor: fgMuted, onAccentColor: themeColors.onTertiary, dark, titleShown: true, covered, onRandomize: loadout.randomize, onReset: loadout.reset })
@@ -217,11 +269,13 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
   const confirmTitle = confirm?.kind === 'session' ? 'New Session?' : (confirm?.title ?? '')
   const confirmLabel = confirm?.kind === 'remove' ? 'Remove' : confirm?.kind === 'switch' ? 'Switch' : 'New Session'
 
-  const listBounds = useRef<ViewInstance>(null)
   return (
     <View style={[styles.container, { backgroundColor: bg }]}>
       {pack.useTable ? null : <SeatOneTheme />}
-      <View style={[styles.frame, { paddingTop: HEADER_TOP + HEADER_ROW_HEIGHT + insets.top }]}>
+      {/* The frame takes a press nothing else takes while a menu is open, and closes it (2026-12-12): a press on
+      a group's empty space (beside the options while one of their menus is open and lifts them) used to stop at
+      it and leave the menu open. A menu's own box keeps the presses on its background (hud's PopoverBody). */}
+      <View testID='loadout-frame' style={[styles.frame, { paddingTop: HEADER_TOP + HEADER_ROW_HEIGHT + insets.top }]} onStartShouldSetResponder={menuOpen ? claimTap : undefined} onResponderRelease={menuOpen ? host.close : undefined}>
         <PressAwayOverlay active={host.openId !== null} onPress={host.close} />
         <CornerActionButtons
           onBack={safeBack}
@@ -232,7 +286,6 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
           fg={fg}
           insets={insets}
         />
-        <IconButton icon='account-plus' iconColor={fg} size={24} disabled={seats.length >= most} onPress={handleAdd} accessibilityLabel='Add player' style={[styles.add, { top: HEADER_TOP + insets.top, right: 8 + CORNER_BUTTON + insets.right }]} />
         <View style={[styles.headerTitle, { top: HEADER_TOP + insets.top, left: HEADER_TITLE_LEFT + insets.left, right: HEADER_TITLE_RIGHT + insets.right }]} pointerEvents='none'>
           <Text variant='headlineSmall' numberOfLines={1} accessibilityRole='header' style={[styles.title, { color: fg }, lettering]}>
             {game.title}
@@ -240,25 +293,25 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
         </View>
 
         <View style={styles.alone}>
-          <View ref={listBounds} collapsable={false} style={styles.listBounds}>
+          <View ref={listBounds} testID='loadout-list-bounds' collapsable={false} style={styles.listBounds}>
             <PopoverBoundsProvider value={listBounds}>
               <FadingScrollView testID='loadout-list' contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
                 {/* Over the list's rows (a tap on one only closes the open menu) and under the raised group holding
                     the menu. On native zIndex only orders one parent's children, and a later sibling draws over an
-                    earlier one, so first in the list alone left the rows after it on top. The seats' and the options'
-                    wrappers don't collapse (collapsable): Fabric flattens a View with only layout props, which would
+                    earlier one, so first in the list alone left the rows after it on top. The options' wrapper (and the
+                    seats') doesn't collapse (collapsable): Fabric flattens a View with only layout props, which would
                     make a game's own layers (a card lifted to zIndex 1 inside its cell) siblings of this catcher. */}
                 <PressAwayOverlay active={host.openId !== null} onPress={host.close} style={styles.pressAway} />
-                {perPlayer && seatsBlock}
+                {/* The room over the seats, the options centered in it while it all fits. */}
                 <View testID='table-options' collapsable={false} style={[styles.optionsList, optionsOpen && styles.raised]}>
                   {options}
                 </View>
+                <PopoverBoundsProvider value={seatMenuBounds}>{seatsBlock}</PopoverBoundsProvider>
               </FadingScrollView>
             </PopoverBoundsProvider>
           </View>
-          <View testID='loadout-footer' style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }, !perPlayer && seatMenuOpen && styles.raised]}>
+          <View testID='loadout-footer' style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
             <PressAwayOverlay active={host.openId !== null} onPress={host.close} style={styles.pressAway} />
-            {!perPlayer && seatsBlock}
             <View testID='ready-holder' pointerEvents={readyDisabled || readyPassesThrough ? 'none' : 'auto'} accessibilityState={{ disabled: readyDisabled }} style={readyDisabled && styles.disabled}>
               <ReadyButton color={readyColor} ready={false} onToggleReady={start} surfaceColor={readySurface} dark={dark} />
             </View>
@@ -281,22 +334,23 @@ function halfOf(color: string): string | undefined {
 }
 
 const styles = StyleSheet.create({
-  add: { position: 'absolute', zIndex: 1 },
   alone: { alignSelf: 'stretch', flex: 1, marginHorizontal: -FRAME_PADDING },
   container: { flex: 1 },
   disabled: { opacity: DISABLED_OPACITY },
-  // The seats (when they're the table's) and Ready under the list, its bottom inset under them.
-  footer: { alignItems: 'center', gap: 16, paddingHorizontal: FRAME_PADDING, paddingTop: 12 },
+  // Ready (and a game's own footer) under the list, its bottom inset under them. The list's own bottom padding is
+  // the room between the seats and Ready.
+  footer: { alignItems: 'center', gap: 16, paddingHorizontal: FRAME_PADDING },
   frame: { alignItems: 'center', flex: 1, paddingHorizontal: FRAME_PADDING },
   headerTitle: { height: HEADER_ROW_HEIGHT, justifyContent: 'center', position: 'absolute' },
   listBounds: { flex: 1 },
-  // Centered while it fits, scrolling from the top once it doesn't.
-  listContent: { flexGrow: 1, gap: 20, justifyContent: 'center', paddingBottom: 16, paddingHorizontal: FRAME_PADDING, paddingTop: 16 },
-  optionsList: { alignSelf: 'stretch' },
+  // As tall as the list at least, the seats at its bottom; scrolling from the top once it's taller.
+  listContent: { flexGrow: 1, paddingBottom: 16, paddingHorizontal: FRAME_PADDING, paddingTop: 16 },
+  optionsList: { alignSelf: 'stretch', flexGrow: 1, justifyContent: 'center' },
   pill: { borderRadius: 999 },
   // Over everything in its parent but a raised group.
   pressAway: { zIndex: 1 },
   raised: { zIndex: 100 },
-  seats: { alignSelf: 'stretch' },
+  // As far under the options as when the seats sat in a footer under the list (its 16 and the footer's 12).
+  seats: { alignSelf: 'stretch', marginTop: 28 },
   title: { fontWeight: 'bold' }
 })

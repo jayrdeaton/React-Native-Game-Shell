@@ -51,8 +51,8 @@ describe.each([
 })
 
 it('needs the room for three people and four, and then fills the seats they leave', async () => {
-  expect(await seating(PHONE, 'person', { players: 3, cpusTogether: 1 })).toMatchObject({ players: 2, humanSeats: [1, 2], cpuSeats: [3], playerCounts: undefined })
-  expect(await seating(TABLET, 'person', { players: 3, cpusTogether: 2 })).toMatchObject({ partySeats: [1, 2, 3, 4], humanSeats: [1, 2, 3], cpuSeats: [4], cpus: 1, playerCounts: [2, 3, 4] })
+  expect(await seating(PHONE, 'person', { players: 3, cpusTogether: 1 })).toMatchObject({ humanSeats: [1, 2], cpuSeats: [3], gamePeople: 4, mostPeople: 2 })
+  expect(await seating(TABLET, 'person', { players: 3, cpusTogether: 2 })).toMatchObject({ partySeats: [1, 2, 3, 4], humanSeats: [1, 2, 3], cpuSeats: [4], cpus: 1, gamePeople: 4, mostPeople: 4 })
   expect(await seating(TABLET, 'person', { players: 4, cpusTogether: 2 })).toMatchObject({ humanSeats: [1, 2, 3, 4], cpuSeats: [] })
 })
 
@@ -60,7 +60,7 @@ it('keeps a game that takes none to the CPU it has', async () => {
   const none = { partyCpus: undefined }
   expect(await seating(TABLET, 'cpu', { cpusAlone: 3 }, none)).toMatchObject({ mode: 'vsCpu', cpus: 1, riders: 2 })
   expect(await seating(TABLET, 'person', { cpusTogether: 2 }, none)).toMatchObject({ mode: 'twoPlayer', cpus: 0 })
-  expect(await seating(TABLET, 'person', { players: 4, cpusTogether: 2 }, { maxPlayers: undefined, ...none })).toMatchObject({ mode: 'twoPlayer', playerCounts: undefined })
+  expect(await seating(TABLET, 'person', { players: 4, cpusTogether: 2 }, { maxPlayers: undefined, ...none })).toMatchObject({ mode: 'twoPlayer', gamePeople: 2, mostPeople: 2 })
 })
 
 describe('a pass and play game (passAndPlay)', () => {
@@ -82,7 +82,7 @@ describe('a pass and play game (passAndPlay)', () => {
     ['a phone', PHONE],
     ['a tablet', TABLET]
   ])('seats everyone at its table on %s, up to eight, needing no room', async (_name, window) => {
-    expect(await tableSeating(window, 6)).toMatchObject({ mode: 'party', partySeats: [1, 2, 3, 4, 5, 6], humanSeats: [1, 2, 3, 4, 5, 6], cpuSeats: [], players: 6, playerCounts: undefined })
+    expect(await tableSeating(window, 6)).toMatchObject({ mode: 'party', partySeats: [1, 2, 3, 4, 5, 6], humanSeats: [1, 2, 3, 4, 5, 6], cpuSeats: [] })
     expect(await tableSeating(window, 8)).toMatchObject({ humanSeats: [1, 2, 3, 4, 5, 6, 7, 8] })
   })
 
@@ -96,12 +96,12 @@ describe('a pass and play game (passAndPlay)', () => {
   })
 
   it('stops at its own most', async () => {
-    expect(await tableSeating(PHONE, 7, { ...passing, maxPlayers: 5 })).toMatchObject({ players: 5, humanSeats: [1, 2, 3, 4, 5] })
+    expect(await tableSeating(PHONE, 7, { ...passing, maxPlayers: 5 })).toMatchObject({ humanSeats: [1, 2, 3, 4, 5] })
   })
 })
 
 it('reads more than four as four where people share the screen at once', async () => {
-  expect(await seating(TABLET, 'person', { players: 4, cpusTogether: 0 }, { maxPlayers: 8, partyCpus: undefined })).toMatchObject({ humanSeats: [1, 2, 3, 4], playerCounts: [2, 3, 4] })
+  expect(await seating(TABLET, 'person', { players: 4, cpusTogether: 0 }, { maxPlayers: 8, partyCpus: undefined })).toMatchObject({ humanSeats: [1, 2, 3, 4], gamePeople: 4, mostPeople: 4 })
 })
 
 it('keeps its seats the same arrays until something changes', async () => {

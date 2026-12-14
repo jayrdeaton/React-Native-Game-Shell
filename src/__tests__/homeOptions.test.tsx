@@ -1,7 +1,5 @@
-import type { AlignResult } from '@tastic/hud/chrome'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { router } from 'expo-router'
-import { createRef } from 'react'
 import { Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 
 import { HomeScreen } from '../screens/HomeScreen'
@@ -139,12 +137,10 @@ describe("seat 1's button", () => {
     expect(lastPicker()).toEqual(expect.objectContaining({ caption: 'Player' }))
   })
 
-  it('says P1 for a guest by default, and what the pack says where it says', async () => {
+  it('says P1 for a guest and leaves the guest row to the picker, the same in every pack', async () => {
     await renderHome()
-    expect(lastPicker()).toEqual(expect.objectContaining({ guestLabel: 'P1', nullLabel: undefined }))
-
-    await renderHome({ guestLabel: 'GUEST', nullLabel: 'Guest' })
-    expect(lastPicker()).toEqual(expect.objectContaining({ guestLabel: 'GUEST', nullLabel: 'Guest' }))
+    expect(lastPicker().guestLabel).toBe('P1')
+    expect(lastPicker().nullLabel).toBeUndefined()
   })
 
   it("draws seat 1's color and every swatch through the pack's previewColor", async () => {
@@ -197,26 +193,10 @@ describe('a pack that leaves the player to its loadouts', () => {
 })
 
 describe("seat 1's menu placement", () => {
-  // A stand-in placement that says where it was asked to place what.
-  const placement = (open: boolean, width: number, height: number): AlignResult => ({ align: 'center', verticalAlign: open ? 'above' : 'below', maxHeight: width + height, measured: true, triggerRef: createRef() })
-
-  it("is hud's own by default", async () => {
+  it("is hud's own in every pack", async () => {
     await renderHome()
 
     expect(lastPicker().alignOverride).toBeUndefined()
-  })
-
-  it("is the pack's own where it has one, sized from the menu the picker draws, and told when it opens", async () => {
-    const usePickerAlign = jest.fn(placement)
-    await renderHome({ usePickerAlign })
-    expect(lastPicker().alignOverride.verticalAlign).toBe('below')
-    const [, width, height] = usePickerAlign.mock.lastCall!
-    expect(width).toBeGreaterThan(0)
-    expect(height).toBeGreaterThan(0)
-
-    await act(async () => fireEvent.press(screen.getByTestId('seat-1')))
-    expect(usePickerAlign.mock.lastCall![0]).toBe(true)
-    expect(lastPicker().alignOverride.verticalAlign).toBe('above')
   })
 })
 

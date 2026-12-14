@@ -1,7 +1,7 @@
 import { defaultColors, FadingScrollView, useAutoPaperTheme } from '@rific/auto-paper'
 import { IconButton, Pressable } from '@rific/feedback-press'
 import { PressAwayOverlay, usePopoverHost, useWellColors, WELL_SHADOW } from '@tastic/hud/chrome'
-import { getProfilePickerContentSize, type Profile, ProfilePicker, type ProfilePickerColorSection } from '@tastic/profile'
+import { type Profile, ProfilePicker, type ProfilePickerColorSection } from '@tastic/profile'
 import { router, useFocusEffect, useIsFocused } from 'expo-router'
 import { createContext, memo, type ReactNode, startTransition, useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { AppState, type AppStateStatus, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Platform, type ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
@@ -191,14 +191,8 @@ function HomeMenu() {
   const openRules = useCallback((game: PackGameDefinition) => (game.Rules ? setRulesGame(game) : openFor(game.id)), [openFor])
 
   const colorSection: ProfilePickerColorSection = { value: p1Color, onChange: handleP1ColorChange, swatches: defaultColors, caption: selectedProfile ? pack.colorCaption : undefined, previewValue: previewColor ? (hex: string) => previewColor(hex, dark) : undefined }
-  // The pack's own placement for the menu (PackDefinition.usePickerAlign), sized from the same rows
-  // and color page the picker draws; hud's own without one. The pack never changes while it runs.
-  const usePickerAlign = pack.usePickerAlign ?? noPickerAlign
-  const pickerSize = getProfilePickerContentSize(profiles, true, colorSection)
-  const pickerAlign = usePickerAlign(pickerHost.openId === `${SEAT_ONE_PICKER}-profile`, pickerSize.width, pickerSize.height)
-
   // A pack can leave seat 1's button off Home (PackDefinition.homePlayerPicker)
-  const picker = <ProfilePicker idPrefix={SEAT_ONE_PICKER} host={pickerHost} caption='Player' profiles={profiles} selectedId={lastSelected[1]} color={p1Drawn} dark={dark} guestLabel={pack.guestLabel ?? 'P1'} nullLabel={pack.nullLabel} onSelect={(profile: Profile | null) => selectProfile(1, profile?.id ?? null)} onManage={() => router.push(profilesHref(1))} colorSection={colorSection} alignOverride={pickerAlign} triggerStyle={triggerStyle} />
+  const picker = <ProfilePicker idPrefix={SEAT_ONE_PICKER} host={pickerHost} caption='Player' profiles={profiles} selectedId={lastSelected[1]} color={p1Drawn} dark={dark} guestLabel='P1' onSelect={(profile: Profile | null) => selectProfile(1, profile?.id ?? null)} onManage={() => router.push(profilesHref(1))} colorSection={colorSection} triggerStyle={triggerStyle} />
 
   // Closes seat 1's menu on a press anywhere but the menu and its button. Where it's mounted matters on
   // a phone, where zIndex only orders the children of one parent: the menu lives inside the scroller in
@@ -274,9 +268,6 @@ function HomeMenu() {
 
 // Seat 1's button's popover id prefix (its menu is `${SEAT_ONE_PICKER}-profile`).
 const SEAT_ONE_PICKER = 'home-p1'
-
-// No placement of the pack's own: hud places the menu itself.
-const noPickerAlign = () => undefined
 
 // The upright layout's hero has no box to fit.
 const NO_FIT: { width?: number; height: number } = { height: 0 }

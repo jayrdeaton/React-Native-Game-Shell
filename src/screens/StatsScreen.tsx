@@ -1,6 +1,6 @@
 import { useAutoPaperTheme } from '@rific/auto-paper'
 import { BaseStatsScreen, type PopoverHost, PressAwayOverlay, ScreenFrame, usePopoverHost } from '@tastic/hud/chrome'
-import { getOptionPickerContentSize, groupProfiles, OptionPicker, type OptionPickerOption, type Profile } from '@tastic/profile'
+import { groupProfiles, OptionPicker, type OptionPickerOption, type Profile } from '@tastic/profile'
 import { router } from 'expo-router'
 import { type ReactNode, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
@@ -90,8 +90,6 @@ function StatsPressAway({ host, children }: { host: PopoverHost; children: React
 // A pack whose Reset follows the game picker resets each game's own (GameDefinition.resetStats).
 const useNoPackReset = () => null
 
-// No placement of the pack's own: hud places the pickers' menus itself.
-const noPickerAlign = () => undefined
 // No player of the pack's own to open on.
 const useNoStatsPlayer = (): string | null => null
 
@@ -105,13 +103,14 @@ function StatsContent({ pickerHost }: { pickerHost: PopoverHost }) {
 
   const [tab, setTab] = useState<string>(STATS)
   const [gameId, setGameId] = useState<string>(ALL_GAMES)
-  // Opens on the pack's own player where it says who is playing (PackDefinition.useStatsPlayer), on
-  // whoever is in seat 1 (Guest for a guest) where the pack keeps a guest's stats, else on Everyone.
+  // Opens on the pack's own player where it says who is playing (PackDefinition.useStatsPlayer), else on
+  // whoever is in seat 1: their profile, or for a guest Guest where the pack keeps a guest's stats and
+  // Everyone where it doesn't (Jay, 2026-12-13: every game alike, as CardTastic opened).
   // Self-heals to Everyone if the selected profile is deleted while this screen is mounted, and from
   // Guest once there is no profile (Everyone is then just the guest).
   const useStatsPlayer = pack.useStatsPlayer ?? useNoStatsPlayer
   const statsPlayer = useStatsPlayer()
-  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(() => (pack.useStatsPlayer ? statsPlayer : pack.guestStats ? (lastSelected[1] ?? GUEST_PLAYER_ID) : null))
+  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(() => (pack.useStatsPlayer ? statsPlayer : (lastSelected[1] ?? (pack.guestStats ? GUEST_PLAYER_ID : null))))
   const profileId = selectedProfileId && profiles.length > 0 && ((pack.guestStats && selectedProfileId === GUEST_PLAYER_ID) || profiles.some((p) => p.id === selectedProfileId)) ? selectedProfileId : null
 
   // With Home's tabs, the game picker groups the games by them (Jay, 2026-11-20: Solitaire and Two Player, a shorter list), and can be
@@ -155,13 +154,6 @@ function StatsContent({ pickerHost }: { pickerHost: PopoverHost }) {
   const packReset = usePackReset()
   const reset = resetFor(pack, packReset, profileId, profiles, games, () => games.forEach((g) => g.resetStats && dispatch(g.resetStats())))
 
-  // The pack's own placement for the pickers' menus (PackDefinition.usePickerAlign), sized from their rows.
-  const usePickerAlign = pack.usePickerAlign ?? noPickerAlign
-  const playerSize = getOptionPickerContentSize(playerOptions)
-  const gameSize = getOptionPickerContentSize(gameOptions)
-  const playerAlign = usePickerAlign(pickerHost.openId === PLAYER_PICKER_ID, playerSize.width, playerSize.height)
-  const gameAlign = usePickerAlign(pickerHost.openId === GAME_PICKER_ID, gameSize.width, gameSize.height)
-
   // Over the pack's Backdrop the page is transparent, with its tabs and pickers on the theme's surface.
   const surface = pack.Backdrop ? { backgroundColor: colors.surface } : undefined
   const triggerStyle = pack.Backdrop ? [styles.pill, surface] : undefined
@@ -178,8 +170,8 @@ function StatsContent({ pickerHost }: { pickerHost: PopoverHost }) {
       {/* Takes a press on its own blank parts (the gap, an open menu's padding) while a menu is open, so
       it never reaches StatsPressAway. */}
       <View style={[styles.filters, pickerHost.openId !== null && styles.filtersOpen]} onStartShouldSetResponder={() => pickerHost.openId !== null}>
-        <OptionPicker id={PLAYER_PICKER_ID} host={pickerHost} options={playerOptions} value={profileId ?? EVERYONE} onChange={(value) => (value === MANAGE ? router.push(PROFILES_HREF) : setSelectedProfileId(value === EVERYONE ? null : value))} color={colors.primary} dark={dark} icon={profileId ? 'account' : 'account-group'} caption='Player' alignOverride={playerAlign} triggerStyle={triggerStyle} />
-        {showGamePicker && <OptionPicker id={GAME_PICKER_ID} host={pickerHost} options={gameOptions} value={gameId} onChange={setGameId} color={colors.primary} dark={dark} icon='view-grid-outline' caption='Game' alignOverride={gameAlign} triggerStyle={triggerStyle} />}
+        <OptionPicker id={PLAYER_PICKER_ID} host={pickerHost} options={playerOptions} value={profileId ?? EVERYONE} onChange={(value) => (value === MANAGE ? router.push(PROFILES_HREF) : setSelectedProfileId(value === EVERYONE ? null : value))} color={colors.primary} dark={dark} icon={profileId ? 'account' : 'account-group'} caption='Player' triggerStyle={triggerStyle} />
+        {showGamePicker && <OptionPicker id={GAME_PICKER_ID} host={pickerHost} options={gameOptions} value={gameId} onChange={setGameId} color={colors.primary} dark={dark} icon='view-grid-outline' caption='Game' triggerStyle={triggerStyle} />}
       </View>
 
       {/* The pack's own section across its games (a calendar of play), first on the Stats tab, and on the

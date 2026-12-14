@@ -1,5 +1,5 @@
 import type { ThemeAppearance, ThemeSettings } from '@rific/auto-paper'
-import type { AlignResult, PopoverHost } from '@tastic/hud/chrome'
+import type { PopoverHost } from '@tastic/hud/chrome'
 import type { GuideStep, HowToPlayDialogProps } from '@tastic/hud/guide'
 import type { MenuOption } from '@tastic/hud/lobby'
 import type { Profile } from '@tastic/profile'
@@ -56,6 +56,13 @@ export function seatTwoFor(saved: SeatTwo, choices: readonly SeatTwo[] | undefin
   return choices.includes('cpu') ? 'cpu' : choices[0]
 }
 
+// Seat 2's choices in one game on this device: a game whose people need a touch screen (GameDefinition.peopleNeedTouch)
+// has no 'person' at a computer.
+export function seatTwoChoices(game: Pick<GameDefinition, 'seatTwo' | 'peopleNeedTouch'> | undefined, atComputer: boolean): readonly SeatTwo[] | undefined {
+  const choices = game?.seatTwo
+  return choices && game?.peopleNeedTouch && atComputer ? choices.filter((choice) => choice !== 'person') : choices
+}
+
 // The players who take part in a round and have to press Ready: a CPU and nobody don't. A party round's
 // are its own seats (partySeatsFor).
 export function humanSeatsFor(mode: TwoSeatRoundMode): Seat[] {
@@ -110,10 +117,10 @@ export interface TableRoundSeat {
 // A pass and play game's table, in its loadout (GameLoadout.table).
 export interface TableLoadout {
   // Each player has their own things on the page (their settings, their packs), so the page shows one seat's at a
-  // time: the seats go first in the list, over the options, and a press on a seat that isn't shown shows it (the
-  // TableSource's focus), ringed; a press on the one shown opens its menu, and only it has a remove glyph. Unset,
-  // the options are the table's: the seats sit in the footer over Ready, every press opens that seat's menu and
-  // every seat has a remove glyph once there are two.
+  // time: a press on a seat that isn't shown shows it (the TableSource's focus), ringed; a press on the one shown
+  // opens its menu, and only its menu has Remove. Unset, the options are the table's: every press opens that seat's
+  // menu, and every seat's has Remove once there are two. Either way the seats come after the options in the one
+  // scrolling list, resting over Ready (the one thing fixed) while it all fits.
   perPlayer?: boolean
   // A seat's standing this session, on its button's corner (text) and read to a screen reader (spoken, after the
   // seat's name), or null for none.
@@ -313,6 +320,20 @@ export interface GameDefinition {
   // or the shell's own table, whose seats past the first start on colors worked out from the first four seats'
   // (cpuColors.ts' seatDefaults).
   passAndPlay?: boolean
+  // Its people play at the same moment on one screen (CardTastic's RatSlap, Slapjack and Speed, each slapping or
+  // playing as fast as they can), which takes a touch screen: a computer's one mouse can't take two people's presses
+  // at once. At a computer seat 2 is only ever the CPU (a 'person' among seatTwo isn't offered there), and the Players
+  // button keeps PEOPLE with 2 and up faded, saying why ("2 need a touch screen"; Jay, 2026-12-12, "Yes, dim
+  // it"). On a phone or tablet, natively or in its browser, seatTwo is read as it is.
+  peopleNeedTouch?: boolean
+  // Its people take turns on one device, handing it round between turns (a card game with hidden hands and a pass
+  // screen), rather than each having a part of the screen. Its two-seat loadout stays one person's page for any
+  // number of people (up to maxPlayers, with CPUs beside them where it sets partyCpus): the options as a list, then
+  // every person's seat button in one row and one Ready, never halves or quarters, so 3 or 4 people need no bigger
+  // screen (Jay, 2026-12-12, "Yes, move them": Crazy Eights' and Four Crowns' players 3 and 4). The 2 Player options
+  // (sideBySideWhenWide, sideBySideAtComputer) aren't read. Not a pass and play game (passAndPlay): seat 2 and its
+  // CPUs are as in any other game.
+  passedAround?: boolean
   // A round can have more CPUs than seat 2's, up to maxPlayers riders in all, on any device: one person
   // against two or three, or CPUs beside two or three people, at the game's own cpuDifficulty (GameLoadout).
   // Player 1's opponent menu offers them, and the active round says which seats they have (cpuSeats). Their
@@ -545,18 +566,13 @@ export interface PackDefinition {
   // The dialog every set of How to Play cards is drawn in, in place of hud's HowToPlayDialog: a pack's own
   // around it (a theme that keeps its titles readable).
   HowToPlay?: ComponentType<HowToPlayDialogProps>
-  // Seat 1's button, on Home and in every loadout: the chip's label for a guest (default 'P1') and the
-  // guest row's in its menu (default @tastic/profile's). A 2 Player loadout's seat 2 button takes the
-  // same two, its guest label defaulting to 'P2'.
-  guestLabel?: string
-  nullLabel?: string
   // The stats screen keeps a guest's stats under GUEST_PLAYER_ID: a Guest entry in the player picker
-  // once a profile exists, and the screen opens on whoever is in seat 1.
+  // once a profile exists, and the screen opens on it while a guest is in seat 1.
   guestStats?: boolean
   // The profile the stats screen opens on, for a pack that keeps its own idea of who is playing (a
   // hook, called on every render of the screen; only its value as the screen mounts is used): the
-  // player picker starts there, and on Everyone when it's null or not a profile. Without it, Everyone
-  // (or seat 1's player, with guestStats).
+  // player picker starts there, and on Everyone when it's null or not a profile. Without it, seat 1's
+  // profile (Guest for a guest with guestStats, else Everyone).
   useStatsPlayer?: () => string | null
   // One achievement list across the pack's games, on the Achievements tab (the game picker hidden there).
   AchievementList?: ComponentType<{ profileId: string | null }>
@@ -572,19 +588,8 @@ export interface PackDefinition {
   // online play's, say (@tastic/profile/online's ProfileOnlineSection), which is where a profile's online life lives (Jay,
   // 2026-11-20). Drawn in the screen's own colors (@tastic/profile's EditProfileSection and EditProfileRow).
   ProfileSections?: ComponentType<{ profile: Profile }>
-  // Where a picker's menu opens (its alignOverride) on Home (seat 1's button), a loadout's one-human row
-  // (both seat buttons; 2 Player keeps each menu in its own player's half) and the stats screen (its two
-  // pickers). It was added because hud's own placement measured a button in a frame turned by
-  // @tastic/core's drawn rotation against the upright window; nothing turns since core 0.15, so a pack
-  // may no longer need one. (Profiles' color swatch used it too, with a capped column's width, until a
-  // profile got its own Edit Profile screen with the swatches on it, 2026-11-20.)
-  // `open` is whether this picker's menu is open, and the size is its content's. Unset is hud's own placement.
-  usePickerAlign?: PickerAlign
   // A pass and play table of the pack's own (GameDefinition.passAndPlay), for a pack that keeps more about each
   // seat than who sits there and their color (each player's own settings). A hook, called on every render of the
   // screens that read the table. Unset, the shell keeps the table (redux/tableSlice.ts).
   useTable?: () => TableSource
 }
-
-// What PackDefinition.usePickerAlign is: a hook, called on every render of the screen it serves.
-export type PickerAlign = (open: boolean, contentWidth: number, contentHeight: number) => AlignResult

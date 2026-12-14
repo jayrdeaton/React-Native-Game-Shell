@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit'
+import { ToastProvider } from '@rific/toaster'
 import type { ReactNode } from 'react'
 import { Text, View } from 'react-native'
 import { Provider } from 'react-redux'
@@ -81,7 +82,9 @@ export function shellWrapper(pack: PackDefinition, store: StandInStore) {
     return (
       <Provider store={store}>
         <PackProvider pack={pack}>
-          <LastActiveGameProvider>{children}</LastActiveGameProvider>
+          <ToastProvider>
+            <LastActiveGameProvider>{children}</LastActiveGameProvider>
+          </ToastProvider>
         </PackProvider>
       </Provider>
     )

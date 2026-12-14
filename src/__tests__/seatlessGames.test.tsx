@@ -1,6 +1,9 @@
+import { FeedbackPressProvider } from '@rific/feedback-press'
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native'
 import { router } from 'expo-router'
 import type { ReactNode } from 'react'
+import { StyleSheet } from 'react-native'
+import * as RNPaper from 'react-native-paper'
 
 import { useActiveRound } from '../hooks/useActiveRound'
 import { liveplayActions } from '../redux/liveplaySlice'
@@ -10,8 +13,8 @@ import { type LoadoutGame, LoadoutScreen } from '../screens/LoadoutScreen'
 import { shellWrapper, STAND_IN_LOADOUT, standInGame, standInPack, standInStore } from '../testUtils/pack'
 import { type GameGuide, type GameGuideContext, type RoundMode, roundModeFor, type SeatTwo, seatTwoFor } from '../types'
 
-// A game for one player (no GameDefinition.seatTwo): no opponent button in its loadout, and every round
-// solo. The loadout renders for real, with player 1's real opponent button; what needs a native runtime or
+// A game for one player (no GameDefinition.seatTwo): no Players button in its loadout, and every round
+// solo. The loadout renders for real, with its real CPU rows; what needs a native runtime or
 // another provider is replaced: the insets, expo-router (its router records each push, a focus effect
 // runs as an effect), the How to Play host and the Settings dialog, the profiles and seat colors, and
 // hud's seat 1 panel and Ready button, and @tastic/profile's menu button, as recording stand-ins.
@@ -33,7 +36,8 @@ jest.mock('@tastic/hud/lobby', () => {
   const { Pressable: RNPressable, View: RNView } = require('react-native')
   return {
     ...jest.requireActual('@tastic/hud/lobby'),
-    PlayerSetupPanel: () => <RNView testID='seat-1' />,
+    // Remove stands in for the row at the end of the seat's own menu (hud's and @tastic/profile's own, tested there).
+    PlayerSetupPanel: ({ onRemove, removeLabel }: { onRemove?: () => void; removeLabel?: string }) => <RNView testID='seat-1'>{onRemove ? <RNPressable accessibilityLabel={removeLabel} onPress={onRemove} /> : null}</RNView>,
     ReadyButton: ({ onToggleReady }: { onToggleReady: () => void }) => <RNPressable testID='ready' onPress={onToggleReady} />
   }
 })
@@ -53,23 +57,44 @@ jest.mock('@tastic/split-screen', () => {
     )
   }
 })
-const mockOptionPicker = jest.fn()
+const mockSegmentedPicker = jest.fn()
 jest.mock('@tastic/profile', () => {
   const { View: RNView } = require('react-native')
   return {
     ...jest.requireActual('@tastic/profile'),
-    OptionPicker: (props: { id: string }) => {
-      mockOptionPicker(props)
+    SegmentedPicker: (props: { id: string }) => {
+      mockSegmentedPicker(props)
       return <RNView testID={props.id} />
     }
   }
 })
+type Segments = { heading: string; options: { value: string }[]; onChange: (value: string) => void }
+const playersMenu = () => mockSegmentedPicker.mock.lastCall![0] as { label: string; segments: Segments[]; section?: { heading: string; options: { label: string }[] } }
+const headings = () => playersMenu().segments.map(({ heading }) => heading)
+const pickPeople = (count: number) =>
+  act(async () =>
+    playersMenu()
+      .segments.find(({ heading }) => heading === 'People')!
+      .onChange(String(count))
+  )
 
 const SEAT_TWO: SeatTwo[] = ['cpu', 'person', 'nobody']
 
+// Paper for feedback-press's buttons, so they render as Paper's, labels and all.
+function withPaper(pack: ReturnType<typeof standInPack>, store: ReturnType<typeof standInStore>) {
+  const Shell = shellWrapper(pack, store) as (props: { children: ReactNode }) => ReactNode
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return (
+      <Shell>
+        <FeedbackPressProvider paper={RNPaper}>{children}</FeedbackPressProvider>
+      </Shell>
+    )
+  }
+}
+
 beforeEach(() => {
   jest.mocked(router.push).mockClear()
-  mockOptionPicker.mockClear()
+  mockSegmentedPicker.mockClear()
 })
 
 describe('seatTwoFor', () => {
@@ -136,16 +161,10 @@ describe('a game with seat 2 but no CPU', () => {
   describe('its loadout', () => {
     const useLoadout = jest.fn((_mode: RoundMode) => ({ ...STAND_IN_LOADOUT, cpuDifficulty: undefined }))
     const maze = standInGame('maze', { seatTwo: NO_CPU, useLoadout }) as LoadoutGame
-    const lastOpponent = () =>
-      mockOptionPicker.mock.calls
-        .map(([props]) => props)
-        .filter((props) => props.id === 'p1-opponent')
-        .at(-1)
-
     async function renderMaze() {
       const pack = standInPack([maze])
       const store = standInStore(pack)
-      await render(<LoadoutScreen game={maze} />, { wrapper: shellWrapper(pack, store) as (props: { children: ReactNode }) => ReactNode })
+      await render(<LoadoutScreen game={maze} />, { wrapper: withPaper(pack, store) })
       return store
     }
 
@@ -154,12 +173,9 @@ describe('a game with seat 2 but no CPU', () => {
     it('opens on Solo on a fresh install, with no CPU in the menu, and Ready starts a solo round', async () => {
       const store = await renderMaze()
 
-      expect(lastOpponent().options).toEqual([
-        { value: 'nobody', label: 'Solo', icon: 'account-off-outline', dividerBefore: true },
-        { value: 'person', label: 'Player', icon: 'account-outline', dividerBefore: true, heading: 'Players' }
-      ])
-      expect(lastOpponent().value).toBe('nobody')
-      expect(lastOpponent().colorSection).toBeUndefined()
+      // No CPU to count or set a level for: only the people
+      expect(headings()).toEqual(['People'])
+      expect(playersMenu()).toMatchObject({ label: '1', section: undefined })
       expect(useLoadout).toHaveBeenLastCalledWith('solo', [1])
 
       await act(async () => fireEvent.press(screen.getByTestId('ready')))
@@ -169,14 +185,18 @@ describe('a game with seat 2 but no CPU', () => {
       expect(store.getState().opponent.seatTwo).toBe('cpu')
     })
 
-    it('makes the round 2 Player when Player is picked', async () => {
+    it('makes the round 2 Player when a player is added, and Solo again when they leave', async () => {
       const store = await renderMaze()
 
-      await act(async () => lastOpponent().onChange('person'))
+      await pickPeople(2)
 
       expect(store.getState().opponent.seatTwo).toBe('person')
-      expect(lastOpponent().value).toBe('person')
       expect(useLoadout).toHaveBeenLastCalledWith('twoPlayer', [1, 2])
+
+      await fireEvent.press(screen.getByLabelText('Remove Player 2'))
+
+      expect(store.getState().opponent.seatTwo).toBe('nobody')
+      expect(useLoadout).toHaveBeenLastCalledWith('solo', [1])
     })
   })
 })
@@ -260,16 +280,16 @@ describe('the loadout', () => {
   async function renderLoadout(game: LoadoutGame) {
     const pack = standInPack([game])
     const store = standInStore(pack)
-    await render(<LoadoutScreen game={game} />, { wrapper: shellWrapper(pack, store) as (props: { children: ReactNode }) => ReactNode })
+    await render(<LoadoutScreen game={game} />, { wrapper: withPaper(pack, store) })
     return store
   }
 
-  it('has no opponent button in a game with no seat 2, and Ready starts a solo round', async () => {
+  it('has no Players button in a game with no seat 2, and Ready starts a solo round', async () => {
     const game = standInGame('freecell', { seatTwo: undefined, useLoadout: () => ({ ...STAND_IN_LOADOUT, cpuDifficulty: undefined }) }) as LoadoutGame
     const store = await renderLoadout(game)
 
     expect(screen.getByTestId('seat-1')).toBeTruthy()
-    expect(screen.queryByTestId('p1-opponent')).toBeNull()
+    expect(screen.queryByTestId('players-button')).toBeNull()
 
     await act(async () => fireEvent.press(screen.getByTestId('ready')))
 
@@ -277,18 +297,42 @@ describe('the loadout', () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: '/play/[game]', params: { game: 'freecell' } })
   })
 
-  it('keeps the opponent button in a game with seat 2', async () => {
+  it('offers people and the CPU level in a game for two with a CPU, the CPU always there for one person', async () => {
     await renderLoadout(standInGame('pong') as LoadoutGame)
 
-    expect(screen.getByTestId('p1-opponent')).toBeTruthy()
+    // One CPU at least, with nobody else: no count of them to pick, only the people and the level
+    expect(screen.getByTestId('shell-players')).toBeTruthy()
+    expect(headings()).toEqual(['People'])
+    expect(playersMenu().section?.heading).toBe('Level')
   })
 
-  it("offers one plain CPU for seat 2 when the game's CPU has no levels", async () => {
+  it("has only the people in the Players button when the game's CPU has no levels and there's only one", async () => {
     const game = standInGame('war', { seatTwo: ['cpu', 'person'], useLoadout: () => ({ ...STAND_IN_LOADOUT, cpuDifficulty: undefined }) }) as LoadoutGame
     await renderLoadout(game)
 
-    const seatTwo = mockOptionPicker.mock.calls.map(([props]) => props).find((props) => props.id === 'p1-opponent')
-    expect(seatTwo.options[0]).toEqual({ value: 'cpu:', label: 'CPU', icon: 'robot' })
-    expect(seatTwo.value).toBe('cpu:')
+    expect(headings()).toEqual(['People'])
+    expect(playersMenu()).toMatchObject({ label: '1 + 1 CPU', section: undefined })
+  })
+
+  // The button follows the game's options in the list, so a menu of theirs opening down over it has to draw over it,
+  // where it used to draw under it and lose its rows' presses to it (CardTastic's Player 3 pill, Jay 2026-12-12).
+  // Only the open menu's own row is lifted by the game; zIndex orders siblings, so the button steps under them.
+  it("steps under the game's options while one of their menus is open, and over them while its own is", async () => {
+    const { Pressable: RNPressable } = require('react-native')
+    const options = ({ host }: { host: { toggle: (id: string) => void } }) => <RNPressable testID='open-rules' onPress={() => host.toggle('rules')} />
+    const game = standInGame('eights', { useLoadout: () => ({ ...STAND_IN_LOADOUT, options, optionIds: ['rules'] }) }) as LoadoutGame
+    await renderLoadout(game)
+    const zIndex = () => StyleSheet.flatten(screen.getByTestId('players-button').props.style).zIndex ?? 0
+
+    expect(zIndex()).toBe(0)
+
+    await act(async () => fireEvent.press(screen.getByTestId('open-rules')))
+    expect(zIndex()).toBeLessThan(0)
+
+    await act(async () => fireEvent.press(screen.getByTestId('open-rules')))
+    expect(zIndex()).toBe(0)
+
+    await act(async () => mockSegmentedPicker.mock.lastCall![0].host.toggle(mockSegmentedPicker.mock.lastCall![0].id))
+    expect(zIndex()).toBeGreaterThan(0)
   })
 })
