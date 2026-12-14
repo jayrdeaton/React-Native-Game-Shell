@@ -18,7 +18,7 @@ import { useSeatColors } from '../hooks/useSeatColors'
 import { usePack } from '../PackContext'
 import { loadoutHref, playHref, profilesHref, STATS_HREF } from '../routes'
 import type { PackGameDefinition } from '../types'
-import { computeHomeScale, HOME_CONTENT_BOTTOM, HOME_CONTENT_GAP, HOME_CONTENT_TOP, HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_LIST_GAP, HOME_LIST_WIDTH, HOME_SCROLL_TOP, HOME_TILE_PADDING, HOME_TOP_BAND, HOME_WIDE_PANE_GAP, PREVIEW_ASPECT, ROW_PREVIEW_WIDTH, useHomeLayout } from './homeLayout'
+import { computeHomeScale, HOME_CONTENT_BOTTOM, HOME_CONTENT_GAP, HOME_CONTENT_TOP, HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_LIST_GAP, HOME_LIST_WIDTH, HOME_TILE_PADDING, HOME_TOP_BAND, HOME_WIDE_PANE_GAP, PREVIEW_ASPECT, ROW_PREVIEW_WIDTH, useHomeLayout } from './homeLayout'
 
 // Home: who's playing (seat 1, the same seat 1 every loadout starts with), then every game in the
 // pack as a row in a fixed order, Solitaire's list: each game on its own well, its small app icon
@@ -202,6 +202,14 @@ function HomeMenu() {
   // overlay stays there, under the pane and over the grid.
   const pressAway = <PressAwayOverlay active={pickerHost.openId !== null} onPress={pickerHost.close} style={styles.pressAway} />
   const RulesSheet = rulesGame?.Rules
+  // Wide, they stay put over the frame: the left pane doesn't scroll and the cog sits in the grid's
+  // gutter, beside the games. Upright, they're in the scroller's content (below).
+  const corners = (
+    <>
+      <IconButton icon='trophy' iconColor={fg} size={24} style={[styles.corner, { top: 8 + insets.top, left: 8 + insets.left }]} onPress={() => router.push(STATS_HREF)} accessibilityLabel='Stats & Achievements' />
+      <IconButton icon='cog' iconColor={fg} size={24} style={[styles.corner, { top: 8 + insets.top, right: 8 + insets.right }]} onPress={() => setSettingsOpen(true)} accessibilityLabel='Settings' />
+    </>
+  )
 
   return (
     <View style={[styles.container, { backgroundColor: bg }]}>
@@ -234,8 +242,7 @@ function HomeMenu() {
                 </View>
               </>
             ) : (
-              // Starts under the corner buttons, so the games scroll out of sight below them (HOME_SCROLL_TOP).
-              <FadingScrollView {...(tab && columnClamp)} style={[styles.scroll, { marginTop: HOME_SCROLL_TOP + insets.top }]} contentContainerStyle={[styles.content, bigger, { paddingTop: HOME_CONTENT_TOP - HOME_SCROLL_TOP, paddingBottom: HOME_CONTENT_BOTTOM + insets.bottom, paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
+              <FadingScrollView {...(tab && columnClamp)} style={styles.scroll} contentContainerStyle={[styles.content, bigger, { paddingTop: HOME_CONTENT_TOP + insets.top, paddingBottom: HOME_CONTENT_BOTTOM + insets.bottom, paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
                 {pressAway}
                 {hero}
 
@@ -250,12 +257,17 @@ function HomeMenu() {
                     {(games, built) => <GameList games={games} built={built} scale={scale} dark={dark} p1Color={p1Color} p2Color={p2Color} onOpen={openGame} onRules={openRules} />}
                   </TabPanes>
                 </View>
+
+                {/* Upright, the trophy and the cog scroll away with the games (Jay, 2026-12-14): drawn over
+            them at the screen's top, they sat on the white tiles as blobs, and a band kept clear for them
+            left the top of the screen empty. Last in the content, so they paint over the hero and take
+            their own presses without a zIndex. */}
+                {corners}
               </FadingScrollView>
             )}
           </PreviewsRevealed>
 
-          <IconButton icon='trophy' iconColor={fg} size={24} style={[styles.corner, { top: 8 + insets.top, left: 8 + insets.left }]} onPress={() => router.push(STATS_HREF)} accessibilityLabel='Stats & Achievements' />
-          <IconButton icon='cog' iconColor={fg} size={24} style={[styles.corner, { top: 8 + insets.top, right: 8 + insets.right }]} onPress={() => setSettingsOpen(true)} accessibilityLabel='Settings' />
+          {isWide && corners}
           {RulesSheet && <RulesSheet visible onDismiss={() => setRulesGame(null)} />}
         </RulesHost>
       </View>

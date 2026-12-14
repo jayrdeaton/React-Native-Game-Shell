@@ -42,9 +42,9 @@ jest.mock('@rific/feedback-press', () => {
   const { Pressable: RNPressable } = require('react-native')
   return {
     ...jest.requireActual('@rific/feedback-press'),
-    IconButton: ({ accessibilityLabel, iconColor, onPress }: { accessibilityLabel: string; iconColor: string; onPress: () => void }) => {
+    IconButton: ({ accessibilityLabel, iconColor, onPress, style }: { accessibilityLabel: string; iconColor: string; onPress: () => void; style?: unknown }) => {
       mockIconColors[accessibilityLabel] = iconColor
-      return <RNPressable accessibilityLabel={accessibilityLabel} onPress={onPress} />
+      return <RNPressable accessibilityLabel={accessibilityLabel} onPress={onPress} style={style} />
     }
   }
 })
@@ -259,23 +259,25 @@ describe("Home's scrollers", () => {
     expect(screen.getAllByTestId('fading-scroller')).toHaveLength(1)
   })
 
-  // Jay, 2026-12-14: the games scrolled under the trophy and the cog at full strength.
-  it('start upright under the corner buttons, so the games fade out below them, with the hero where it was', async () => {
+  // Jay, 2026-12-14: the games scrolled under the trophy and the cog at full strength; a band kept clear
+  // for them left the top of the screen empty, so they scroll away with the games instead.
+  it('scroll the trophy and the cog away with the games upright, from the top of the screen', async () => {
     mockInsets = { top: 62, right: 0, bottom: 34, left: 0 }
     await renderHome()
-    const box = StyleSheet.flatten(screen.getByTestId('fading-scroller').props.style)
-    const content = StyleSheet.flatten(screen.getByTestId('fading-scroller-content').props.style)
-    // The icons end 46pt under the safe area: 8 in, Paper's 6pt margin and 8pt padding, a 24pt icon.
-    expect(box.marginTop).toBe(62 + 46)
-    // The hero still rests 56pt under the safe area, as it did with the scroller from the screen's top.
-    expect(box.marginTop + content.paddingTop).toBe(62 + 56)
+    const content = within(screen.getByTestId('fading-scroller-content'))
+    for (const label of ['Stats & Achievements', 'Settings']) expect(StyleSheet.flatten(content.getByLabelText(label).props.style).top).toBe(8 + 62)
+    expect(StyleSheet.flatten(screen.getByTestId('fading-scroller').props.style).marginTop).toBeUndefined()
+    // The hero rests 56pt under the safe area, under the buttons.
+    expect(StyleSheet.flatten(screen.getByTestId('fading-scroller-content').props.style).paddingTop).toBe(62 + 56)
   })
 
-  it("leave the wide layout as it was: the cog sits in the grid's gutter, beside the games", async () => {
+  it("keep them put in the wide layout: the cog sits in the grid's gutter, beside the games", async () => {
     mockWindow = PHONE_SIDEWAYS
     mockInsets = { top: 0, right: 62, bottom: 21, left: 62 }
     await renderHome({ games: [standInGame('klondike', { Preview: () => <View /> })] })
-    expect(StyleSheet.flatten(screen.getByTestId('fading-scroller').props.style).marginTop).toBeUndefined()
+    const content = within(screen.getByTestId('fading-scroller-content'))
+    expect(content.queryByLabelText('Settings')).toBeNull()
+    expect(screen.getByLabelText('Settings')).toBeTruthy()
     expect(StyleSheet.flatten(screen.getByTestId('fading-scroller-content').props.style).paddingTop).toBe(16)
   })
 })

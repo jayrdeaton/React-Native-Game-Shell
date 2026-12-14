@@ -57,12 +57,6 @@ export const HOME_LIST_WIDTH = 480
 export const HOME_CONTENT_GAP = 24
 export const HOME_LIST_GAP = 14
 export const HOME_CONTENT_TOP = 56
-// Where the upright layout's scroller starts under the safe area: just under the corner buttons' icons (8pt in,
-// Paper's 6pt margin and 8pt padding, a 24pt icon), so a game scrolled up fades out below the trophy and the
-// cog (auto-paper's top fade, from the scroller's edge) instead of passing under them (Jay, 2026-12-14). Its
-// content makes up the rest of HOME_CONTENT_TOP, so the hero rests where it did, with room above it for its
-// cards' bump.
-export const HOME_SCROLL_TOP = 46
 export const HOME_CONTENT_BOTTOM = 24
 const HOME_ROW_HEIGHT = 98
 const HOME_HERO_HEIGHT = 128
