@@ -18,7 +18,7 @@ import { useSeatColors } from '../hooks/useSeatColors'
 import { usePack } from '../PackContext'
 import { loadoutHref, playHref, profilesHref, STATS_HREF } from '../routes'
 import type { PackGameDefinition } from '../types'
-import { computeHomeScale, HOME_CONTENT_BOTTOM, HOME_CONTENT_GAP, HOME_CONTENT_TOP, HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_LIST_GAP, HOME_LIST_WIDTH, HOME_TILE_PADDING, HOME_TOP_BAND, HOME_WIDE_PANE_GAP, PREVIEW_ASPECT, ROW_PREVIEW_WIDTH, useHomeLayout } from './homeLayout'
+import { computeHomeScale, HOME_CONTENT_BOTTOM, HOME_CONTENT_GAP, HOME_CONTENT_TOP, HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_LIST_GAP, HOME_LIST_WIDTH, HOME_SCROLL_TOP, HOME_TILE_PADDING, HOME_TOP_BAND, HOME_WIDE_PANE_GAP, PREVIEW_ASPECT, ROW_PREVIEW_WIDTH, useHomeLayout } from './homeLayout'
 
 // Home: who's playing (seat 1, the same seat 1 every loadout starts with), then every game in the
 // pack as a row in a fixed order, Solitaire's list: each game on its own well, its small app icon
@@ -234,7 +234,8 @@ function HomeMenu() {
                 </View>
               </>
             ) : (
-              <FadingScrollView {...(tab && columnClamp)} style={styles.scroll} contentContainerStyle={[styles.content, bigger, { paddingTop: HOME_CONTENT_TOP + insets.top, paddingBottom: HOME_CONTENT_BOTTOM + insets.bottom, paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
+              // Starts under the corner buttons, so the games scroll out of sight below them (HOME_SCROLL_TOP).
+              <FadingScrollView {...(tab && columnClamp)} style={[styles.scroll, { marginTop: HOME_SCROLL_TOP + insets.top }]} contentContainerStyle={[styles.content, bigger, { paddingTop: HOME_CONTENT_TOP - HOME_SCROLL_TOP, paddingBottom: HOME_CONTENT_BOTTOM + insets.bottom, paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
                 {pressAway}
                 {hero}
 

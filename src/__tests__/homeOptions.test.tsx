@@ -16,16 +16,27 @@ import type { GameRulesProps, PackDefinition } from '../types'
 // auto-paper's fading scroller and the corner buttons, which record what they're handed.
 
 let mockWindow = { width: 402, height: 874 }
+let mockInsets = { top: 0, right: 0, bottom: 0, left: 0 }
 const mockGuide = { openFirstTime: jest.fn((_id: string, next: () => void) => next()), openFor: jest.fn(), openPack: jest.fn() }
 const mockSettings = jest.fn((_props: { onShowHowToPlay?: () => void }) => null)
 const mockPicker = jest.fn()
 const mockIconColors: Record<string, string> = {}
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ ...mockWindow, scale: 1, fontScale: 1 }) }))
-jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }))
+jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => mockInsets }))
 jest.mock('@rific/auto-paper', () => {
   const { View: RNView } = require('react-native')
-  return { ...jest.requireActual('@rific/auto-paper'), FadingScrollView: ({ children }: { children: unknown }) => <RNView testID='fading-scroller'>{children}</RNView> }
+  // Its own box and its content's, each a view carrying the style it's handed.
+  return {
+    ...jest.requireActual('@rific/auto-paper'),
+    FadingScrollView: ({ children, style, contentContainerStyle }: { children: unknown; style?: unknown; contentContainerStyle?: unknown }) => (
+      <RNView testID='fading-scroller' style={style}>
+        <RNView testID='fading-scroller-content' style={contentContainerStyle}>
+          {children}
+        </RNView>
+      </RNView>
+    )
+  }
 })
 jest.mock('@rific/feedback-press', () => {
   const { Pressable: RNPressable } = require('react-native')
@@ -80,6 +91,7 @@ async function renderHome(overrides: Partial<PackDefinition> = {}, lastActiveGam
 
 beforeEach(() => {
   mockWindow = PHONE
+  mockInsets = { top: 0, right: 0, bottom: 0, left: 0 }
   Object.values(mockGuide).forEach((mock) => mock.mockClear())
   mockSettings.mockClear()
   mockPicker.mockClear()
@@ -245,6 +257,26 @@ describe("Home's scrollers", () => {
     mockWindow = PHONE_SIDEWAYS
     await renderHome({ games: [standInGame('klondike', { Preview: () => <View /> })] })
     expect(screen.getAllByTestId('fading-scroller')).toHaveLength(1)
+  })
+
+  // Jay, 2026-12-14: the games scrolled under the trophy and the cog at full strength.
+  it('start upright under the corner buttons, so the games fade out below them, with the hero where it was', async () => {
+    mockInsets = { top: 62, right: 0, bottom: 34, left: 0 }
+    await renderHome()
+    const box = StyleSheet.flatten(screen.getByTestId('fading-scroller').props.style)
+    const content = StyleSheet.flatten(screen.getByTestId('fading-scroller-content').props.style)
+    // The icons end 46pt under the safe area: 8 in, Paper's 6pt margin and 8pt padding, a 24pt icon.
+    expect(box.marginTop).toBe(62 + 46)
+    // The hero still rests 56pt under the safe area, as it did with the scroller from the screen's top.
+    expect(box.marginTop + content.paddingTop).toBe(62 + 56)
+  })
+
+  it("leave the wide layout as it was: the cog sits in the grid's gutter, beside the games", async () => {
+    mockWindow = PHONE_SIDEWAYS
+    mockInsets = { top: 0, right: 62, bottom: 21, left: 62 }
+    await renderHome({ games: [standInGame('klondike', { Preview: () => <View /> })] })
+    expect(StyleSheet.flatten(screen.getByTestId('fading-scroller').props.style).marginTop).toBeUndefined()
+    expect(StyleSheet.flatten(screen.getByTestId('fading-scroller-content').props.style).paddingTop).toBe(16)
   })
 })
 

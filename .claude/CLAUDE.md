@@ -580,7 +580,7 @@ plus what jest-expo needs (`expo`, `jest-expo`, `@react-native/jest-preset`, `@b
   own, picked up for the bare specifiers with no `jest.mock()` call. Without them `@tastic/profile`'s
   barrel (through hud's `StaggeredWord`) and `Theme` load real Worklets, which throws under Jest.
   Copy another of the apps' mocks over the same way when a test reaches a native module.
-- **Current suite** (2026-12-13, 0.32.0): 42 suites, 485 tests, all passing. (2026-11-12, after 0.8.3: 27 suites, 216 tests; 2026-11-05, 0.4.0: 22 suites, 175 tests; 21 and
+- **Current suite** (2026-12-14, after 0.32.0): 42 suites, 487 tests, all passing. (2026-12-13, 0.32.0: 485; 2026-11-12, after 0.8.3: 27 suites, 216 tests; 2026-11-05, 0.4.0: 22 suites, 175 tests; 21 and
   165 at 0.3.1, 162 at 0.3.0, 20 and 151 at 0.2.1, 11 and 79 before 0.2.0).
 
 ## Code Style
@@ -1078,3 +1078,13 @@ Jay, 2026-12-13: "Make a note of that, i would like to abstract that upstream an
 - **Why it isn't a switch today:** `createGameStats` keeps `profiles: Record<string, TBucket>`, and each game's own update writes a bucket only for a seat with a profile (`record`'s `profileIds`). So turning `guestStats` on gives a Guest entry with nothing in it. The shell should hand the game's update the player id for every human seat (a profile's id, or the guest's), so the game writes a bucket the same way for both and the stats screen reads them all alike.
 - **What moves onto it:** DuelTastic's `createDuelStats` and `partyStats` (the party's already has a `guests` map), PuckTastic's `matchStats` and each game's `statsEngine` (Box Hockey, Disc Hockey, Air Hockey, the paddle games), AlphaTastic's `statsEngine`, `puzzleStatsSlice` and Hangman's (its Pass & Play guests are already keyed per seat, `guest-p2`), and CardTastic's own (`stores/gameStats.tsx` and its saves already use `GUEST_PLAYER_ID`). HexFleet isn't on the shell: its stats (per profile and faction) need the same, through whatever it shares by then.
 - **For Jay when it's built:** two guests at one table (2 Player, a party, the table): one Guest entry for all of them, or one per seat (`seatPlayerKey`'s `guest:1`, `guest:2`; AlphaTastic's `guest-p2`). And a guest's stats start from the update: DuelTastic, PuckTastic and AlphaTastic never saved them apart, so there's nothing to carry over.
+
+## Home's games fade out below the corner buttons (2026-12-14, unreleased: 0.32.1)
+
+Jay, on CardTastic's Home in the iOS Simulator: "Should the settings and achievements buttons scroll or should the header have a background or what". Upright, Home's scroller ran from the screen's top, so the games scrolled under the trophy and the cog at full strength, with auto-paper's top fade at the screen's edge, above them. Recommended back to him, and his yes: the games fade out below the buttons, which stay put, with no header band.
+
+- **The upright scroller starts at `HOME_SCROLL_TOP` (46) under the safe area** (`homeLayout.ts`), just under the buttons' icons (8pt in, Paper's 6pt margin and 8pt padding, a 24pt icon), so auto-paper's top fade (24pt, from the scroller's edge) takes a scrolled game out of sight before it reaches them. Its content's top padding is `HOME_CONTENT_TOP - HOME_SCROLL_TOP` (10), so at rest the hero sits exactly where it did, 56 under the safe area, with room above it for a card's 8pt bump (CardTastic's hero wave; it stays inside the 10). `computeHomeScale` still counts `HOME_CONTENT_TOP`, so nothing moves on a big screen either.
+- **The wide layout is unchanged:** its left pane doesn't scroll, and the cog sits in the grid's right gutter (its scroller's padding), beside the games, not over them.
+- **Tests:** `homeOptions.test.tsx`' "Home's scrollers" (its `FadingScrollView` stand-in keeps its box and content styles now): upright, the scroller starts 46 under a 62pt inset and the hero still rests 56 under it (fails on 0.32.0); wide, no margin and the grid's 16pt as before.
+- **Seen** on CardTastic's web build at 402x874 in headless Chrome (this file and `homeLayout.ts` laid over its installed 0.32.0): at rest Home is as before, the hero's cards whole; scrolled, the scroller's box starts at y 46 and a row straddling it fades from y 70 up to 46, clear of both icons. Not seen on iOS, where the fade is a MaskedView over the same box.
+- **Dependencies:** `expo-router` ~58.1.0 and `react-native-screens` ~4.31.0 (what Expo 58.1's `bundledNativeModules.json` expects; the dev dependencies were a minor behind), and `npm update`.
