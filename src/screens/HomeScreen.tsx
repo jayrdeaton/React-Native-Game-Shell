@@ -1,10 +1,10 @@
-import { defaultColors, FadingScrollView, useAutoPaperTheme } from '@rific/auto-paper'
+import { defaultColors, useAutoPaperTheme } from '@rific/auto-paper'
 import { IconButton, Pressable } from '@rific/feedback-press'
 import { PressAwayOverlay, usePopoverHost, useWellColors, WELL_SHADOW } from '@tastic/hud/chrome'
 import { type Profile, ProfilePicker, type ProfilePickerColorSection } from '@tastic/profile'
 import { router, useFocusEffect, useIsFocused } from 'expo-router'
 import { createContext, memo, type ReactNode, startTransition, useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { AppState, type AppStateStatus, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Platform, type ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
+import { AppState, type AppStateStatus, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Platform, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Icon, Portal, SegmentedButtons, Text } from 'react-native-paper'
 
 import { useGameGuide } from '../components/GuideHost'
@@ -223,16 +223,15 @@ function HomeMenu() {
                 {pressAway}
                 {/* Right pane: the game grid, scrolling on its own beside the left pane. The scroller runs
             to the frame's right edge and the cog's gutter is its content's padding, so a web scrollbar
-            sits at the window's edge. Both scrollers fade out at an edge while there is more past it
-            (auto-paper's FadingScrollView, a mask, so whatever is behind shows through). */}
-                <FadingScrollView {...(tab && gridClamp)} style={[styles.wideRightPane, { left: layout.paddingLeft + layout.leftPaneWidth + HOME_WIDE_PANE_GAP }]} contentContainerStyle={{ paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom, paddingRight: layout.paddingRight }}>
+            sits at the window's edge. Neither of Home's scrollers fades at its edges: see HOME_SCROLLER. */}
+                <ScrollView {...HOME_SCROLLER} {...(tab && gridClamp)} style={[styles.wideRightPane, { left: layout.paddingLeft + layout.leftPaneWidth + HOME_WIDE_PANE_GAP }]} contentContainerStyle={{ paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom, paddingRight: layout.paddingRight }}>
                   {tabBar && <View style={[styles.wideTabs, { width: layout.rightPaneWidth }]}>{tabBar}</View>}
                   <View style={{ width: layout.rightPaneWidth }}>
                     <TabPanes panes={panes} shown={shownPane} buildOthers={isFocused} style={styles.grid}>
                       {(games, built) => <GameGrid games={games} built={built} width={layout.tileWidth} previewWidth={layout.previewWidth} dark={dark} p1Color={p1Color} p2Color={p2Color} onOpen={openGame} onRules={openRules} />}
                     </TabPanes>
                   </View>
-                </FadingScrollView>
+                </ScrollView>
                 {/* Left pane: the hero, then seat 1's button, centred as one group under the corner
             buttons' band. A later sibling of the grid, lifted while seat 1's menu is open so the menu
             paints over the tiles. box-none: only its controls claim taps. */}
@@ -242,7 +241,7 @@ function HomeMenu() {
                 </View>
               </>
             ) : (
-              <FadingScrollView {...(tab && columnClamp)} style={styles.scroll} contentContainerStyle={[styles.content, bigger, { paddingTop: HOME_CONTENT_TOP + insets.top, paddingBottom: HOME_CONTENT_BOTTOM + insets.bottom, paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
+              <ScrollView {...HOME_SCROLLER} {...(tab && columnClamp)} style={styles.scroll} contentContainerStyle={[styles.content, bigger, { paddingTop: HOME_CONTENT_TOP + insets.top, paddingBottom: HOME_CONTENT_BOTTOM + insets.bottom, paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }]}>
                 {pressAway}
                 {hero}
 
@@ -263,7 +262,7 @@ function HomeMenu() {
             left the top of the screen empty. Last in the content, so they paint over the hero and take
             their own presses without a zIndex. */}
                 {corners}
-              </FadingScrollView>
+              </ScrollView>
             )}
           </PreviewsRevealed>
 
@@ -380,6 +379,7 @@ function useClampOnShrink() {
       onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
         sizes.current.offset = e.nativeEvent.contentOffset.y
       },
+      scrollEventThrottle: 16,
       onContentSizeChange: (_width: number, height: number) => {
         const end = Math.max(0, height - sizes.current.viewport)
         if (sizes.current.offset <= end) return
@@ -390,6 +390,14 @@ function useClampOnShrink() {
     []
   )
 }
+
+// Both of Home's scrollers are plain, with no fade at their edges (Jay, 2026-12-15: scrolling Home was
+// jittery on his iPhone). auto-paper's FadingScrollView fades a list by masking it, and on iOS a mask
+// draws everything under it again in a pass of its own on every frame the list moves. Home's list is the
+// whole screen of previews, rows and their shadows, with the hero's wave running in it, so that pass ran
+// on every frame, scrolling or not. Its 24pt bands sat in the status bar's and the home indicator's
+// insets, so the fade barely showed. Shorter lists (Settings, the setup screens, menus) keep it.
+const HOME_SCROLLER = { testID: 'home-scroller' } as const
 
 // Whether a tile has a rules button: a rules sheet or How to Play cards to show.
 function hasRules(game: PackGameDefinition): boolean {

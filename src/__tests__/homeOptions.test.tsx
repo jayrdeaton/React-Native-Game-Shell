@@ -10,10 +10,11 @@ import type { GameRulesProps, PackDefinition } from '../types'
 // pack: a game's rules sheet on its tile, seat 1's labels, the pack's own How to Play shown on a first
 // launch and from Settings, a Backdrop under a transparent Home drawn in the pack's foreground, every
 // profile color through previewColor; and, for every pack, the press-away overlay mounted where a press
-// on a row reaches it, the menu closing on a turn, and both scrollers fading at an edge. The real Home
+// on a row reaches it, the menu closing on a turn, and both scrollers plain, with no fade. The real Home
 // over the real store and pack; the window, insets, router, How to Play host, Settings,
 // seat colors and seat 1's button are stand-ins (the button opens its menu on a press), and so are
-// auto-paper's fading scroller and the corner buttons, which record what they're handed.
+// auto-paper's fading scroller (counted, to check Home has none) and the corner buttons, which record what
+// they're handed.
 
 let mockWindow = { width: 402, height: 874 }
 let mockInsets = { top: 0, right: 0, bottom: 0, left: 0 }
@@ -24,18 +25,16 @@ const mockIconColors: Record<string, string> = {}
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ ...mockWindow, scale: 1, fontScale: 1 }) }))
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => mockInsets }))
+const mockFadingScrollers = jest.fn()
 jest.mock('@rific/auto-paper', () => {
   const { View: RNView } = require('react-native')
-  // Its own box and its content's, each a view carrying the style it's handed.
+  // Counted, so Home can be checked for none (see "Home's scrollers").
   return {
     ...jest.requireActual('@rific/auto-paper'),
-    FadingScrollView: ({ children, style, contentContainerStyle }: { children: unknown; style?: unknown; contentContainerStyle?: unknown }) => (
-      <RNView testID='fading-scroller' style={style}>
-        <RNView testID='fading-scroller-content' style={contentContainerStyle}>
-          {children}
-        </RNView>
-      </RNView>
-    )
+    FadingScrollView: ({ children }: { children: unknown }) => {
+      mockFadingScrollers()
+      return <RNView>{children}</RNView>
+    }
   }
 })
 jest.mock('@rific/feedback-press', () => {
@@ -220,7 +219,7 @@ describe("closing seat 1's menu", () => {
     await renderHome()
     await act(async () => fireEvent.press(screen.getByTestId('seat-1')))
 
-    const [scroller] = screen.getAllByTestId('fading-scroller')
+    const [scroller] = screen.getAllByTestId('home-scroller')
     const overlay = within(scroller).getByLabelText('Dismiss')
     expect(zIndexOf(overlay)).toBe(5)
     await act(async () => fireEvent.press(overlay))
@@ -233,7 +232,7 @@ describe("closing seat 1's menu", () => {
     await act(async () => fireEvent.press(screen.getByTestId('seat-1')))
 
     expect(dismiss()).toBeTruthy()
-    expect(within(screen.getByTestId('fading-scroller')).queryByLabelText('Dismiss')).toBeNull()
+    expect(within(screen.getByTestId('home-scroller')).queryByLabelText('Dismiss')).toBeNull()
     expect(zIndexOf(dismiss()!)).toBe(5)
   })
 
@@ -250,13 +249,16 @@ describe("closing seat 1's menu", () => {
 })
 
 describe("Home's scrollers", () => {
-  it('fade out at an edge while there is more past it, upright and wide', async () => {
+  // Jay, 2026-12-15: scrolling Home was jittery on his iPhone. A fade masks the whole list, which iOS draws
+  // again in a pass of its own on every frame it moves.
+  it('are plain scroll views with no fade at their edges, upright and wide', async () => {
     await renderHome()
-    expect(screen.getAllByTestId('fading-scroller')).toHaveLength(1)
+    expect(screen.getAllByTestId('home-scroller')).toHaveLength(1)
 
     mockWindow = PHONE_SIDEWAYS
     await renderHome({ games: [standInGame('klondike', { Preview: () => <View /> })] })
-    expect(screen.getAllByTestId('fading-scroller')).toHaveLength(1)
+    expect(screen.getAllByTestId('home-scroller')).toHaveLength(1)
+    expect(mockFadingScrollers).not.toHaveBeenCalled()
   })
 
   // Jay, 2026-12-14: the games scrolled under the trophy and the cog at full strength; a band kept clear
@@ -264,21 +266,21 @@ describe("Home's scrollers", () => {
   it('scroll the trophy and the cog away with the games upright, from the top of the screen', async () => {
     mockInsets = { top: 62, right: 0, bottom: 34, left: 0 }
     await renderHome()
-    const content = within(screen.getByTestId('fading-scroller-content'))
+    const content = within(screen.getByTestId('home-scroller'))
     for (const label of ['Stats & Achievements', 'Settings']) expect(StyleSheet.flatten(content.getByLabelText(label).props.style).top).toBe(8 + 62)
-    expect(StyleSheet.flatten(screen.getByTestId('fading-scroller').props.style).marginTop).toBeUndefined()
+    expect(StyleSheet.flatten(screen.getByTestId('home-scroller').props.style).marginTop).toBeUndefined()
     // The hero rests 56pt under the safe area, under the buttons.
-    expect(StyleSheet.flatten(screen.getByTestId('fading-scroller-content').props.style).paddingTop).toBe(62 + 56)
+    expect(StyleSheet.flatten(screen.getByTestId('home-scroller').props.contentContainerStyle).paddingTop).toBe(62 + 56)
   })
 
   it("keep them put in the wide layout: the cog sits in the grid's gutter, beside the games", async () => {
     mockWindow = PHONE_SIDEWAYS
     mockInsets = { top: 0, right: 62, bottom: 21, left: 62 }
     await renderHome({ games: [standInGame('klondike', { Preview: () => <View /> })] })
-    const content = within(screen.getByTestId('fading-scroller-content'))
+    const content = within(screen.getByTestId('home-scroller'))
     expect(content.queryByLabelText('Settings')).toBeNull()
     expect(screen.getByLabelText('Settings')).toBeTruthy()
-    expect(StyleSheet.flatten(screen.getByTestId('fading-scroller-content').props.style).paddingTop).toBe(16)
+    expect(StyleSheet.flatten(screen.getByTestId('home-scroller').props.contentContainerStyle).paddingTop).toBe(16)
   })
 })
 

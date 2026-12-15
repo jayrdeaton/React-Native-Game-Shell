@@ -9,8 +9,7 @@ import type { HomeTab, PackDefinition, PackGameDefinition } from '../types'
 // from a switch over the rows, or over the grid on a wide screen; none in a pack without them. The real
 // Home over the real store and pack, with the window, insets, focus, router, How to Play host, Settings,
 // seat colors and seat 1's button stood in, and Paper's switch a recording stand-in that presses by
-// label. Auto-paper's fading scroller is the real one, over React Native's mocked ScrollView, whose
-// scrollTo every instance shares.
+// label. Home's scrollers are React Native's mocked ScrollView, whose scrollTo every instance shares.
 
 let mockWindow = { width: 402, height: 874 }
 let mockFocused = true
@@ -264,11 +263,7 @@ describe("the tab that isn't shown", () => {
 describe('a switch to a shorter tab while scrolled down', () => {
   // The column's scroller: the host element above the tabs (or a game, with none) whose props carry a
   // content-size handler.
-  const scroller = () => {
-    let node = screen.queryByTestId('home-tabs') ?? screen.getByLabelText('Game klondike')
-    while (!node.props.onContentSizeChange) node = node.parent!
-    return node
-  }
+  const scroller = () => screen.getByTestId('home-scroller')
   const scrollTo = ScrollView.prototype.scrollTo as jest.Mock
 
   beforeEach(() => scrollTo.mockClear())
@@ -302,12 +297,8 @@ describe('a switch to a shorter tab while scrolled down', () => {
 
   it('is left alone in a pack without tabs, whose content never shrinks', async () => {
     await renderHome()
-    await act(async () => {
-      scroller().props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 874 } } })
-      scroller().props.onScroll({ nativeEvent: { contentOffset: { x: 0, y: 500 } } })
-      scroller().props.onContentSizeChange(402, 1000)
-    })
-
+    const { onLayout, onScroll, onContentSizeChange } = scroller().props
+    expect({ onLayout, onScroll, onContentSizeChange }).toEqual({ onLayout: undefined, onScroll: undefined, onContentSizeChange: undefined })
     expect(scrollTo).not.toHaveBeenCalled()
   })
 })

@@ -284,7 +284,7 @@ same screens, but for six fixes Solitaire had already made to the same screens, 
 scroller beside seat 1's button in the upright layout, at zIndex 5 under the raised button (as the
 frame's first child it was under the whole scroller, which on a phone took a press on a row), and at
 zIndex 5 over the grid in the wide layout; seat 1's menu closes on every turn and resize, not only a
-switch of layout; both of Home's scrollers are auto-paper's `FadingScrollView`; the stats screen sits
+switch of layout; both of Home's scrollers were auto-paper's `FadingScrollView` (plain since 2026-12-15, see "Home's scrollers don't fade"); the stats screen sits
 in `StatsPressAway` (a responder outside the frame that takes a press nothing else claims, so the header
 and margins close a menu too) and hud's `ScreenFrame` (`RotatedFrame` before hud 0.34: the reset confirm
 in its own Portal.Host, the column capped at 640pt in the wide layout); and Profiles sits in the same
@@ -1089,3 +1089,13 @@ Jay, on CardTastic's Home in the iOS Simulator: "Should the settings and achieve
 - **Tests:** `homeOptions.test.tsx`' "Home's scrollers" (its `IconButton` stand-in passes its style on now): upright, both buttons are inside the scroller's content at 8 under a 62pt inset, and the scroller has no top margin, with the hero 56 under the inset. Wide, neither is in the scroller's content.
 - **Seen** on the iOS Simulator (CardTastic 1.5.0's Release build with this bundle swapped in): at rest Home is as before; scrolled, the buttons go with the hero and the tiles run to the top edge; the cog opens Settings from inside the list.
 - **0.32.1's other changes stay:** `expo-router` ~58.1.0 and `react-native-screens` ~4.31.0 (what Expo 58.1's `bundledNativeModules.json` expects), and `npm update`.
+
+## Home's scrollers don't fade (2026-12-15, unreleased)
+
+Jay, on CardTastic 1.5.1 from TestFlight: "scrolling seems jittery", on Home. Nothing in 0.32.1 or 0.32.2 changed how Home scrolls (the corner buttons moved into the content; nothing runs per frame), and Home has masked its scrollers since 0.1.1, so this was there in CardTastic 1.3.0 too.
+
+- **The suspect:** both of Home's scrollers were auto-paper's `FadingScrollView`, which fades a list's edges by masking it (`@react-native-masked-view/masked-view`, a `UIView.maskView` on iOS). A mask makes iOS draw everything under it again in an offscreen pass on every frame anything in it changes. Home's list is the whole screen (previews, rows with two box shadows each, the tabs), and in the upright layout the hero's wave runs inside it forever, so that pass ran on every frame at rest as well as while scrolling: at 120Hz the render server has about 8ms a frame. A masked scroll view stuttering on iOS is a well-known gotcha.
+- **The change:** both are React Native's `ScrollView` now (`HOME_SCROLLER`, `testID='home-scroller'`), with no fade. The fade's 24pt bands sat inside the status bar's and the home indicator's insets upright, so it barely showed. `useClampOnShrink` passes `scrollEventThrottle: 16` itself, which `FadingScrollView` used to (it needs every offset). Every other `FadingScrollView` (Settings, the loadout's list, menus, Rules) keeps its fade: those lists are short and nothing animates in them.
+- **Not confirmed on a device yet:** the simulator draws on the Mac's GPU and doesn't show this kind of jitter. If Home still stutters without the mask, the next suspects are the other tab's games being built in the first ~2.5 s (`useBuiltGames`, one mount every 150ms) and the rows' box shadows.
+- Tests: `homeOptions`' "are plain scroll views with no fade at their edges" (no `FadingScrollView` rendered upright or wide), the scrollers' content padding read from `contentContainerStyle`, and `homeTabs`' clamp found by its test id (without tabs the scroller gets none of the clamp's handlers).
+

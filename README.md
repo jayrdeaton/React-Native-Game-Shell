@@ -499,7 +499,7 @@ them.
 Six fixes CardTastic's move brought to every pack's screens: Home's press-away overlay sits in the
 scroller beside seat 1's button in the upright layout (as the frame's first child it was under the whole
 scroller, so a press on a row played the game), seat 1's menu closes on every change of window, both of
-Home's scrollers fade out at an edge with more past it (auto-paper's `FadingScrollView`), a press
+Home's scrollers are plain, with no fade at their edges (a masked list made scrolling Home jittery on an iPhone), a press
 anywhere on the stats screen (its header and margins too) closes a picker's menu, the stats screen's
 column is capped at 640pt in the wide layout, with Back in the window's corner and no header band, the tabs
 beside Back (hud 0.41's `BaseStatsScreen`), and Profiles' roster is capped at 640pt in the wide
