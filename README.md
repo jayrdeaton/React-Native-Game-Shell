@@ -602,6 +602,7 @@ what the shell started using (noted in the table).
 | `expo-router` | >=58.0.23 | the stack, the routes, `safeBack`, focus effects, the web tab title |
 | `expo-font`, `@expo/vector-icons` | >=58.0.8, >=15.1.1 | the icon font and the pack's `fonts`, behind the splash screen |
 | `expo-splash-screen`, `@rific/splash-gate` | >=58.0.10, >=0.2.3 | holding the splash screen until the theme, fonts and profiles are ready and the first screen is drawn |
+| `expo` | >=58.0.0 | `isRunningInExpoGo`, so the splash screen's fade is set only where it can be |
 | `expo-constants` | >=58.0.12 | the web tab title |
 | `expo-blur`, `@react-native-masked-view/masked-view` | >=58.0.4, >=0.3.2 | auto-paper's blur and its scroll fade, Home's fading scrollers |
 | `expo-haptics`, `expo-keep-awake` | >=58.0.7, >=58.0.3 | the toaster's haptics, Keep Awake |

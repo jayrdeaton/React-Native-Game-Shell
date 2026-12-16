@@ -580,7 +580,7 @@ plus what jest-expo needs (`expo`, `jest-expo`, `@react-native/jest-preset`, `@b
   own, picked up for the bare specifiers with no `jest.mock()` call. Without them `@tastic/profile`'s
   barrel (through hud's `StaggeredWord`) and `Theme` load real Worklets, which throws under Jest.
   Copy another of the apps' mocks over the same way when a test reaches a native module.
-- **Current suite** (2026-12-15): 42 suites, 489 tests, all passing. (2026-12-14, after 0.32.0: 487.) (2026-12-13, 0.32.0: 485; 2026-11-12, after 0.8.3: 27 suites, 216 tests; 2026-11-05, 0.4.0: 22 suites, 175 tests; 21 and
+- **Current suite** (2026-12-15, after the splash fix): 43 suites, 491 tests, all passing. (Earlier 2026-12-15: 42 suites, 489.) (2026-12-14, after 0.32.0: 487.) (2026-12-13, 0.32.0: 485; 2026-11-12, after 0.8.3: 27 suites, 216 tests; 2026-11-05, 0.4.0: 22 suites, 175 tests; 21 and
   165 at 0.3.1, 162 at 0.3.0, 20 and 151 at 0.2.1, 11 and 79 before 0.2.0).
 
 ## Code Style
@@ -1099,7 +1099,7 @@ Jay, on CardTastic 1.5.1 from TestFlight: "scrolling seems jittery", on Home. No
 - **On Jay's phone (otaVersion 26):** later scrolls were smooth, the first still stuttered. Part of that was CardTastic's own (its CLAUDE.md, "Home's jitter"); the other part was the hidden tab being built under the first scroll (next section). The rows' `boxShadow` was ruled out: React Native draws it with a shadow path (`RCTBoxShadow.mm`), no offscreen pass.
 - Tests: `homeOptions`' "are plain scroll views with no fade at their edges" (no `FadingScrollView` rendered upright or wide), the scrollers' content padding read from `contentContainerStyle`, and `homeTabs`' clamp found by its test id (without tabs the scroller gets none of the clamp's handlers).
 
-## Home builds nothing while it scrolls (2026-12-15, unreleased)
+## Home builds nothing while it scrolls (2026-12-15, released in 0.32.4)
 
 Jay, on CardTastic with otaVersion 28: "The first scroll is still laggy, and the hero also, while whatever background thing is happening". The background thing is `useBuiltGames`: from 1.2 s after Home appears, one of the hidden tab's games every 150ms, each mounting its row on the main thread (10 to 20ms each in a Time Profiler trace on the iOS 27 simulator; CardTastic's CLAUDE.md has the numbers). A player who scrolls straight away scrolls through it.
 
@@ -1107,4 +1107,12 @@ Jay, on CardTastic with otaVersion 28: "The first scroll is still laggy, and the
 - **Where:** the scroller's events come through `useClampOnShrink`, which now takes the motion and adds `onScrollBeginDrag`, `onScrollEndDrag` and `onMomentumScrollEnd`. Only a pack with tabs gets it, the only one with anything to build. A tab picked sooner is still built at once.
 - **Not exported:** `OTHER_PANES_QUIET_MS` is the module's, like the other two, for the tests. No README change: the README says only that the other tabs are built once Home has been up a moment.
 - Tests: `homeTabs`' "waits while Home is scrolled, and goes on once the list has been still a while" and "goes on under a finger held still on the list"; both fail with the hold taken out. 489 tests. Not seen on a device.
+
+## No splash warning in a pack's tests (2026-12-15, unreleased)
+
+Jay, on CardTastic: "There is some noise going on in the tests". Most of it was one line: `Theme.tsx` calls `SplashScreen.setOptions` as it's imported, expo-splash-screen warns "'Splashscreen.setOptions' cannot be used in Expo Go" when `isRunningInExpoGo()`, and jest-expo mocks the `ExpoGo` native module, so every pack suite that loads the shell printed it with its stack (81 times in one CardTastic run, 58 suites).
+
+- **The fix:** `if (!isRunningInExpoGo()) SplashScreen.setOptions(...)`, with `isRunningInExpoGo` from `expo`. In Expo Go setOptions does nothing anyway, so a build is unchanged.
+- **`expo` is a peer now** (`>=58.0.0`, in the README's table): the shell imported it only through other packages before. Every pack has it.
+- Tests: `splashOptions.test.ts`, loading Theme under jest-expo warns about nothing (fails without the guard), and with `isRunningInExpoGo` mocked false the fade is still set to 400ms.
 

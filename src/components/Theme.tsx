@@ -1,5 +1,6 @@
 import MaskedView from '@react-native-masked-view/masked-view'
 import { Provider as AutoPaperProvider, themeActions, ThemeSettings, useThemeBridgeProps } from '@rific/auto-paper'
+import { isRunningInExpoGo } from 'expo'
 import * as ExpoBlur from 'expo-blur'
 import * as SplashScreen from 'expo-splash-screen'
 import { ReactNode, useCallback } from 'react'
@@ -12,8 +13,10 @@ import { markSplashReady } from '../splashGate'
 
 SplashScreen.preventAutoHideAsync()
 // iOS defaults `fade` to false (Android always fades regardless of this flag), so without this the
-// splash view is just yanked off screen the instant every gate reports ready.
-SplashScreen.setOptions({ fade: true, duration: 400 })
+// splash view is just yanked off screen the instant every gate reports ready. Not in Expo Go, where
+// setOptions does nothing but warn: jest-expo reports Expo Go too, so every pack's suite that loads the
+// shell printed that warning, with its stack, as it imported this file.
+if (!isRunningInExpoGo()) SplashScreen.setOptions({ fade: true, duration: 400 })
 
 interface Props {
   children: ReactNode
