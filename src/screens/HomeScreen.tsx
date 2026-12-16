@@ -181,8 +181,9 @@ function HomeMenu() {
   // cards), and Home's own state (a tab, a menu, a sheet) is never its business.
   const { width: fitWidth, height: fitHeight } = layout.heroFit ?? NO_FIT
   const hero = useMemo(() => <pack.HeroTitle words={pack.wordmark} color={fg} p1Color={p1Color} p2Color={p2Color} active={heroActive} fit={isWide && fitWidth !== undefined ? { width: fitWidth, height: fitHeight } : undefined} scale={scale} />, [pack, fg, p1Color, p2Color, heroActive, isWide, fitWidth, fitHeight, scale])
-  const columnClamp = useClampOnShrink()
-  const gridClamp = useClampOnShrink()
+  const motion = useScrollMotion()
+  const columnClamp = useClampOnShrink(motion)
+  const gridClamp = useClampOnShrink(motion)
 
   // A game with nothing to set up (no useLoadout) opens straight to its play screen.
   const openGame = useCallback((game: PackGameDefinition) => openFirstTime(game.id, () => router.push(game.useLoadout ? loadoutHref(game.id) : playHref(game.id))), [openFirstTime])
@@ -227,7 +228,7 @@ function HomeMenu() {
                 <ScrollView {...HOME_SCROLLER} {...(tab && gridClamp)} style={[styles.wideRightPane, { left: layout.paddingLeft + layout.leftPaneWidth + HOME_WIDE_PANE_GAP }]} contentContainerStyle={{ paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom, paddingRight: layout.paddingRight }}>
                   {tabBar && <View style={[styles.wideTabs, { width: layout.rightPaneWidth }]}>{tabBar}</View>}
                   <View style={{ width: layout.rightPaneWidth }}>
-                    <TabPanes panes={panes} shown={shownPane} buildOthers={isFocused} style={styles.grid}>
+                    <TabPanes panes={panes} shown={shownPane} buildOthers={isFocused} settling={motion.settling} style={styles.grid}>
                       {(games, built) => <GameGrid games={games} built={built} width={layout.tileWidth} previewWidth={layout.previewWidth} dark={dark} p1Color={p1Color} p2Color={p2Color} onOpen={openGame} onRules={openRules} />}
                     </TabPanes>
                   </View>
@@ -252,7 +253,7 @@ function HomeMenu() {
                 {tabBar && <View style={listWidth}>{tabBar}</View>}
 
                 <View style={listWidth}>
-                  <TabPanes panes={panes} shown={shownPane} buildOthers={isFocused} style={[styles.list, scale > 1 && { gap: HOME_LIST_GAP * scale }]}>
+                  <TabPanes panes={panes} shown={shownPane} buildOthers={isFocused} settling={motion.settling} style={[styles.list, scale > 1 && { gap: HOME_LIST_GAP * scale }]}>
                     {(games, built) => <GameList games={games} built={built} scale={scale} dark={dark} p1Color={p1Color} p2Color={p2Color} onOpen={openGame} onRules={openRules} />}
                   </TabPanes>
                 </View>
@@ -293,6 +294,8 @@ interface TabPanesProps {
   shown: string
   // Home is on screen, so the others may be built.
   buildOthers: boolean
+  // How long until Home's scroller has been still a while (useScrollMotion), 0 once it has.
+  settling: () => number
   // Each pane's own style: a list or a grid.
   style: StyleProp<ViewStyle>
   children: (games: readonly PackGameDefinition[], built: number) => ReactNode
@@ -300,9 +303,9 @@ interface TabPanesProps {
 
 // Every tab's games, one pane shown (a pack without tabs has the one pane). Its own component, so building
 // the others game by game renders nothing else of Home.
-function TabPanes({ panes, shown, buildOthers, style, children }: TabPanesProps) {
+function TabPanes({ panes, shown, buildOthers, settling, style, children }: TabPanesProps) {
   const mostGames = Math.max(...panes.map(({ games }) => games.length))
-  const builtGames = useBuiltGames(shown, mostGames, buildOthers && panes.length > 1)
+  const builtGames = useBuiltGames(shown, mostGames, buildOthers && panes.length > 1, settling)
   return panes.map(({ key, games }) => {
     const built = builtGames(key)
     if (built === 0) return null
@@ -318,18 +321,25 @@ function TabPanes({ panes, shown, buildOthers, style, children }: TabPanesProps)
 // on screen for OTHER_PANES_DELAY_MS, then one more every OTHER_PANES_STEP_MS, each in a transition behind
 // anything the player does. Building every game at once held a launch up by a second and a half on a slow
 // phone (Solitaire's two-player tiles, on an LG Stylo 6), for games nobody had asked to see yet, and building
-// the other tab in one go froze Home for half a second just as it came up. A tab picked sooner is built there
-// and then, and stays built. The web builds them all at once, so a static export's page still names every game.
-function useBuiltGames(shown: string, total: number, buildOthers: boolean): (pane: string) => number {
+// the other tab in one go froze Home for half a second just as it came up. No game is built while the player
+// scrolls Home (`settling`): each one mounts its row on the main thread, and on an iPhone that stuttered a first
+// scroll (Jay, 2026-12-15, CardTastic). A tab picked sooner is built there and then, and stays built. The web
+// builds them all at once, so a static export's page still names every game.
+function useBuiltGames(shown: string, total: number, buildOthers: boolean, settling: () => number): (pane: string) => number {
   const [picked, setPicked] = useState<readonly string[]>([shown])
   if (!picked.includes(shown)) setPicked([...picked, shown])
   const [others, setOthers] = useState(Platform.OS === 'web' ? total : 0)
   const building = buildOthers && others < total
   useEffect(() => {
     if (!building) return
-    const id = setTimeout(() => startTransition(() => setOthers(others + 1)), others === 0 ? OTHER_PANES_DELAY_MS : OTHER_PANES_STEP_MS)
+    const step = () => {
+      const wait = settling()
+      if (wait > 0) id = setTimeout(step, wait)
+      else startTransition(() => setOthers(others + 1))
+    }
+    let id = setTimeout(step, others === 0 ? OTHER_PANES_DELAY_MS : OTHER_PANES_STEP_MS)
     return () => clearTimeout(id)
-  }, [building, others])
+  }, [building, others, settling])
   return (pane) => (pane === shown || picked.includes(pane) ? total : others)
 }
 
@@ -338,6 +348,41 @@ function useBuiltGames(shown: string, total: number, buildOthers: boolean): (pan
 export const OTHER_PANES_DELAY_MS = 1200
 // Between one game of the other tabs and the next, which leaves the phone more time idle than building.
 export const OTHER_PANES_STEP_MS = 150
+// How long Home's scroller has to be still (no finger on it, no coasting) before another game is built.
+export const OTHER_PANES_QUIET_MS = 300
+// A finger held on the scroller without moving it counts as still after this long: nothing is moving, and a
+// drag whose end never arrived can't hold the other tabs back for good.
+const HELD_STILL_MS = 2000
+
+interface ScrollMotion {
+  moved: () => void
+  held: (down: boolean) => void
+  // How long until the scroller has been still for OTHER_PANES_QUIET_MS, 0 once it has.
+  settling: () => number
+}
+
+// Whether Home's scroller is moving, read when the next game of the other tabs is due (useBuiltGames). Refs and
+// stable functions: a scroll event re-renders nothing.
+function useScrollMotion(): ScrollMotion {
+  const state = useRef({ down: false, lastMove: -Infinity })
+  return useMemo(
+    () => ({
+      moved: () => {
+        state.current.lastMove = Date.now()
+      },
+      held: (down: boolean) => {
+        state.current.down = down
+        state.current.lastMove = Date.now()
+      },
+      settling: () => {
+        const since = Date.now() - state.current.lastMove
+        if (state.current.down && since < HELD_STILL_MS) return Math.min(OTHER_PANES_QUIET_MS, HELD_STILL_MS - since)
+        return Math.max(0, OTHER_PANES_QUIET_MS - since)
+      }
+    }),
+    []
+  )
+}
 
 // One tab's games. A pane that isn't shown stays mounted, off the layout and out of a screen reader's way.
 // On a phone it's drawn at opacity 0 over the shown pane's place, never display: none: React Native doesn't
@@ -361,10 +406,11 @@ const PreviewsRevealed = PreviewsRevealedContext.Provider
 // iOS leaves a scroller's offset past the end when its content shrinks (React Native's own TODO, T190695447
 // in RCTScrollViewComponentView.mm), so a switch to a shorter tab while scrolled down would leave blank space
 // under the last game until the next drag. This pulls it back in, as Android and the web do by themselves.
-// Spread onto one scroller (its ref and three events) only in a pack with tabs, the one way Home's content
+// Spread onto one scroller (its ref and its events) only in a pack with tabs, the one way Home's content
 // shrinks. The ref is a callback so a scroller mounted afresh (a switch between the column and the grid)
-// starts from its real offset, 0, not the last one's.
-function useClampOnShrink() {
+// starts from its real offset, 0, not the last one's. Its events also tell `motion` when the scroller moves,
+// which holds back the other tabs' building (useBuiltGames): only a pack with tabs has other tabs.
+function useClampOnShrink(motion: ScrollMotion) {
   const view = useRef<ScrollView | null>(null)
   const sizes = useRef({ viewport: 0, offset: 0 })
   return useMemo(
@@ -378,7 +424,11 @@ function useClampOnShrink() {
       },
       onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
         sizes.current.offset = e.nativeEvent.contentOffset.y
+        motion.moved()
       },
+      onScrollBeginDrag: () => motion.held(true),
+      onScrollEndDrag: () => motion.held(false),
+      onMomentumScrollEnd: motion.moved,
       scrollEventThrottle: 16,
       onContentSizeChange: (_width: number, height: number) => {
         const end = Math.max(0, height - sizes.current.viewport)
@@ -387,7 +437,7 @@ function useClampOnShrink() {
         view.current?.scrollTo({ y: end, animated: false })
       }
     }),
-    []
+    [motion]
   )
 }
 

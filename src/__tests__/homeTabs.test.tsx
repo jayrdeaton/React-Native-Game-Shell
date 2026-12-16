@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { Platform, ScrollView, StyleSheet, View } from 'react-native'
 
-import { HomeScreen, OTHER_PANES_DELAY_MS, OTHER_PANES_STEP_MS } from '../screens/HomeScreen'
+import { HomeScreen, OTHER_PANES_DELAY_MS, OTHER_PANES_QUIET_MS, OTHER_PANES_STEP_MS } from '../screens/HomeScreen'
 import { shellWrapper, standInGame, standInPack, standInStore } from '../testUtils/pack'
 import type { HomeTab, PackDefinition, PackGameDefinition } from '../types'
 
@@ -191,6 +191,41 @@ describe("the tab that isn't shown", () => {
     expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap', 'Game war'])
     await wait(OTHER_PANES_STEP_MS)
     expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap', 'Game war', 'Game speed'])
+  })
+
+  // Each game built mounts its row on the main thread, which stuttered a first scroll of Home on an iPhone.
+  it('waits while Home is scrolled, and goes on once the list has been still a while', async () => {
+    await renderHome({ homeTabs: TABS }, [klondike, ratslap, spider, standInGame('war'), standInGame('speed')])
+    const scroller = () => screen.getByTestId('home-scroller')
+    await wait(OTHER_PANES_DELAY_MS)
+    expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap'])
+
+    await act(async () => scroller().props.onScrollBeginDrag())
+    await wait(OTHER_PANES_STEP_MS * 4)
+    expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap'])
+
+    // Let go, and the list coasts on.
+    await act(async () => scroller().props.onScrollEndDrag())
+    await wait(100)
+    await act(async () => scroller().props.onScroll({ nativeEvent: { contentOffset: { x: 0, y: 200 } } }))
+    await act(async () => scroller().props.onMomentumScrollEnd())
+    await wait(OTHER_PANES_QUIET_MS - 1)
+    expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap'])
+    await wait(1)
+    expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap', 'Game war'])
+    await wait(OTHER_PANES_STEP_MS)
+    expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap', 'Game war', 'Game speed'])
+  })
+
+  it('goes on under a finger held still on the list, whose drag may never report its end', async () => {
+    await renderHome({ homeTabs: TABS }, [klondike, ratslap, spider, standInGame('war')])
+    await wait(OTHER_PANES_DELAY_MS)
+    await act(async () => screen.getByTestId('home-scroller').props.onScrollBeginDrag())
+
+    await wait(1999)
+    expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap'])
+    await wait(1)
+    expect(built()).toEqual(['Game klondike', 'Game spider', 'Game ratslap', 'Game war'])
   })
 
   it('is whole the moment it is picked, however far its building had got', async () => {
