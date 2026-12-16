@@ -3,7 +3,7 @@ import { type Profile, profilesActions } from '@tastic/profile'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { router } from 'expo-router'
 import { type ReactNode, useSyncExternalStore } from 'react'
-import { BackHandler, Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native'
+import { BackHandler, Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import * as RNPaper from 'react-native-paper'
 import type { UnknownAction } from 'redux'
 
@@ -66,9 +66,9 @@ jest.mock('@tastic/hud/lobby', () => {
         </>
       )
     },
-    ReadyButton: ({ onToggleReady }: { onToggleReady: () => void }) => (
-      <Press testID='ready' onPress={onToggleReady}>
-        <Label>READY?</Label>
+    ReadyButton: ({ onToggleReady, label, accessibilityHint }: { onToggleReady: () => void; label?: string; accessibilityHint?: string }) => (
+      <Press testID='ready' accessibilityHint={accessibilityHint} onPress={onToggleReady}>
+        <Label>{label ?? 'READY?'}</Label>
       </Press>
     )
   }
@@ -324,12 +324,47 @@ describe("the shell's table", () => {
 
   it("plays the game's own start in place of the round", async () => {
     const onReady = jest.fn()
-    const store = await renderTable(tableGame({ onReady, footer: <Text>New Puzzle</Text> }), 2)
-    expect(screen.getByTestId('loadout-footer')).toContainElement(screen.getByText('New Puzzle'))
+    const store = await renderTable(tableGame({ onReady }), 2)
     await fireEvent.press(screen.getByTestId('ready'))
     expect(onReady).toHaveBeenCalledTimes(1)
     expect(store.getState().liveplay.activeRound).toBeNull()
     expect(router.push).not.toHaveBeenCalled()
+  })
+
+  // Jay, 2026-12-16, of AlphaTastic's READY? over a New Puzzle link: "they should be in line, and it should be continue
+  // or new or something like that".
+  it('says what Ready starts, with a second way to start beside it in the same row', async () => {
+    const onReady = jest.fn()
+    const onNew = jest.fn()
+    await renderTable(tableGame({ onReady, readyLabel: 'CONTINUE', readyHint: 'Continues your puzzle', secondAction: { label: 'NEW', onPress: onNew, accessibilityHint: 'Abandons your puzzle' } }), 2)
+
+    const [ready, second] = screen.getAllByTestId('ready')
+    expect(ready).toHaveTextContent('CONTINUE')
+    expect(ready.props.accessibilityHint).toBe('Continues your puzzle')
+    expect(second).toHaveTextContent('NEW')
+    expect(second.props.accessibilityHint).toBe('Abandons your puzzle')
+    expect(screen.queryByText('READY?')).toBeNull()
+    expect(screen.getByTestId('ready-row')).toHaveStyle({ flexDirection: 'row' })
+    expect(screen.getByTestId('ready-row')).toContainElement(screen.getByTestId('second-action-holder'))
+    expect(screen.getByTestId('ready-holder')).toHaveStyle({ width: 150 })
+    expect(screen.getByTestId('second-action-holder')).toHaveStyle({ width: 150 })
+
+    await fireEvent.press(second)
+    expect(onNew).toHaveBeenCalledTimes(1)
+    expect(onReady).not.toHaveBeenCalled()
+  })
+
+  it('holds the second pill off, dimmed, on its own', async () => {
+    await renderTable(tableGame({ onReady: jest.fn(), secondAction: { label: 'NEW', onPress: jest.fn(), disabled: true } }), 2)
+    expect(screen.getByTestId('second-action-holder').props).toMatchObject({ pointerEvents: 'none', accessibilityState: { disabled: true } })
+    expect(screen.getByTestId('ready-holder').props).toMatchObject({ pointerEvents: 'auto', accessibilityState: { disabled: false } })
+  })
+
+  it('keeps READY? alone, its own width, with no second pill', async () => {
+    await renderTable(tableGame({ onReady: jest.fn() }), 2)
+    expect(screen.getByText('READY?')).toBeTruthy()
+    expect(screen.queryByTestId('second-action-holder')).toBeNull()
+    expect(screen.getByTestId('ready-holder')).not.toHaveStyle({ width: 150 })
   })
 
   it("holds Ready off, dimmed, while the game says there's nothing to play", async () => {

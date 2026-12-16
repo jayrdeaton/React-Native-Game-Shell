@@ -115,6 +115,14 @@ export interface TableRoundSeat {
 }
 
 // A pass and play game's table, in its loadout (GameLoadout.table).
+// A second pill beside Ready on a pass and play table (GameLoadout.secondAction).
+export interface TableSecondAction {
+  label: string
+  onPress: () => void
+  accessibilityHint?: string
+  disabled?: boolean
+}
+
 export interface TableLoadout {
   // Each player has their own things on the page (their settings, their packs), so the page shows one seat's at a
   // time: a press on a seat that isn't shown shows it (the TableSource's focus), ringed; a press on the one shown
@@ -210,9 +218,15 @@ export interface GameLoadout {
   // game that starts its rounds itself; and Ready dimmed and off (nothing to play yet).
   onReady?: () => void
   readyDisabled?: boolean
-  // On a pass and play table: under Ready in the footer (a text button of the game's own), and over the whole page
-  // (the game's own screens and dialogs, opened from its options).
-  footer?: ReactNode
+  // On a pass and play table: what Ready says in place of READY?, and what its press does to a screen reader: a game
+  // whose Ready starts something it can name (AlphaTastic's NEW PUZZLE, or CONTINUE once one is under way).
+  readyLabel?: string
+  readyHint?: string
+  // On a pass and play table: a second pill beside Ready, the same size and look, for a second way to start
+  // (AlphaTastic's NEW beside CONTINUE, Jay 2026-12-16: "they should be in line"). `disabled` dims it and takes no
+  // press, as readyDisabled does Ready.
+  secondAction?: TableSecondAction
+  // On a pass and play table: over the whole page (the game's own screens and dialogs, opened from its options).
   overlays?: ReactNode
 }
 

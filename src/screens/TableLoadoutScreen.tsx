@@ -36,6 +36,8 @@ const HEADER_TITLE_RIGHT = 60
 const FRAME_PADDING = 16
 // Ready while there's nothing to play: there, dimmed, and off.
 const DISABLED_OPACITY = 0.38
+// Ready and a second pill beside it: each this wide, two and the gap between fitting a 343pt row (a 375pt phone).
+const PAIRED_WIDTH = 150
 
 // A seat leaving asks first where the game says something goes with it; a lower count of people (`then`) goes on
 // dropping the seats after it once that's answered.
@@ -229,6 +231,13 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
     router.push(playHref(game.id))
   }
 
+  // A second way to start beside Ready (GameLoadout.secondAction), closing any open menu first, as Ready does.
+  const second = loadout.secondAction
+  const pressSecond = () => {
+    host.close()
+    second?.onPress()
+  }
+
   const listBounds = useRef<ViewInstance>(null)
   const seatsRef = useRef<ViewInstance>(null)
   // The room the seats' and the Players button's menus open into: the list as it shows, down to the seats' top. So
@@ -312,10 +321,18 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
           </View>
           <View testID='loadout-footer' style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
             <PressAwayOverlay active={host.openId !== null} onPress={host.close} style={styles.pressAway} />
-            <View testID='ready-holder' pointerEvents={readyDisabled || readyPassesThrough ? 'none' : 'auto'} accessibilityState={{ disabled: readyDisabled }} style={readyDisabled && styles.disabled}>
-              <ReadyButton color={readyColor} ready={false} onToggleReady={start} surfaceColor={readySurface} dark={dark} />
+            {/* Ready, and a game's second way to start beside it (AlphaTastic's CONTINUE and NEW), in one row, the same
+            width, each dimmed and inert on its own. */}
+            <View testID='ready-row' style={styles.readyRow}>
+              <View testID='ready-holder' pointerEvents={readyDisabled || readyPassesThrough ? 'none' : 'auto'} accessibilityState={{ disabled: readyDisabled }} style={[readyDisabled && styles.disabled, second && styles.paired]}>
+                <ReadyButton color={readyColor} ready={false} onToggleReady={start} surfaceColor={readySurface} dark={dark} label={loadout.readyLabel} accessibilityHint={loadout.readyHint} />
+              </View>
+              {second ? (
+                <View testID='second-action-holder' pointerEvents={second.disabled || readyPassesThrough ? 'none' : 'auto'} accessibilityState={{ disabled: !!second.disabled }} style={[second.disabled && styles.disabled, styles.paired]}>
+                  <ReadyButton color={readyColor} ready={false} onToggleReady={pressSecond} surfaceColor={readySurface} dark={dark} label={second.label} accessibilityHint={second.accessibilityHint} />
+                </View>
+              ) : null}
             </View>
-            {loadout.footer}
           </View>
         </View>
       </View>
@@ -337,19 +354,22 @@ const styles = StyleSheet.create({
   alone: { alignSelf: 'stretch', flex: 1, marginHorizontal: -FRAME_PADDING },
   container: { flex: 1 },
   disabled: { opacity: DISABLED_OPACITY },
-  // Ready (and a game's own footer) under the list, its bottom inset under them. The list's own bottom padding is
-  // the room between the seats and Ready.
-  footer: { alignItems: 'center', gap: 16, paddingHorizontal: FRAME_PADDING },
+  // Ready (and a game's second pill beside it) under the list, its bottom inset under them. The list's own bottom
+  // padding is the room between the seats and Ready.
+  footer: { alignItems: 'center', paddingHorizontal: FRAME_PADDING },
   frame: { alignItems: 'center', flex: 1, paddingHorizontal: FRAME_PADDING },
   headerTitle: { height: HEADER_ROW_HEIGHT, justifyContent: 'center', position: 'absolute' },
   listBounds: { flex: 1 },
   // As tall as the list at least, the seats at its bottom; scrolling from the top once it's taller.
   listContent: { flexGrow: 1, paddingBottom: 16, paddingHorizontal: FRAME_PADDING, paddingTop: 16 },
   optionsList: { alignSelf: 'stretch', flexGrow: 1, justifyContent: 'center' },
+  // Ready and a second pill beside it share one width, so CONTINUE and NEW read as a pair.
+  paired: { width: PAIRED_WIDTH },
   pill: { borderRadius: 999 },
   // Over everything in its parent but a raised group.
   pressAway: { zIndex: 1 },
   raised: { zIndex: 100 },
+  readyRow: { flexDirection: 'row', gap: 12, justifyContent: 'center' },
   // As far under the options as when the seats sat in a footer under the list (its 16 and the footer's 12).
   seats: { alignSelf: 'stretch', marginTop: 28 },
   title: { fontWeight: 'bold' }
