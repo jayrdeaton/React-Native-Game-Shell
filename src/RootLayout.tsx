@@ -1,11 +1,10 @@
 import { useAutoPaperTheme } from '@rific/auto-paper'
-import { useHapticSettings } from '@rific/feedback-press'
+import { Pressable } from '@rific/feedback-press'
 import { Toaster, ToastProvider } from '@rific/toaster'
 import { useThemedRootBackground } from '@tastic/core'
 import { edgeGuardScreenOptions } from '@tastic/edge-guard'
 import { DialogHeaderStyleProvider, LetteringProvider, ScreenFrame } from '@tastic/hud/chrome'
 import { ProfileColorProvider } from '@tastic/profile'
-import * as Haptics from 'expo-haptics'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router'
 import { ReactNode, useCallback, useMemo, useRef } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
@@ -192,18 +191,17 @@ function GatedApp({ children }: { children: ReactNode }) {
   )
 }
 
-// The toaster only gets expo-haptics while the player's Vibrate setting is on, so its haptic ticks
-// follow the same setting as every other haptic in the app. Today they can't fire anyway (the only
-// controls that tick, the history and clear buttons, are off below), but this keeps it that way if
-// either is ever shown. Must render inside Providers, whose FeedbackBridge provides the setting.
+// Every press the toaster draws (a toast tapped away, and its history and clear buttons, off below)
+// goes through feedback-press's Pressable, so it clicks and ticks with every other button and follows
+// the Sound and Vibrate settings (the toaster ignores its own `haptics` then). Must render inside
+// Providers, whose FeedbackBridge provides the settings.
 //
 // A pack with its own Toaster gets no Paper here: with Paper the toaster draws through a Paper Portal,
 // which would take its toasts out of the frame PackToaster lays them in.
-function HapticGatedToastProvider({ children }: { children: ReactNode }) {
-  const { settings } = useHapticSettings()
+function FeedbackToastProvider({ children }: { children: ReactNode }) {
   const { Toaster: PackToasterComponent } = usePack()
   return (
-    <ToastProvider haptics={settings.vibrate ? Haptics : undefined} paper={PackToasterComponent ? undefined : RNPaper}>
+    <ToastProvider pressable={Pressable} paper={PackToasterComponent ? undefined : RNPaper}>
       {children}
     </ToastProvider>
   )
@@ -290,7 +288,7 @@ export function RootLayout({ pack, store, persistor }: RootLayoutProps) {
                         <GameProviders games={pack.games}>
                           <PackRoot pack={pack}>
                             <GatedApp>
-                              <HapticGatedToastProvider>
+                              <FeedbackToastProvider>
                                 {/* Wraps the stack (rather than sitting beside it like UpdateDialog)
                               because Home's tiles and the loadout's How to Play row reach it through
                               context (see GuideHost). Inside the toast provider because the card renders
@@ -304,7 +302,7 @@ export function RootLayout({ pack, store, persistor }: RootLayoutProps) {
                               package's current default (3) so a future toaster release can't change it. */}
                                 {pack.Toaster ? <PackToaster Toaster={pack.Toaster} /> : <FramedToaster />}
                                 <UpdateDialog />
-                              </HapticGatedToastProvider>
+                              </FeedbackToastProvider>
                             </GatedApp>
                           </PackRoot>
                         </GameProviders>

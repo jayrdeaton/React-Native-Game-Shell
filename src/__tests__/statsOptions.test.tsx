@@ -50,10 +50,10 @@ jest.mock('../components/Staged', () => {
   return { Staged: (props: { children: ReactNode }) => (mockStages ? <RealStaged {...props} /> : props.children) }
 })
 // The tabs record their buttons and draw each as a pressable label.
-jest.mock('react-native-paper', () => {
+jest.mock('@rific/feedback-press', () => {
   const { Pressable: RNPressable, Text: RNText, View: RNView } = require('react-native')
   return {
-    ...jest.requireActual('react-native-paper'),
+    ...jest.requireActual('@rific/feedback-press'),
     SegmentedButtons: (props: { buttons: { value: string; label: string }[]; onValueChange: (value: string) => void }) => {
       mockTabs(props)
       return (

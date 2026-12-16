@@ -1,11 +1,11 @@
 import { defaultColors, useAutoPaperTheme } from '@rific/auto-paper'
-import { IconButton, Pressable } from '@rific/feedback-press'
+import { IconButton, Pressable, SegmentedButtons } from '@rific/feedback-press'
 import { PressAwayOverlay, usePopoverHost, useWellColors, WELL_SHADOW } from '@tastic/hud/chrome'
 import { type Profile, ProfilePicker, type ProfilePickerColorSection } from '@tastic/profile'
 import { router, useFocusEffect, useIsFocused } from 'expo-router'
 import { createContext, memo, type ReactNode, startTransition, useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { AppState, type AppStateStatus, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Platform, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
-import { Icon, Portal, SegmentedButtons, Text } from 'react-native-paper'
+import { Icon, Portal, Text } from 'react-native-paper'
 
 import { useGameGuide } from '../components/GuideHost'
 import { SEGMENT_RADIUS, SEGMENT_THEME } from '../components/segmentTheme'
@@ -168,7 +168,11 @@ function HomeMenu() {
   const [tabLabel, setTabLabel] = useState(() => tabs?.[0].label ?? null)
   const tab = tabs ? (tabs.find((t) => t.label === tabLabel) ?? tabs[0]) : null
   const tabButtons = useMemo(() => tabs?.map(({ label }) => ({ value: label, label, labelStyle: pack.labelStyle })) ?? [], [tabs, pack.labelStyle])
-  const tabBar = tab && <SegmentedButtons value={tab.label} onValueChange={setTabLabel} buttons={tabButtons} theme={SEGMENT_THEME} style={[styles.tabs, pack.Backdrop && { backgroundColor: colors.surface }]} />
+  // feedback-press types the change for a multi-select bar too; these tabs are single-select.
+  const selectTab = useCallback((value: string | string[]) => {
+    if (typeof value === 'string') setTabLabel(value)
+  }, [])
+  const tabBar = tab && <SegmentedButtons value={tab.label} onValueChange={selectTab} buttons={tabButtons} theme={SEGMENT_THEME} style={[styles.tabs, pack.Backdrop && { backgroundColor: colors.surface }]} />
   const panes = useMemo(() => (tabs ? tabs.map((t) => ({ key: t.label, games: pack.games.filter(t.includes) })) : [{ key: ALL_GAMES, games: pack.games }]), [tabs, pack.games])
   const shownPane = tab?.label ?? ALL_GAMES
   // A pack without previews draws its column bigger on a big screen (homeLayout.ts), in the middle of it. One

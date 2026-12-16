@@ -1,10 +1,11 @@
 import { useAutoPaperTheme } from '@rific/auto-paper'
+import { SegmentedButtons } from '@rific/feedback-press'
 import { BaseStatsScreen, type PopoverHost, PressAwayOverlay, ScreenFrame, usePopoverHost } from '@tastic/hud/chrome'
 import { groupProfiles, OptionPicker, type OptionPickerOption, type Profile } from '@tastic/profile'
 import { router } from 'expo-router'
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { SegmentedButtons, Text } from 'react-native-paper'
+import { Text } from 'react-native-paper'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useDispatch } from 'react-redux'
 
@@ -102,6 +103,10 @@ function StatsContent({ pickerHost }: { pickerHost: PopoverHost }) {
   const fg = pack.foreground ?? colors.onBackground
 
   const [tab, setTab] = useState<string>(STATS)
+  // feedback-press types the change for a multi-select bar too; these tabs are single-select.
+  const selectTab = useCallback((value: string | string[]) => {
+    if (typeof value === 'string') setTab(value)
+  }, [])
   const [gameId, setGameId] = useState<string>(ALL_GAMES)
   // Opens on the pack's own player where it says who is playing (PackDefinition.useStatsPlayer), else on
   // whoever is in seat 1: their profile, or for a guest Guest where the pack keeps a guest's stats and
@@ -160,7 +165,7 @@ function StatsContent({ pickerHost }: { pickerHost: PopoverHost }) {
   const PackTabContent = packTab?.Content
 
   return (
-    <BaseStatsScreen title={title} titleStyle={pack.titleStyle} onBack={safeBack} insets={insets} maxContentWidth={STATS_MAX_WIDTH} tabs={<SegmentedButtons value={tab} onValueChange={setTab} buttons={tabButtons} theme={SEGMENT_THEME} style={[styles.tabs, surface]} />} onReset={reset.onReset} resetLabel={reset.label} resetConfirmTitle={reset.title} resetConfirmBody={reset.body} fg={pack.foreground} bg={pack.Backdrop ? 'transparent' : undefined}>
+    <BaseStatsScreen title={title} titleStyle={pack.titleStyle} onBack={safeBack} insets={insets} maxContentWidth={STATS_MAX_WIDTH} tabs={<SegmentedButtons value={tab} onValueChange={selectTab} buttons={tabButtons} theme={SEGMENT_THEME} style={[styles.tabs, surface]} />} onReset={reset.onReset} resetLabel={reset.label} resetConfirmTitle={reset.title} resetConfirmBody={reset.body} fg={pack.foreground} bg={pack.Backdrop ? 'transparent' : undefined}>
       {/* Inside the page, not before it: BaseStatsScreen paints an opaque full-screen container that
       would hide a tap catcher placed underneath it. Over the stat sections and under the open
       filters (pressAway's zIndex sits below filtersOpen's), so a tap anywhere on the page but a

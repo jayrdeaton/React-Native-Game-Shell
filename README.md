@@ -624,7 +624,13 @@ what the shell started using (noted in the table).
 | `@tastic/edge-guard` | >=0.2.0 | Edge Guard during play (`useEdgeGestureGuard` on iOS, `edgeGuardScreenOptions` on Android) |
 
 The two UI sounds every button plays (`assets/sounds/select.wav` and `notification.wav`) ship with the
-package. They play through `@rific/feedback-press/audio`'s `useAudioPool`, which imports `expo-audio`.
+package. They're quiet on purpose, well under a game's own sounds (about -45 and -40 LUFS), so a press is
+felt more than heard. They play through `@rific/feedback-press/audio`'s `useAudioPool`, which imports
+`expo-audio`.
+
+Every press the shell draws goes through `@rific/feedback-press`, so it plays these sounds and ticks with
+the Sound and Vibrate settings: its buttons, Home's and the stats screen's tabs, and toasts (the shell
+hands `@rific/toaster` feedback-press's `Pressable`).
 
 ---
 

@@ -25,10 +25,10 @@ jest.mock('../components/SettingsDialog', () => ({ SettingsDialog: () => null })
 jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: [], lastSelected: { 1: null, 2: null }, selectProfile: jest.fn() }) }))
 jest.mock('../hooks/useSeatColors', () => ({ useSeatColors: () => ({ p1Color: '#2196f3', p2Color: '#f44336', handleP1ColorChange: jest.fn() }) }))
 jest.mock('@tastic/profile', () => ({ ...jest.requireActual('@tastic/profile'), ProfilePicker: () => null }))
-jest.mock('react-native-paper', () => {
+jest.mock('@rific/feedback-press', () => {
   const { Pressable: RNPressable, Text: RNText, View: RNView } = require('react-native')
   return {
-    ...jest.requireActual('react-native-paper'),
+    ...jest.requireActual('@rific/feedback-press'),
     SegmentedButtons: (props: { value: string; buttons: { value: string; label: string }[]; onValueChange: (value: string) => void }) => {
       mockTabs(props)
       return (
