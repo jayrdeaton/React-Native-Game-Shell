@@ -7,10 +7,10 @@ import { DialogHeaderStyleProvider, LetteringProvider, ScreenFrame } from '@tast
 import { ProfileColorProvider } from '@tastic/profile'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router'
 import { ReactNode, useCallback, useMemo, useRef } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import * as RNPaper from 'react-native-paper'
-import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Persistor } from 'redux-persist'
 
 import { Fonts } from './components/Fonts'
@@ -25,6 +25,7 @@ import { ProfilesProvider, useProfiles } from './hooks/useProfiles'
 import { PackProvider, usePack } from './PackContext'
 import type { PackStore } from './redux/createPackStore'
 import { markSplashReady, SplashGate } from './splashGate'
+import { toastStackFrame } from './toastFrame'
 import type { PackDefinition, PackGameDefinition } from './types'
 
 // The pack's root: every provider the shell needs, the pack's games' own providers, and the stack.
@@ -207,9 +208,16 @@ function FeedbackToastProvider({ children }: { children: ReactNode }) {
   )
 }
 
+// The shell's own toaster, with Paper's cards and icons, at the top of the window in the band between the corner
+// buttons (toastFrame.ts), laid over the stack in hud's ScreenFrame. One toast at a time (Jay, 2026-11-20): a newer one
+// takes the older one's place. historyButton/clearButton off: there's no toast history to open, and a control row for
+// it beside the toast would go nowhere.
 function FramedToaster() {
+  const { width } = useWindowDimensions()
+  const { left, right } = useSafeAreaInsets()
+  const wrapperStyle = useMemo(() => toastStackFrame(width, { left, right }), [width, left, right])
   const renderFrame = useCallback((toasts: ReactNode) => <ScreenFrame passThrough>{toasts}</ScreenFrame>, [])
-  return <Toaster historyButton={null} clearButton={null} limit={1} renderFrame={renderFrame} />
+  return <Toaster position='top' wrapperStyle={wrapperStyle} historyButton={null} clearButton={null} limit={1} renderFrame={renderFrame} />
 }
 
 // The pack's own toaster (PackDefinition.Toaster), laid over the whole app in hud's ScreenFrame:
@@ -297,9 +305,6 @@ export function RootLayout({ pack, store, persistor }: RootLayoutProps) {
                                 <GuideHost>
                                   <AppStack />
                                 </GuideHost>
-                                {/* historyButton/clearButton off: there's no toast history to open, and a
-                              control row for it above the toast stack would go nowhere. limit pins the
-                              package's current default (3) so a future toaster release can't change it. */}
                                 {pack.Toaster ? <PackToaster Toaster={pack.Toaster} /> : <FramedToaster />}
                                 <UpdateDialog />
                               </FeedbackToastProvider>

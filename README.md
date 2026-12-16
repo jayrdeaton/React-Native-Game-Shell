@@ -228,7 +228,7 @@ PuckTastic and DuelTastic draw what they always did:
 | `Provider?` | Mounted once around How to Play and the stack, inside the store, the theme, profiles and every game's `Provider` (one stats context across the pack's games). |
 | `useScreenOptions?` | A hook returning stack screen options (`StackScreenOptions`), merged after the shell's own (a status bar style of the pack's own, Reduce Motion's crossfade). The shell's already follow the app's theme, and stay dark over a `Backdrop`. They also slide a replaced screen in as a pop (`animationTypeForReplace: 'pop'`) on every screen but a play screen, since a replace there is a way back with nothing beneath to pop to (`safeBack`'s fallback to Home, a `dismissTo` whose screen isn't on the stack). |
 | `useFeedbackSounds?` | A hook returning the two sounds every button plays (`FeedbackSounds`: `selection`, `notification`), in place of the shell's two wavs. The shell's own make no players while Sound is off; a pack's pools can do the same with `useAudioPool`'s `enabled`, read from the store (`state.sound.enabled`), since the hook runs above feedback-press's provider. |
-| `Toaster?` | The pack's own toaster, drawn in a frame over the whole app (inside the safe area) in place of the shell's. The toast provider is given no Paper, so nothing portals it out of the frame. |
+| `Toaster?` | The pack's own toaster, drawn in a frame over the whole app (inside the safe area) in place of the shell's (see [Toasts at the top](#toasts-at-the-top)). The toast provider is given no Paper, so nothing portals it out of the frame: hand `@rific/toaster`'s `Toaster` a `theme`, an `Icon` and `levelIcons`, or its toasts have none. `toastStackFrame` lays its stack in the shell's band. |
 | `edgeGuard?` | `false` leaves Edge Guard out of Settings (no edge controls, no Edge Guard plugin), and out of the play screens' options on Android. |
 | `edgeGuardDefault?` | `true` starts Edge Guard on in a fresh install, for a pack whose games are played right at the screen's edges, where one stray edge swipe leaves a match. Off when absent, and ignored with `edgeGuard: false`. The player can still turn it off in Settings, and a saved setting stays as it was. |
 | `seatTheme?` | `(colors, dark) => ({ color, harmony })`: the theme the seats' colors make (a muted seed from seat 1's color), applied whenever they or dark mode change and as a fresh install's theme, in place of a triad of the raw colors. With it, `useSeatColors` reads each seat's color from where it's remembered (`seatColors`) rather than from the theme. |
@@ -421,6 +421,8 @@ actions and defaults are exported for a pack's own code and its tests.
   `handleColorChange(seat, color)` changes theirs; seats 1's and 2's are `useSeatColors`' to change.
 - `colorDistance(a, b)`: how far apart two colors look, from 0 (the same) to about 1 (black and white),
   in OKLab; `Infinity` for a color it can't read. Under about 0.15 two riders look alike on a board.
+- `toastStackFrame(width, insets)`, `TOAST_TOP`, `TOAST_SIDE_CLEARANCE`, `TOAST_MAX_WIDTH`: the band every toast
+  sits in at the top of the window (see [Toasts at the top](#toasts-at-the-top)), for a pack's own `Toaster`.
 - `useAppSettings()`: `{ settings, setSettings(patch) }`, the pack-wide settings (`AppSettings`). A
   patch changes only the fields it names.
 - `GuideHost`: what `useGameGuide` reads, which `RootLayout` puts around the stack, inside the toast provider. A pack's test rendering a screen outside `RootLayout` (a pass and play game's table, which replays How to Play from its Settings) puts one around it.
@@ -534,6 +536,36 @@ the window's middle.
 - **When:** faded out over `MATCH_CHIPS_FADE_MS` (150) and not pressable while `playing`, back the moment
   it stops; up all match at a computer.
 - **Look:** a 24 icon in the theme's full contrast on a translucent chip of the page's color.
+
+### Toasts at the top
+
+Every toast (an achievement unlocked, an update that failed) sits at the top of the window, in the band
+between the screens' corner buttons: Back and Settings over a match (`MatchChips`), the trophy and the cog
+on Home. At the bottom, where they were until 0.32.7, a toast covered the controls a game keeps along
+its foot. Every pack without a `Toaster` of its own moves up with it, with nothing to change.
+
+- **Where:** `TOAST_TOP` (14) under the top inset, level with the corner buttons, and `TOAST_SIDE_CLEARANCE`
+  (60) in from each side past that side's inset, clear of the buttons (MatchChips end at 56). On a wide
+  window the stack is at most `TOAST_MAX_WIDTH` (360) wide, centered between the clearances.
+- **How:** one toast at a time (a newer one takes the older one's place), no history or clear buttons,
+  Paper's cards and icons, laid over the stack in hud's pass-through `ScreenFrame`, so only the toast takes
+  a touch. A toast is swiped away sideways or upward.
+- **A pack's own `Toaster`** (its own card, say) can lay its stack in the same band:
+  `toastStackFrame(width, insets)` returns the `wrapperStyle` (`left`, `right`, `marginTop`) for a
+  `position='top'` `Toaster`, from the window's width and its side insets.
+
+```tsx
+import { Toaster } from '@rific/toaster'
+import { toastStackFrame } from '@tastic/shell'
+import { useWindowDimensions } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+
+export function PackToaster() {
+  const { width } = useWindowDimensions()
+  const insets = useSafeAreaInsets()
+  return <Toaster position='top' wrapperStyle={toastStackFrame(width, insets)} Card={MyCard} Icon={MyIcon} levelIcons={MY_LEVEL_ICONS} historyButton={null} clearButton={null} limit={1} />
+}
+```
 
 ### Back mid-match (`useBackBlock`)
 

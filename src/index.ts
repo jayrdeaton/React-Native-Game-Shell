@@ -34,6 +34,8 @@ export { useSeatColors } from './hooks/useSeatColors'
 export { type Seating, useSeating } from './hooks/useSeating'
 export { useTable } from './hooks/useTable'
 export { safeBack } from './navigation'
+// Where the toasts sit: the shell's own, at the top between the corner buttons, and the same band for a pack's own Toaster.
+export { TOAST_MAX_WIDTH, TOAST_SIDE_CLEARANCE, TOAST_TOP, toastStackFrame } from './toastFrame'
 
 // The store: the pack's one store, the shell's own keys, and what a game builds its keys from.
 export { type AppSettings, appSettingsActions, default as appSettingsReducer, DEFAULT_APP_SETTINGS } from './redux/appSettingsSlice'

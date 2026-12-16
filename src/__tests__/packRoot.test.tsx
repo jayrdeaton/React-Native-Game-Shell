@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { type ReactNode, useLayoutEffect } from 'react'
-import { Platform, Text, View } from 'react-native'
+import { Dimensions, Platform, Text, View } from 'react-native'
 import * as RNPaper from 'react-native-paper'
 import { Provider as ReduxProvider } from 'react-redux'
 import type { Persistor } from 'redux-persist'
@@ -11,6 +11,7 @@ import { PackProvider } from '../PackContext'
 import { appSettingsActions } from '../redux/appSettingsSlice'
 import { RootLayout } from '../RootLayout'
 import { standInGame, standInPack, standInStore } from '../testUtils/pack'
+import { toastStackFrame } from '../toastFrame'
 import type { PackDefinition, StackScreenOptions } from '../types'
 
 // The pack's root pieces in RootLayout (Backdrop, Provider, useScreenOptions, a game's keepStatusBar,
@@ -27,6 +28,8 @@ const mockScreen = jest.fn((_props: { name: string; options?: unknown }) => {})
 const mockNavigationTheme = jest.fn((_value: { dark: boolean; colors: { background: string } }) => {})
 const mockRootBackground = jest.fn((dark: boolean) => ({ contentStyle: { backgroundColor: dark ? 'black' : 'white' } }))
 const mockToastProvider = jest.fn((_props: { paper?: unknown }) => {})
+const mockToaster = jest.fn((_props: { position?: string; wrapperStyle?: object; limit?: number; historyButton?: unknown; clearButton?: unknown; renderFrame?: (stack: ReactNode) => ReactNode }) => {})
+let mockInsets = { top: 0, right: 0, bottom: 0, left: 0 }
 const mockFrame = jest.fn((_props: object) => {})
 const mockColorPreview = jest.fn((_preview: (hex: string) => string) => {})
 const mockBaseSettings = jest.fn((_props: object) => {})
@@ -53,7 +56,7 @@ jest.mock('expo-router', () => {
     router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }
   }
 })
-jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), SafeAreaProvider: ({ children }: { children: ReactNode }) => children, useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }))
+jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), SafeAreaProvider: ({ children }: { children: ReactNode }) => children, useSafeAreaInsets: () => mockInsets }))
 jest.mock('../components/Fonts', () => ({ Fonts: ({ children }: { children: ReactNode }) => children }))
 jest.mock('../components/Providers', () => {
   const { Provider: StoreProvider } = require('react-redux')
@@ -74,7 +77,10 @@ jest.mock('@rific/toaster', () => {
       mockToastProvider(props)
       return children
     },
-    Toaster: () => <RNView testID='shell-toaster' />,
+    Toaster: (props: Parameters<typeof mockToaster>[0]) => {
+      mockToaster(props)
+      return <RNView testID='shell-toaster' />
+    },
     useUpdateErrorToast: () => () => {}
   }
 })
@@ -117,7 +123,8 @@ const playOptions = () => mockScreen.mock.calls.map(([props]) => props).find((pr
 
 beforeEach(() => {
   mockDark = false
-  ;[mockStack, mockScreen, mockNavigationTheme, mockRootBackground, mockToastProvider, mockFrame, mockColorPreview, mockBaseSettings].forEach((mock) => mock.mockClear())
+  mockInsets = { top: 0, right: 0, bottom: 0, left: 0 }
+  ;[mockStack, mockScreen, mockNavigationTheme, mockRootBackground, mockToastProvider, mockToaster, mockFrame, mockColorPreview, mockBaseSettings].forEach((mock) => mock.mockClear())
 })
 
 // The splash held until the stack's first screen is drawn: the other gates open a second or more before it on
@@ -385,6 +392,24 @@ describe("the pack's root pieces", () => {
 
     expect(screen.getByTestId('shell-toaster')).toBeTruthy()
     expect(mockToastProvider.mock.lastCall![0].paper).toBe(RNPaper)
+  })
+
+  it("draws the shell's own toasts at the top, in the band between the corner buttons, one at a time", async () => {
+    mockInsets = { top: 47, right: 0, bottom: 34, left: 59 }
+    await renderRoot()
+
+    const props = mockToaster.mock.lastCall![0]
+    expect(props.position).toBe('top')
+    expect(props.wrapperStyle).toEqual(toastStackFrame(Dimensions.get('window').width, { left: 59, right: 0 }))
+    expect(props).toMatchObject({ limit: 1, historyButton: null, clearButton: null })
+  })
+
+  it("lays the shell's own toasts in a pass-through frame", async () => {
+    await renderRoot()
+
+    await render(<>{mockToaster.mock.lastCall![0].renderFrame!(<Text testID='toast-stack'>toast</Text>)}</>)
+    expect(within(screen.getByTestId('screen-frame')).getByTestId('toast-stack')).toBeTruthy()
+    expect(mockFrame).toHaveBeenLastCalledWith(expect.objectContaining({ passThrough: true }))
   })
 
   it("draws every profile color through the pack's previewColor, in the live mode", async () => {
