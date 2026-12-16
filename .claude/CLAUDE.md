@@ -1108,11 +1108,12 @@ Jay, on CardTastic with otaVersion 28: "The first scroll is still laggy, and the
 - **Not exported:** `OTHER_PANES_QUIET_MS` is the module's, like the other two, for the tests. No README change: the README says only that the other tabs are built once Home has been up a moment.
 - Tests: `homeTabs`' "waits while Home is scrolled, and goes on once the list has been still a while" and "goes on under a finger held still on the list"; both fail with the hold taken out. 489 tests. Not seen on a device.
 
-## No splash warning in a pack's tests (2026-12-15, unreleased)
+## No splash warning in a pack's tests (2026-12-15, released in 0.32.5)
 
 Jay, on CardTastic: "There is some noise going on in the tests". Most of it was one line: `Theme.tsx` calls `SplashScreen.setOptions` as it's imported, expo-splash-screen warns "'Splashscreen.setOptions' cannot be used in Expo Go" when `isRunningInExpoGo()`, and jest-expo mocks the `ExpoGo` native module, so every pack suite that loads the shell printed it with its stack (81 times in one CardTastic run, 58 suites).
 
 - **The fix:** `if (!isRunningInExpoGo()) SplashScreen.setOptions(...)`, with `isRunningInExpoGo` from `expo`. In Expo Go setOptions does nothing anyway, so a build is unchanged.
 - **`expo` is a peer now** (`>=58.0.0`, in the README's table): the shell imported it only through other packages before. Every pack has it.
 - Tests: `splashOptions.test.ts`, loading Theme under jest-expo warns about nothing (fails without the guard), and with `isRunningInExpoGo` mocked false the fade is still set to 400ms.
+- **Checked in CardTastic on 0.32.5:** a full run through Jest's default reporter printed no console output (84 blocks before), and neither fingerprint moved.
 
