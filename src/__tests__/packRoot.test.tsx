@@ -394,7 +394,7 @@ describe("the pack's root pieces", () => {
     expect(mockToastProvider.mock.lastCall![0].paper).toBe(RNPaper)
   })
 
-  it("draws the shell's own toasts at the top, in the band between the corner buttons, one at a time", async () => {
+  it("draws the shell's own toasts at the top, below the header, one at a time", async () => {
     mockInsets = { top: 47, right: 0, bottom: 34, left: 59 }
     await renderRoot()
 

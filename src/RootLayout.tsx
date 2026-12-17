@@ -17,6 +17,7 @@ import { Fonts } from './components/Fonts'
 import { GuideHost } from './components/GuideHost'
 import { Providers } from './components/Providers'
 import { Theme } from './components/Theme'
+import { ToastHeaderProvider, useToastHeaderBottom } from './components/ToastHeader'
 import { UpdateDialog } from './components/UpdateDialog'
 import { WindowControlsInsets } from './components/WindowControlsInsets'
 import { useAppSettings } from './hooks/useAppSettings'
@@ -208,14 +209,15 @@ function FeedbackToastProvider({ children }: { children: ReactNode }) {
   )
 }
 
-// The shell's own toaster, with Paper's cards and icons, at the top of the window in the band between the corner
-// buttons (toastFrame.ts), laid over the stack in hud's ScreenFrame. One toast at a time (Jay, 2026-11-20): a newer one
-// takes the older one's place. historyButton/clearButton off: there's no toast history to open, and a control row for
-// it beside the toast would go nowhere.
+// The shell's own toaster, with Paper's cards and icons, at the top of the window below the screen's header
+// (toastFrame.ts, useToastHeader), laid over the stack in hud's ScreenFrame. One toast at a time (Jay, 2026-11-20): a
+// newer one takes the older one's place. historyButton/clearButton off: there's no toast history to open, and a control
+// row for it beside the toast would go nowhere.
 function FramedToaster() {
   const { width } = useWindowDimensions()
   const { left, right } = useSafeAreaInsets()
-  const wrapperStyle = useMemo(() => toastStackFrame(width, { left, right }), [width, left, right])
+  const headerBottom = useToastHeaderBottom()
+  const wrapperStyle = useMemo(() => toastStackFrame(width, { left, right }, headerBottom), [width, left, right, headerBottom])
   const renderFrame = useCallback((toasts: ReactNode) => <ScreenFrame passThrough>{toasts}</ScreenFrame>, [])
   return <Toaster position='top' wrapperStyle={wrapperStyle} historyButton={null} clearButton={null} limit={1} renderFrame={renderFrame} />
 }
@@ -297,15 +299,19 @@ export function RootLayout({ pack, store, persistor }: RootLayoutProps) {
                           <PackRoot pack={pack}>
                             <GatedApp>
                               <FeedbackToastProvider>
-                                {/* Wraps the stack (rather than sitting beside it like UpdateDialog)
+                                {/* Around the stack and the toaster: a screen's header (useToastHeader) sets
+                              where the toasts sit. */}
+                                <ToastHeaderProvider>
+                                  {/* Wraps the stack (rather than sitting beside it like UpdateDialog)
                               because Home's tiles and the loadout's How to Play row reach it through
                               context (see GuideHost). Inside the toast provider because the card renders
                               through a Portal, and inside the gate so it mounts together with Home rather
                               than before it. */}
-                                <GuideHost>
-                                  <AppStack />
-                                </GuideHost>
-                                {pack.Toaster ? <PackToaster Toaster={pack.Toaster} /> : <FramedToaster />}
+                                  <GuideHost>
+                                    <AppStack />
+                                  </GuideHost>
+                                  {pack.Toaster ? <PackToaster Toaster={pack.Toaster} /> : <FramedToaster />}
+                                </ToastHeaderProvider>
                                 <UpdateDialog />
                               </FeedbackToastProvider>
                             </GatedApp>

@@ -1149,3 +1149,12 @@ Jay, of AlphaTastic's setup page, where a started puzzle showed READY? over a re
 - **`footer` is gone:** only AlphaTastic used it (its New Puzzle text button under Ready), and `secondAction` replaces it; no other pack sets it.
 - **Tests:** `tableLoadout.test.tsx`' "says what Ready starts, with a second way to start beside it in the same row", "holds the second pill off, dimmed, on its own" and "keeps READY? alone". 502 tests.
 
+
+## Toasts below the header (2026-12-17, for 0.34.0)
+
+Jay, from AtlasTastic, where Place It's unlock toast covered its result line, and AlphaTastic, where toasts covered a board's title row: "it should be below the header". The band between the corner buttons (0.32.7) sat over whatever a game keeps up there.
+
+- **Where:** `toastStackFrame(width, insets, headerBottom?)` puts the stack `TOAST_GAP` (8) under the header, `HEADER_BOTTOM` (56, the corner buttons' line) under the top inset by default and never higher, `TOAST_SIDE_MARGIN` (12) in from each side, at most `TOAST_MAX_WIDTH` (360), centered. `TOAST_TOP` and `TOAST_SIDE_CLEARANCE` went (a minor release: they were exported).
+- **A screen's own header:** `useToastHeader(bottom)` (`components/ToastHeader.tsx`), with where the header ends in points below the top inset, sets it while the screen is focused (expo-router's `useIsFocused`); the newest one set wins, and it lets go on blur or unmount. `ToastHeaderProvider` sits around the stack and the toaster in `RootLayout`; `FramedToaster` reads `useToastHeaderBottom()`, which a pack's own `Toaster` uses too (AlphaTastic's).
+- **Tests:** `toastFrame.test.ts` (the default, a lower header, never above the corner buttons, insets, the cap), `toastHeader.test.tsx` (the default, the screen in front's, following its growth, letting go on blur and unmount, the newest of two).
+- **Packs with a band of their own** (CardTastic's `ThemedToaster`) still sits between the corner buttons until it moves onto `toastStackFrame` with `useToastHeaderBottom()`. Packs on the shell's toaster (DuelTastic, PuckTastic, TiltTastic, KeyTastic) move under the corner buttons with nothing to change; a play screen of theirs with a score line under them can register it.
