@@ -294,8 +294,9 @@ export interface PackGuide {
   getSteps: (context: { touch: boolean }) => GuideStep[]
 }
 
-// A game's rules sheet (GameDefinition.Rules), opened from its tile's rules button on Home. It renders
-// through a Paper Portal into a host Home mounts inside its own frame.
+// A game's rules sheet (GameDefinition.Rules), opened from the Rules row of its Settings, in its loadout and
+// over a match, and from its tile's rules button on Home in a pack that keeps those (PackDefinition.homeRules).
+// It renders through a Paper Portal: on Home into a host Home mounts inside its own frame.
 export interface GameRulesProps {
   visible: boolean
   onDismiss: () => void
@@ -394,9 +395,12 @@ export interface GameDefinition {
   // the pack resets itself (PackDefinition.resetStats).
   resetStats?: () => Action
   // The game's own How to Play cards: shown the first time its tile is picked, or over its board the first
-  // time it's started (GameGuide.atStart), and from its rules button and its loadout's Settings.
+  // time it's started (GameGuide.atStart), and from its loadout's and its match's Settings (and its rules
+  // button on Home, PackDefinition.homeRules).
   guide: GameGuide
-  // The rules sheet its tile's rules button opens, in place of its How to Play cards.
+  // Its full rules, beside its How to Play cards: a Rules row in its Settings opens them, in its loadout and
+  // over a match, and so does its tile's rules button on Home in a pack that keeps those, in place of its
+  // cards (PackDefinition.homeRules).
   Rules?: ComponentType<GameRulesProps>
 }
 
@@ -490,6 +494,11 @@ export interface PackDefinition {
   // False leaves seat 1's button off Home, for a pack whose every game opens a loadout, where the
   // player is picked anyway (CardTastic). Home's hero then takes its room.
   homePlayerPicker?: boolean
+  // True puts a rules button on each game's row and tile on Home, opening its rules sheet or else its How
+  // to Play cards. Off by default (Jay, 2026-12-17: the blurb says what a game is, How to Play opens at its
+  // start and from Settings, and a game's rules sheet is a Rules row in its Settings), so the blurbs and
+  // the previews take the room it had.
+  homeRules?: boolean
   // Where a cold launch goes back into a resumable game, for a pack with more than one way to be playing
   // it (CardTastic's Daily Deals). Null, or unset, is the game's play screen.
   resumeHref?: (gameId: string) => Href | null

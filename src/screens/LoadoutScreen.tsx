@@ -16,6 +16,7 @@ import type { Action, Dispatch } from 'redux'
 import { replaySubject } from '../components/GuideCards'
 import { useGameGuide } from '../components/GuideHost'
 import { hasPlayersButton, PLAYERS_BUTTON_ID, PlayersButton } from '../components/PlayersButton'
+import { useRulesSheet } from '../components/RulesSheet'
 import { SettingsDialog } from '../components/SettingsDialog'
 import { hasCpuColors } from '../cpuColors'
 import { useAtComputer } from '../hooks/useAtComputer'
@@ -102,6 +103,8 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   // Settings' How to Play row: the game's own cards, or the pack's for a game they teach.
   const { openReplay } = useGameGuide()
   const showHowToPlay = replaySubject(pack, game) !== null ? () => openReplay(game.id) : undefined
+  // The game's rules sheet from Settings' Rules row, where it has one (useRulesSheet).
+  const rules = useRulesSheet(game)
 
   const { profiles, lastSelected, selectProfile } = useProfiles()
   const guestColors = useSelector((state: ShellState) => state.seatColors.lastGuestColor)
@@ -539,7 +542,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
     seats: seatsInOptions ? seatButtons : undefined,
     onReady: readyInOptions ? () => setReady((r) => ({ ...r, 1: true })) : undefined,
     titleShown: !showMetaInSharedBand,
-    covered: !focused || settingsOpen,
+    covered: !focused || settingsOpen || rules.isOpen,
     // Left out (the row's own actions unrendered) whenever the shared band below carries them.
     onRandomize: showMetaInSharedBand ? undefined : loadout.randomize,
     onReset: showMetaInSharedBand ? undefined : loadout.reset
@@ -707,7 +710,8 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
         )}
       </View>
 
-      <SettingsDialog visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} onShowHowToPlay={showHowToPlay} showProfile />
+      <SettingsDialog visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} onShowHowToPlay={showHowToPlay} onShowRules={rules.open} showProfile />
+      {rules.sheet}
     </View>
   )
 }

@@ -7,7 +7,7 @@ import { shellWrapper, standInGame, standInPack, standInStore } from '../testUti
 import type { GameRulesProps, PackDefinition } from '../types'
 
 // Home's options for a pack for one player at a time (Solitaire's) and the fixes it brought to every
-// pack: a game's rules sheet on its tile, seat 1's labels, the pack's own How to Play shown on a first
+// pack: a game's rules sheet on its tile (in a pack that keeps the rules buttons), seat 1's labels, the pack's own How to Play shown on a first
 // launch and from Settings, a Backdrop under a transparent Home drawn in the pack's foreground, every
 // profile color through previewColor; and, for every pack, the press-away overlay mounted where a press
 // on a row reaches it, the menu closing on a turn, and both scrollers plain, with no fade. The real Home
@@ -112,8 +112,20 @@ describe("a pack's own How to Play on Home", () => {
 })
 
 describe("a tile's rules button", () => {
-  it("opens the game's rules sheet where it has one, inside Home's frame", async () => {
+  // Jay, 2026-12-17: the blurb says what a game is, and its rules and How to Play are in its Settings.
+  it('is on no row by default, whose end then has the room its other sides have', async () => {
     await renderHome()
+    expect(screen.queryByLabelText('Game klondike rules')).toBeNull()
+    expect(screen.queryByLabelText('Game pong rules')).toBeNull()
+    expect(StyleSheet.flatten(screen.getByLabelText('Game pong').props.style)).toMatchObject({ padding: 14 })
+    expect(StyleSheet.flatten(screen.getByLabelText('Game pong').props.style).paddingRight).toBeUndefined()
+
+    await renderHome({ homeRules: true })
+    expect(StyleSheet.flatten(screen.getByLabelText('Game pong').props.style).paddingRight).toBe(44)
+  })
+
+  it("opens the game's rules sheet where it has one, inside Home's frame", async () => {
+    await renderHome({ homeRules: true })
     await act(async () => fireEvent.press(screen.getByLabelText('Game klondike rules')))
 
     expect(screen.getByTestId('klondike-rules')).toBeTruthy()
@@ -123,14 +135,14 @@ describe("a tile's rules button", () => {
   })
 
   it("shows a game's How to Play cards where it has no rules sheet", async () => {
-    await renderHome()
+    await renderHome({ homeRules: true })
     await act(async () => fireEvent.press(screen.getByLabelText('Game pong rules')))
 
     expect(mockGuide.openFor).toHaveBeenCalledWith('pong')
   })
 
   it('is left off a game with neither', async () => {
-    await renderHome()
+    await renderHome({ homeRules: true })
 
     expect(screen.queryByLabelText('Game spider rules')).toBeNull()
   })

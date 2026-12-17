@@ -192,8 +192,10 @@ function HomeMenu() {
   // A game with nothing to set up (no useLoadout) opens straight to its play screen.
   const openGame = useCallback((game: PackGameDefinition) => openFirstTime(game.id, () => router.push(game.useLoadout ? loadoutHref(game.id) : playHref(game.id))), [openFirstTime])
 
-  // A tile's rules button: the game's rules sheet where it has one, else its How to Play cards.
-  const openRules = useCallback((game: PackGameDefinition) => (game.Rules ? setRulesGame(game) : openFor(game.id)), [openFor])
+  // A tile's rules button, in a pack that keeps them (PackDefinition.homeRules): the game's rules sheet
+  // where it has one, else its How to Play cards.
+  const openRulesFor = useCallback((game: PackGameDefinition) => (game.Rules ? setRulesGame(game) : openFor(game.id)), [openFor])
+  const openRules = pack.homeRules ? openRulesFor : undefined
 
   const colorSection: ProfilePickerColorSection = { value: p1Color, onChange: handleP1ColorChange, swatches: defaultColors, caption: selectedProfile ? pack.colorCaption : undefined, previewValue: previewColor ? (hex: string) => previewColor(hex, dark) : undefined }
   // A pack can leave seat 1's button off Home (PackDefinition.homePlayerPicker)
@@ -221,7 +223,7 @@ function HomeMenu() {
       {/* The Settings dialog stays outside this frame: it renders through a Portal. A game's rules
       sheet renders inside it instead (see RulesHost). */}
       <View style={styles.frame}>
-        <RulesHost enabled={pack.games.some((game) => game.Rules)}>
+        <RulesHost enabled={!!pack.homeRules && pack.games.some((game) => game.Rules)}>
           <PreviewsRevealed value={previewsRevealed}>
             {isWide ? (
               <>
@@ -472,7 +474,8 @@ interface GamesProps {
   p1Color: string
   p2Color: string
   onOpen: (game: PackGameDefinition) => void
-  onRules: (game: PackGameDefinition) => void
+  // A game's rules button; none on a row or tile without it (PackDefinition.homeRules).
+  onRules?: (game: PackGameDefinition) => void
 }
 
 // A pane's games as rows, or as tiles in the wide layout's grid. Memoized, and each row and tile too, so
@@ -492,8 +495,8 @@ interface GameRowProps extends Omit<GamesProps, 'games' | 'built'> {
 }
 
 // One game on its own well: its icon at app-icon size (the art was drawn as an app icon), or its
-// preview where it has one, its name and short blurb (up to ROW_BLURB_LINES lines), and a rules button at the end that shows its
-// How to Play cards without opening the game.
+// preview where it has one, its name and short blurb (up to ROW_BLURB_LINES lines), and in a pack that keeps them a rules button
+// at the end that shows its rules without opening the game (PackDefinition.homeRules).
 // How many lines a row's blurb may wrap to before it's cut off.
 export const ROW_BLURB_LINES = 3
 
@@ -502,6 +505,7 @@ const GameRow = memo(function GameRow({ game, scale, dark, p1Color, p2Color, onO
   const well = useWellColors()
   const { fonts } = useAutoPaperTheme()
   const GameIcon = game.icon
+  const rulesButton = !!onRules && hasRules(game)
   // Everything about a row at Home's scale, or none of it on a phone, where each size is its style's own.
   const big = useMemo(() => {
     if (scale === 1) return undefined
@@ -509,7 +513,7 @@ const GameRow = memo(function GameRow({ game, scale, dark, p1Color, p2Color, onO
     const { fontSize = fonts.titleLarge.fontSize, lineHeight = fonts.titleLarge.lineHeight } = StyleSheet.flatten(titleStyle) ?? {}
     const icon = Math.round(ROW_ICON_SIZE * scale)
     return {
-      row: { borderRadius: 12 * scale, gap: 14 * scale, padding: 14 * scale, paddingRight: RULES_BUTTON_SPACE * scale },
+      row: { borderRadius: 12 * scale, gap: 14 * scale, padding: 14 * scale, paddingRight: (rulesButton ? RULES_BUTTON_SPACE : 14) * scale },
       icon: { borderRadius: icon * 0.22, height: icon, width: icon },
       iconSize: icon,
       text: { gap: 2 * scale },
@@ -517,12 +521,12 @@ const GameRow = memo(function GameRow({ game, scale, dark, p1Color, p2Color, onO
       blurb: type(fonts.bodyMedium),
       rules: { right: 14 * scale }
     }
-  }, [scale, fonts, titleStyle])
+  }, [scale, fonts, titleStyle, rulesButton])
   return (
     // The rules button sits beside the row's own button, laid over its end, not inside it: a button
     // inside a button is invalid on the web.
     <View>
-      <Pressable onPress={() => onOpen(game)} style={[styles.row, { backgroundColor: well.bg }, big?.row]} accessibilityRole='button' accessibilityLabel={game.title}>
+      <Pressable onPress={() => onOpen(game)} style={[styles.row, rulesButton && styles.rowWithRules, { backgroundColor: well.bg }, big?.row]} accessibilityRole='button' accessibilityLabel={game.title}>
         {game.Preview ? <PreviewBox game={game} width={ROW_PREVIEW_WIDTH} dark={dark} p1Color={p1Color} p2Color={p2Color} /> : <View style={[styles.rowIcon, { backgroundColor: dark ? ICON_DARK_BG : ICON_LIGHT_BG }, big?.icon]}>{GameIcon && <GameIcon size={big?.iconSize ?? ROW_ICON_SIZE} p1Color={p1Color} p2Color={p2Color} dark={dark} />}</View>}
         <View style={[styles.rowText, big?.text]}>
           <Text variant='titleLarge' style={[styles.rowTitle, { color: well.fg }, titleStyle, big?.title]} numberOfLines={1}>
@@ -535,8 +539,8 @@ const GameRow = memo(function GameRow({ game, scale, dark, p1Color, p2Color, onO
           </Text>
         </View>
       </Pressable>
-      {hasRules(game) && (
-        <Pressable onPress={() => onRules(game)} style={[styles.rulesButton, big?.rules]} hitSlop={12} accessibilityRole='button' accessibilityLabel={`${game.title} rules`}>
+      {rulesButton && (
+        <Pressable onPress={() => onRules!(game)} style={[styles.rulesButton, big?.rules]} hitSlop={12} accessibilityRole='button' accessibilityLabel={`${game.title} rules`}>
           <Icon source='information-outline' size={Math.round(22 * scale)} color={well.fgMuted} />
         </Pressable>
       )}
@@ -550,8 +554,9 @@ interface GameTileProps extends GameRowProps {
 }
 
 // One game in the wide layout's grid: the row turned on its side, its preview (or icon) on top and its
-// name and blurb under it, since a row needs ~290pt, more than a grid column beside the hero has. The
-// rules button floats over the preview's corner, beside the tile's button rather than inside it.
+// name and blurb under it, since a row needs ~290pt, more than a grid column beside the hero has. A rules
+// button (PackDefinition.homeRules) floats over the preview's corner, beside the tile's button rather than
+// inside it.
 const GameTile = memo(function GameTile({ game, width, previewWidth, dark, p1Color, p2Color, onOpen, onRules }: GameTileProps) {
   const { titleStyle } = usePack()
   const well = useWellColors()
@@ -566,7 +571,7 @@ const GameTile = memo(function GameTile({ game, width, previewWidth, dark, p1Col
           {game.blurb}
         </Text>
       </Pressable>
-      {hasRules(game) && (
+      {onRules && hasRules(game) && (
         <Pressable onPress={() => onRules(game)} style={styles.tileRulesButton} hitSlop={12} accessibilityRole='button' accessibilityLabel={`${game.title} rules`}>
           <Icon source='information-outline' size={20} color='#FFFFFF' />
         </Pressable>
@@ -680,8 +685,7 @@ const styles = StyleSheet.create({
     boxShadow: WELL_SHADOW,
     flexDirection: 'row',
     gap: 14,
-    padding: 14,
-    paddingRight: RULES_BUTTON_SPACE
+    padding: 14
   },
   rowIcon: {
     borderRadius: ROW_ICON_SIZE * 0.22,
@@ -695,6 +699,10 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     fontWeight: 'bold'
+  },
+  // Room at a row's end for its rules button (PackDefinition.homeRules).
+  rowWithRules: {
+    paddingRight: RULES_BUTTON_SPACE
   },
   rulesButton: {
     bottom: 0,

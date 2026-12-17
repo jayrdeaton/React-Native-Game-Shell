@@ -246,6 +246,7 @@ PuckTastic and DuelTastic draw what they always did:
 | `ProfileSections?` | `ComponentType<{ profile }>`: the pack's own sections on a saved profile's Edit Profile screen, under Color and above Delete Profile, drawn with `@tastic/profile`'s `EditProfileSection` and `EditProfileRow`. A pack with online play puts its `ProfileOnlineSection` (`@tastic/profile/online`) there. |
 | `resumeHref?` | `(gameId) => Href \| null`: where a cold launch goes back into a resumable game, for a pack with more than one way to be playing it. Null, or unset, is the game's play screen. |
 | `homePlayerPicker?` | `false` leaves seat 1's button off Home, for a pack whose every game opens a loadout, where the player is picked anyway. |
+| `homeRules?` | `true` puts a rules button on each game's row and tile on Home, opening its `Rules` sheet or else its How to Play cards. Off by default (0.35.0+; before, every row and tile had one): a game's rules are its Settings' Rules row, and its How to Play opens at its start and from its Settings, so the blurbs and previews take the room. |
 | `homeTabs?` | Tabs splitting Home's games (`HomeTab`: a `label`, and `includes(game)`, which of the pack's games it shows, in the pack's order): a switch under seat 1's button, or over the grid on a wide screen, on the theme's surface over a `Backdrop`, showing one tab's games at a time. It opens on the first tab and keeps the one picked while Home is covered or the window changes. The other tabs' games are built once Home has been on screen a moment (at once on the web, or when their tab is picked), and stay mounted, hidden, so a switch draws nothing new. A game no tab includes isn't on Home. Unset, or a single tab, shows every game with no switch. Solitaire's: Solitaire (no `seatTwo`) and Two Player. The stats screen's game picker groups its games by them too: All Games, then a row per tab opening its page of an All row (the pill then reads the tab's name) and its games. |
 
 ### `GameDefinition`
@@ -277,7 +278,7 @@ What a game can leave out or add, each optional, so a two-seat game sets none of
 | no `Provider` | A game whose stats live in the pack's own `Provider`. |
 | no `AchievementList`, no `resetStats` | A game whose achievements are in the pack's one list, and whose stats the pack resets (`PackDefinition.AchievementList`, `resetStats`). |
 | no `guide` (`GuidelessGameDefinition`) | A game the pack's own `guide` teaches: its tile opens without cards, and the pack's open over its board the first time any such game is started. A `GameDefinition` keeps `guide` required, so a pack's code that reads its games' cards keeps compiling; `PackDefinition.games` takes either (`PackGameDefinition`). |
-| `Rules` | Its tile's rules button opens this sheet (`GameRulesProps`: `visible`, `onDismiss`) in place of its How to Play. It portals into a host inside Home's frame, so it's laid out against Home's safe area. |
+| `Rules` | Its full rules (`GameRulesProps`: `visible`, `onDismiss`), beside its How to Play. A Rules row in its Settings opens them, in its loadout and over a match, where the game is held while they're up (`useGuideCovering()`, 0.35.0+). In a pack with `homeRules`, its tile's rules button opens them too, in place of its How to Play, portalled into a host inside Home's frame so they're laid out against Home's safe area. |
 | `keepStatusBar` | Its play screen keeps the status bar. Unset, every play screen hides it for the whole round. |
 
 A game never imports another game, and the shell never imports a game: games reach the shell only
@@ -440,7 +441,8 @@ actions and defaults are exported for a pack's own code and its tests.
   `openFor`.
 - `useGuideCovering()`: true from a play screen's first frame until its How to Play cards are closed,
   the first time the game is started, in a game whose cards open over its board, and while a replay
-  from its Settings is open (see [How to Play](#how-to-play)); false everywhere else.
+  from its Settings or its `Rules` sheet from there is open (see [How to Play](#how-to-play)); false
+  everywhere else.
 - `useGuideReplay()`: on a play screen, a function that shows the game's How to Play cards over its board
   again (its own, or the pack's for a game they teach), holding the game through `useGuideCovering()`
   until they close. The shell's `SettingsDialog` reads it itself; a pack with a Settings dialog of its own
@@ -458,7 +460,9 @@ actions and defaults are exported for a pack's own code and its tests.
   `seatTwoFor(saved, choices)`: seat 2's saved choice as one game reads it (see `GameDefinition`).
 - `SettingsDialog` (`SettingsDialogProps`): `visible`, `onDismiss`, `onShowHowToPlay` (optional: shows
   the How to Play row, as a loadout does; a play screen leaves it out and gets the row anyway, replaying
-  the game's cards over the board, `useGuideReplay`), `showProfile` (optional:
+  the game's cards over the board, `useGuideReplay`), `onShowRules` (optional, 0.35.0+: shows the Rules
+  row, opening the game's `Rules` sheet, as a loadout does for a game with one; a play screen leaves it
+  out and gets the row anyway, holding the game while the sheet is up), `showProfile` (optional:
   the Profile row, "Profile" over seat 1's name, opening its Edit Profile screen, or Profiles while
   seat 1 is Guest; Home and a loadout show it, a play screen leaves it off) and `children` (a play
   screen's own rows). The pack's `useSettingsRules` goes above the shell's rows, and `children` and
@@ -498,9 +502,10 @@ game that holds for the first time's cards holds for these too. A game whose car
 `useGuideCovering()` for the replay alone. A game with no cards of its own replays the pack's. A play with
 `guide={false}` has no row.
 
-Either way they replay from the tile's rules button (in a game without `Rules`) and its loadout's
-Settings, and the pack's own from Home's Settings; finishing or skipping a replay counts as having seen
-them.
+Either way they replay from its loadout's Settings (and from its tile's rules button in a pack with
+`homeRules`, in a game without `Rules`), and the pack's own from Home's Settings; finishing or skipping a
+replay counts as having seen them. A game's `Rules` sheet is a Rules row under How to Play in the same
+Settings, in its loadout and over a match (0.35.0+, needs `@tastic/hud` 0.48.0).
 
 ### On every pack (0.2.0)
 

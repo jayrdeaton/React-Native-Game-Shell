@@ -13,6 +13,7 @@ import type { Action, Dispatch } from 'redux'
 import { replaySubject } from '../components/GuideCards'
 import { useGameGuide } from '../components/GuideHost'
 import { PLAYERS_BUTTON_ID, PlayersButton } from '../components/PlayersButton'
+import { useRulesSheet } from '../components/RulesSheet'
 import { SettingsDialog } from '../components/SettingsDialog'
 import { isTableSeatMenuOpen, TableSeats } from '../components/TableSeats'
 import { useProfiles } from '../hooks/useProfiles'
@@ -80,11 +81,13 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
   const { profiles } = useProfiles()
   const { openReplay } = useGameGuide()
   const showHowToPlay = replaySubject(pack, game) !== null ? () => openReplay(game.id) : undefined
+  // The game's rules sheet from Settings' Rules row, where it has one (useRulesSheet).
+  const rules = useRulesSheet(game)
 
   const [settingsOpen, setSettingsOpen] = useState(false)
   const focused = useIsFocused()
   const reduceMotion = useReducedMotion()
-  const covered = !focused || settingsOpen
+  const covered = !focused || settingsOpen || rules.isOpen
   // Nothing moves while the page is out of sight or under Settings, or with Reduce Motion on.
   const motion = !covered && !reduceMotion
   const insets = useSafeAreaInsets()
@@ -337,7 +340,8 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
         </View>
       </View>
 
-      <SettingsDialog visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} onShowHowToPlay={showHowToPlay} showProfile />
+      <SettingsDialog visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} onShowHowToPlay={showHowToPlay} onShowRules={rules.open} showProfile />
+      {rules.sheet}
       <ConfirmDialog visible={confirm !== null} title={confirmTitle} message={confirm?.message ?? ''} confirmLabel={confirmLabel} cancelLabel='Cancel' onConfirm={handleConfirm} onCancel={closeConfirm} icon={confirm?.kind === 'session' ? 'restore' : confirm?.kind === 'switch' ? 'account-switch' : 'account-remove'} destructive={confirm?.kind === 'remove'} />
       {loadout.overlays}
     </View>

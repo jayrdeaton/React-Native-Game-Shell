@@ -7,7 +7,7 @@ import { GUIDE_DELAY_MS, useGuideCovering, useGuideReplay } from '../components/
 import type { ShellState } from '../redux/shellState'
 import { PlayRoute } from '../screens/GameRoute'
 import { shellWrapper, standInGame, standInPack, standInStore } from '../testUtils/pack'
-import type { GameGuide, PackDefinition, PackGuide } from '../types'
+import type { GameGuide, GameRulesProps, PackDefinition, PackGuide } from '../types'
 
 // How to Play over a game's board, the first time it's started (GameGuide.atStart, or a game the pack's own
 // cards teach), and again from its Settings: the real play route over the real store, with hud's dialog a
@@ -29,15 +29,16 @@ jest.mock('@tastic/hud/guide', () => ({
 function mockShow(props: DialogProps | null) {
   shown = props
 }
-let settingsProps: { onShowHowToPlay?: () => void; onDismiss: () => void } | null = null
+type SettingsProps = { onShowHowToPlay?: () => void; onShowRules?: () => void; onDismiss: () => void }
+let settingsProps: SettingsProps | null = null
 jest.mock('@tastic/hud/chrome', () => ({
   ...jest.requireActual('@tastic/hud/chrome'),
-  BaseSettingsDialog: (props: { onShowHowToPlay?: () => void; onDismiss: () => void }) => {
+  BaseSettingsDialog: (props: SettingsProps) => {
     mockSettings(props)
     return null
   }
 }))
-function mockSettings(props: { onShowHowToPlay?: () => void; onDismiss: () => void }) {
+function mockSettings(props: SettingsProps) {
   settingsProps = props
 }
 jest.mock('@rific/toaster', () => ({ ...jest.requireActual('@rific/toaster'), useUpdateErrorToast: () => () => {} }))
@@ -72,10 +73,13 @@ const speed = standInGame('speed', { guide: SPEED_GUIDE, PlayScreen: Board })
 const klondike = standInGame('klondike', { guide: undefined, seatTwo: undefined, PlayScreen: Board })
 const trap = standInGame('trap', { guide: { ...SPEED_GUIDE, atStart: undefined }, PlayScreen: Board })
 const war = standInGame('war', { guide: { ...SPEED_GUIDE, atStart: undefined }, PlayScreen: SettingsBoard })
+// A game with a rules sheet, whose cards open over its board the first time.
+const GinRules = ({ onDismiss }: GameRulesProps) => <Text testID='gin-rules' onPress={onDismiss} />
+const gin = standInGame('gin', { guide: SPEED_GUIDE, Rules: GinRules, PlayScreen: SettingsBoard })
 
 async function play(game: string, overrides: Partial<PackDefinition> = { guide: PACK_GUIDE }, guide?: boolean) {
   mockGame = game
-  const pack = standInPack([speed, klondike, trap, war], { reducers: { packGuide: seenReducer('pack'), speedGuide: seenReducer('speed') }, ...overrides })
+  const pack = standInPack([speed, klondike, trap, war, gin], { reducers: { packGuide: seenReducer('pack'), speedGuide: seenReducer('speed') }, ...overrides })
   const store = standInStore(pack)
   const rendered = await render(<PlayRoute guide={guide} />, { wrapper: shellWrapper(pack, store) })
   return { store, ...rendered }
@@ -262,5 +266,49 @@ describe('a replay from its Settings', () => {
     await act(async () => settingsProps!.onShowHowToPlay!())
     expect(board()).toBe('held')
     expect(shown!.steps).toEqual([{ title: 'No Turns' }])
+  })
+})
+
+describe("its rules sheet, from its Settings' Rules row", () => {
+  it('shows it over the board, holding the game until it closes', async () => {
+    await play('gin')
+    await wait()
+    await act(async () => shown!.onFinish())
+    expect(board()).toBe('live')
+
+    await act(async () => settingsProps!.onShowRules!())
+    expect(screen.getByTestId('gin-rules')).toBeTruthy()
+    expect(board()).toBe('held')
+    await act(async () => screen.getByTestId('gin-rules').props.onPress())
+    expect(screen.queryByTestId('gin-rules')).toBeNull()
+    expect(board()).toBe('live')
+  })
+
+  it('waits while another screen covers the game, which stays held', async () => {
+    const { rerender } = await play('gin')
+    await wait()
+    await act(async () => shown!.onFinish())
+    await act(async () => settingsProps!.onShowRules!())
+    mockFocused = false
+    await rerender(<PlayRoute />)
+    expect(screen.queryByTestId('gin-rules')).toBeNull()
+    expect(board()).toBe('held')
+
+    mockFocused = true
+    await rerender(<PlayRoute />)
+    expect(screen.getByTestId('gin-rules')).toBeTruthy()
+  })
+
+  it("is offered only once the first time's cards are closed, and nowhere the route turns them off", async () => {
+    await play('gin')
+    expect(settingsProps!.onShowRules).toBeUndefined()
+
+    await play('gin', undefined, false)
+    expect(settingsProps!.onShowRules).toBeUndefined()
+  })
+
+  it('is left off a game without one', async () => {
+    await play('war')
+    expect(settingsProps!.onShowRules).toBeUndefined()
   })
 })

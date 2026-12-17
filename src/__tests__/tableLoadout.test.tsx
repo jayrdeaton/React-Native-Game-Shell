@@ -12,7 +12,7 @@ import { tableActions } from '../redux/tableSlice'
 import type { LoadoutGame } from '../screens/LoadoutScreen'
 import { TableLoadoutScreen } from '../screens/TableLoadoutScreen'
 import { shellWrapper, STAND_IN_LOADOUT, standInGame, standInPack, standInStore } from '../testUtils/pack'
-import type { GameLoadout, PackDefinition, TableLoadout, TableSeatEntry, TableSource } from '../types'
+import type { GameLoadout, GameRulesProps, PackDefinition, TableLoadout, TableSeatEntry, TableSource } from '../types'
 
 // A pass and play game's table (screens/TableLoadoutScreen.tsx): the shell's own table, and a pack's own where each
 // player has their own things on the page. hud's seat button is a stand-in recording what it's handed.
@@ -41,8 +41,21 @@ jest.mock('../components/PlayersButton', () => ({
 }))
 jest.mock('../components/GuideHost', () => ({ ...jest.requireActual('../components/GuideHost'), useGameGuide: () => ({ openFirstTime: jest.fn(), openFor: jest.fn(), openPack: jest.fn(), openReplay: jest.fn() }) }))
 jest.mock('../components/SettingsDialog', () => {
-  const { Text: Label } = require('react-native')
-  return { SettingsDialog: ({ visible }: { visible: boolean }) => (visible ? <Label>Settings sheet</Label> : null) }
+  const { Pressable: Press, Text: Label } = require('react-native')
+  // Its Rules row, where the loadout hands it an opener
+  return {
+    SettingsDialog: ({ visible, onShowRules }: { visible: boolean; onShowRules?: () => void }) =>
+      visible ? (
+        <>
+          <Label>Settings sheet</Label>
+          {onShowRules && (
+            <Press onPress={onShowRules}>
+              <Label>Rules row</Label>
+            </Press>
+          )}
+        </>
+      ) : null
+  }
 })
 jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: mockProfiles, lastSelected: { 1: null, 2: null }, selectProfile: jest.fn() }) }))
 const mockUseSeatColors = jest.fn((_p2IsHuman: boolean) => ({ p1Color: '#2196f3', p2Color: '#f44336', handleP1ColorChange: jest.fn(), handleP2ColorChange: jest.fn() }))
@@ -438,6 +451,26 @@ describe('Android back', () => {
     await fireEvent.press(screen.getByTestId('seat-p1-button'))
     expect(await pressBack()).toBe(true)
     expect(await pressBack()).toBe(false)
+  })
+})
+
+describe("its rules sheet, from its Settings' Rules row", () => {
+  const PassRules = ({ onDismiss }: GameRulesProps) => <Pressable testID='pass-rules' onPress={onDismiss} />
+
+  it('opens it, and closes it', async () => {
+    await renderTable({ ...tableGame({}), Rules: PassRules }, 2)
+    await fireEvent.press(screen.getByText('Settings'))
+    await fireEvent.press(screen.getByText('Rules row'))
+    expect(screen.getByTestId('pass-rules')).toBeTruthy()
+
+    await fireEvent.press(screen.getByTestId('pass-rules'))
+    expect(screen.queryByTestId('pass-rules')).toBeNull()
+  })
+
+  it('is left off a game without one', async () => {
+    await renderTable(tableGame({}), 2)
+    await fireEvent.press(screen.getByText('Settings'))
+    expect(screen.queryByText('Rules row')).toBeNull()
   })
 })
 
