@@ -42,6 +42,9 @@ export const HOME_MAX_COLUMNS = 3
 export const HOME_TILE_PADDING = 10
 // Vertical band the corner buttons occupy at the top of a pane (8pt margin + 40pt button + 8pt air).
 export const HOME_TOP_BAND = 56
+// The grid's padding past the top and bottom insets: the cog sits in the grid's gutter, not over it, so
+// a grid taller than its pane starts this close to the top, inside the band.
+export const HOME_WIDE_GRID_PADDING = 16
 // What the left pane stacks under the hero: seat 1's button (44, a 32pt chip in a pill padded 6pt)
 // and the gap above it, and the pane's own bottom padding.
 export const HOME_LEFT_PANE_PICKER_HEIGHT = 44

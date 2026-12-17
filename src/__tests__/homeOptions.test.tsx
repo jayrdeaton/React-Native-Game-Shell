@@ -294,6 +294,28 @@ describe("Home's scrollers", () => {
     expect(screen.getByLabelText('Settings')).toBeTruthy()
     expect(StyleSheet.flatten(screen.getByTestId('home-scroller').props.contentContainerStyle).paddingTop).toBe(16)
   })
+
+  // Jay, 2026-12-17: with a few games in a tall window the tiles sat at the top, beside a hero in the
+  // middle. The grid's content is at least the pane's height and centres what it holds, after a band of up
+  // to 40pt over it (the corner buttons' 56 less the grid's 16), so a short grid is centred under the band,
+  // where the left pane centres the hero, and a tall one still scrolls from 16pt.
+  it('centres a short grid in its pane under the corner buttons, as the hero is, and scrolls a tall one from the top', async () => {
+    mockWindow = PHONE_SIDEWAYS
+    mockInsets = { top: 0, right: 62, bottom: 21, left: 62 }
+    await renderHome({ games: [standInGame('klondike', { Preview: () => <View /> })] })
+    // The previews are drawn a frame after Home first paints.
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+    const scroller = screen.getByTestId('home-scroller')
+    expect(StyleSheet.flatten(scroller.props.contentContainerStyle)).toEqual(expect.objectContaining({ flexGrow: 1, justifyContent: 'center', paddingTop: 16, paddingBottom: 16 + 21 }))
+    const band = within(scroller).getByTestId('home-grid-band')
+    const bandStyle = StyleSheet.flatten(band.props.style)
+    expect(bandStyle).toEqual({ flexGrow: 1, maxHeight: 40 })
+    // No height of its own, so a grid taller than the pane scrolls from 16pt as it always has.
+    expect(bandStyle.flexBasis).toBeUndefined()
+    expect(bandStyle.height).toBeUndefined()
+    // First in the content, over the tabs and the grid.
+    expect(within(scroller).getAllByTestId(/.*/)[0]).toBe(band)
+  })
 })
 
 describe("a pack's Backdrop and foreground", () => {

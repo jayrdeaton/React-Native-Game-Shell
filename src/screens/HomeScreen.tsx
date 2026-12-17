@@ -18,7 +18,7 @@ import { useSeatColors } from '../hooks/useSeatColors'
 import { usePack } from '../PackContext'
 import { loadoutHref, playHref, profilesHref, STATS_HREF } from '../routes'
 import type { PackGameDefinition } from '../types'
-import { computeHomeScale, HOME_CONTENT_BOTTOM, HOME_CONTENT_GAP, HOME_CONTENT_TOP, HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_LIST_GAP, HOME_LIST_WIDTH, HOME_TILE_PADDING, HOME_TOP_BAND, HOME_WIDE_PANE_GAP, PREVIEW_ASPECT, ROW_PREVIEW_WIDTH, useHomeLayout } from './homeLayout'
+import { computeHomeScale, HOME_CONTENT_BOTTOM, HOME_CONTENT_GAP, HOME_CONTENT_TOP, HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_LIST_GAP, HOME_LIST_WIDTH, HOME_TILE_PADDING, HOME_TOP_BAND, HOME_WIDE_GRID_PADDING, HOME_WIDE_PANE_GAP, PREVIEW_ASPECT, ROW_PREVIEW_WIDTH, useHomeLayout } from './homeLayout'
 
 // Home: who's playing (seat 1, the same seat 1 every loadout starts with), then every game in the
 // pack as a row in a fixed order, Solitaire's list: each game on its own well, its small app icon
@@ -230,8 +230,10 @@ function HomeMenu() {
                 {pressAway}
                 {/* Right pane: the game grid, scrolling on its own beside the left pane. The scroller runs
             to the frame's right edge and the cog's gutter is its content's padding, so a web scrollbar
-            sits at the window's edge. Neither of Home's scrollers fades at its edges: see HOME_SCROLLER. */}
-                <ScrollView {...HOME_SCROLLER} {...(tab && gridClamp)} style={[styles.wideRightPane, { left: layout.paddingLeft + layout.leftPaneWidth + HOME_WIDE_PANE_GAP }]} contentContainerStyle={{ paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom, paddingRight: layout.paddingRight }}>
+            sits at the window's edge. Neither of Home's scrollers fades at its edges: see HOME_SCROLLER.
+            A grid shorter than the pane sits in its middle, beside the hero (see wideGridBand). */}
+                <ScrollView {...HOME_SCROLLER} {...(tab && gridClamp)} style={[styles.wideRightPane, { left: layout.paddingLeft + layout.leftPaneWidth + HOME_WIDE_PANE_GAP }]} contentContainerStyle={[styles.wideGridContent, { paddingTop: HOME_WIDE_GRID_PADDING + insets.top, paddingBottom: HOME_WIDE_GRID_PADDING + insets.bottom, paddingRight: layout.paddingRight }]}>
+                  <View testID='home-grid-band' style={styles.wideGridBand} />
                   {tabBar && <View style={[styles.wideTabs, { width: layout.rightPaneWidth }]}>{tabBar}</View>}
                   <View style={{ width: layout.rightPaneWidth }}>
                     <TabPanes panes={panes} shown={shownPane} buildOthers={isFocused} settling={motion.settling} style={styles.grid}>
@@ -737,6 +739,22 @@ const styles = StyleSheet.create({
     right: HOME_TILE_PADDING + 4,
     top: HOME_TILE_PADDING + 4,
     width: 28
+  },
+  // Over the grid, the part of the corner buttons' band the grid's top padding leaves, taken first of
+  // whatever room the grid doesn't fill (Jay, 2026-12-17: with a few games in a tall window they sat at
+  // the top, beside a hero in the middle). The rest is shared above and below (wideGridContent), so a grid
+  // that fits under the band is centred in the box the left pane centres the hero in, under the band; a
+  // taller one slides up into it, its foot on the pane's bottom padding; and one taller than the pane
+  // takes nothing here and scrolls from the top as it always has (no flexBasis, so it adds no height).
+  wideGridBand: {
+    flexGrow: 1,
+    maxHeight: HOME_TOP_BAND - HOME_WIDE_GRID_PADDING
+  },
+  // The grid's scroller's content: at least the pane's height, whatever the band leaves shared above and
+  // below the tabs and the grid.
+  wideGridContent: {
+    flexGrow: 1,
+    justifyContent: 'center'
   },
   // The two panes are absolutely positioned siblings of the press-away overlay, each placed by the
   // offsets homeLayout.ts computes.
