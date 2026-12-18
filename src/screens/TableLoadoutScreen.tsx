@@ -12,6 +12,7 @@ import type { Action, Dispatch } from 'redux'
 
 import { replaySubject } from '../components/GuideCards'
 import { useGameGuide } from '../components/GuideHost'
+import { LoadoutSheet, useLoadoutSheet } from '../components/LoadoutSheet'
 import { PLAYERS_BUTTON_ID, PlayersButton } from '../components/PlayersButton'
 import { useRulesSheet } from '../components/RulesSheet'
 import { SettingsDialog } from '../components/SettingsDialog'
@@ -242,6 +243,9 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
   }
 
   const listBounds = useRef<ViewInstance>(null)
+  // Over a game's backdrop the options and seats rest at the bottom on a frosted sheet, the room above it the backdrop's.
+  const sheetOn = !!loadout.backdrop
+  const sheet = useLoadoutSheet(sheetOn)
   const seatsRef = useRef<ViewInstance>(null)
   // The room the seats' and the Players button's menus open into: the list as it shows, down to the seats' top. So
   // every one opens up, over the options (or the seats before its own), never down over the seats after it (which
@@ -283,6 +287,12 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
 
   return (
     <View style={[styles.container, { backgroundColor: bg }]}>
+      {/* The game's backdrop, behind everything, every touch passing through it (GameLoadout.backdrop) */}
+      {loadout.backdrop && (
+        <View style={StyleSheet.absoluteFill} pointerEvents='none'>
+          {loadout.backdrop({ insets, headerHeight: HEADER_TOP + HEADER_ROW_HEIGHT + insets.top, sheetHeight: sheet.height, dark, covered })}
+        </View>
+      )}
       {pack.useTable ? null : <SeatOneTheme />}
       {/* The frame takes a press nothing else takes while a menu is open, and closes it (2026-12-12): a press on
       a group's empty space (beside the options while one of their menus is open and lifts them) used to stop at
@@ -304,10 +314,12 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
           </Text>
         </View>
 
-        <View style={styles.alone}>
+        <View testID='loadout-column' style={styles.alone} onLayout={sheetOn ? sheet.onColumnLayout : undefined}>
+          {/* Over a game's backdrop, the options and seats rest at the bottom on one frosted sheet with Ready */}
+          <LoadoutSheet top={sheet.top} />
           <View ref={listBounds} testID='loadout-list-bounds' collapsable={false} style={styles.listBounds}>
             <PopoverBoundsProvider value={listBounds}>
-              <FadingScrollView testID='loadout-list' contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
+              <FadingScrollView testID='loadout-list' contentContainerStyle={[styles.listContent, sheetOn && styles.listAtBottom]} showsVerticalScrollIndicator={false}>
                 {/* Over the list's rows (a tap on one only closes the open menu) and under the raised group holding
                     the menu. On native zIndex only orders one parent's children, and a later sibling draws over an
                     earlier one, so first in the list alone left the rows after it on top. The options' wrapper (and the
@@ -315,7 +327,7 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
                     make a game's own layers (a card lifted to zIndex 1 inside its cell) siblings of this catcher. */}
                 <PressAwayOverlay active={host.openId !== null} onPress={host.close} style={styles.pressAway} />
                 {/* The room over the seats, the options centered in it while it all fits. */}
-                <View testID='table-options' collapsable={false} style={[styles.optionsList, optionsOpen && styles.raised]}>
+                <View testID='table-options' collapsable={false} onLayout={sheetOn ? sheet.onOptionsLayout : undefined} style={[styles.optionsList, sheetOn && styles.optionsAtBottom, optionsOpen && styles.raised]}>
                   {options}
                 </View>
                 <PopoverBoundsProvider value={seatMenuBounds}>{seatsBlock}</PopoverBoundsProvider>
@@ -363,9 +375,12 @@ const styles = StyleSheet.create({
   footer: { alignItems: 'center', paddingHorizontal: FRAME_PADDING },
   frame: { alignItems: 'center', flex: 1, paddingHorizontal: FRAME_PADDING },
   headerTitle: { height: HEADER_ROW_HEIGHT, justifyContent: 'center', position: 'absolute' },
+  // Over a game's backdrop: the options and seats together at the bottom of the list, on the sheet.
+  listAtBottom: { justifyContent: 'flex-end' },
   listBounds: { flex: 1 },
   // As tall as the list at least, the seats at its bottom; scrolling from the top once it's taller.
   listContent: { flexGrow: 1, paddingBottom: 16, paddingHorizontal: FRAME_PADDING, paddingTop: 16 },
+  optionsAtBottom: { flexGrow: 0 },
   optionsList: { alignSelf: 'stretch', flexGrow: 1, justifyContent: 'center' },
   // Ready and a second pill beside it share one width, so CONTINUE and NEW read as a pair.
   paired: { width: PAIRED_WIDTH },

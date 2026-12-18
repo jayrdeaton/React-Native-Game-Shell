@@ -174,6 +174,21 @@ export interface LoadoutOptionsProps {
   covered: boolean
 }
 
+// What a loadout's backdrop is handed (GameLoadout.backdrop), on LoadoutScreen and TableLoadoutScreen alike.
+export interface LoadoutBackdropProps {
+  // The safe area's insets, and how far down the header reaches (its row under the top inset), to frame what it shows
+  // clear of them.
+  insets: { top: number; bottom: number; left: number; right: number }
+  headerHeight: number
+  // How far up from the bottom of the screen the loadout's controls reach, on the frosted sheet they rest on over a
+  // backdrop: the room between headerHeight and it is the backdrop's to show what matters in. 0 until it's measured,
+  // and where the controls aren't on a sheet (two or more people's halves and quarters).
+  sheetHeight: number
+  dark: boolean
+  // Whether the loadout is out of sight or under its Settings sheet: nothing on it should move while it is.
+  covered: boolean
+}
+
 // The colors a seat's controls picker draws with: the loadout's tertiary accent, or the seat's own.
 export interface SeatControlLook {
   accentColor: string
@@ -199,6 +214,10 @@ export interface GameLoadout {
   // own (CardTastic's solitaire games: a New Deal or Continue row in a card, like their Daily Deal's, since
   // READY? means nothing to one person). 2 Player's Ready buttons stay in each person's half.
   drawsReady?: boolean
+  // Drawn behind the whole loadout, filling the screen under its header, options, seat buttons and Ready, with every
+  // touch passing through it: a picture of what the options pick (AtlasTastic's map, framed on the board picked). The
+  // loadout draws everything on it as it does on its own background, so a backdrop dims itself enough for them to read.
+  backdrop?: (props: LoadoutBackdropProps) => ReactNode
   // The popover ids the options row opens, so the loadout can elevate the row while one is open.
   optionIds: readonly string[]
   randomize: () => void

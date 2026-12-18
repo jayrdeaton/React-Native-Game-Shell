@@ -150,6 +150,30 @@ async function renderTable(game: LoadoutGame, seats = 1, packOverrides: Partial<
   return store
 }
 
+describe("a game's backdrop on the table", () => {
+  it('draws it behind the whole table, untouchable, with the header and cover', async () => {
+    const backdrop = jest.fn(() => <View testID='game-backdrop' />)
+    await renderTable(tableGame({ backdrop }))
+
+    expect(screen.getByTestId('game-backdrop')).toBeTruthy()
+    expect(backdrop).toHaveBeenLastCalledWith(expect.objectContaining({ headerHeight: expect.any(Number), dark: false, covered: false }))
+    let wrapper = screen.getByTestId('game-backdrop').parent
+    while (wrapper && wrapper.props.pointerEvents === undefined) wrapper = wrapper.parent
+    expect(wrapper?.props.pointerEvents).toBe('none')
+  })
+
+  it('rests the options and seats at the bottom on a frosted sheet, and hands the backdrop its height', async () => {
+    const backdrop = jest.fn((_props: { sheetHeight: number }) => <View testID='game-backdrop' />)
+    await renderTable(tableGame({ backdrop }))
+
+    expect(StyleSheet.flatten(screen.getByTestId('table-options').props.style).flexGrow).toBe(0)
+    await fireEvent(screen.getByTestId('loadout-column'), 'layout', { nativeEvent: { layout: { x: 0, y: 90, width: 400, height: 700 } } })
+    await fireEvent(screen.getByTestId('table-options'), 'layout', { nativeEvent: { layout: { x: 0, y: 300, width: 400, height: 200 } } })
+    expect(StyleSheet.flatten(screen.getByTestId('loadout-sheet').props.style).top).toBe(288)
+    expect(backdrop.mock.lastCall![0].sheetHeight).toBe(412)
+  })
+})
+
 describe("the shell's table", () => {
   // Jay, 2026-12-11: who plays is the Players button, in every game, not Add player in the header. Since 2026-12-12 it
   // sits above the seats ("Then it would be the same on every screen"), no longer after the last one.

@@ -15,6 +15,7 @@ import type { Action, Dispatch } from 'redux'
 
 import { replaySubject } from '../components/GuideCards'
 import { useGameGuide } from '../components/GuideHost'
+import { LoadoutSheet, useLoadoutSheet } from '../components/LoadoutSheet'
 import { hasPlayersButton, PLAYERS_BUTTON_ID, PlayersButton } from '../components/PlayersButton'
 import { useRulesSheet } from '../components/RulesSheet'
 import { SettingsDialog } from '../components/SettingsDialog'
@@ -532,6 +533,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   const compact = shared
   // The one-person list's scroll view, the bounds its menus (and the seat buttons' under it) keep within.
   const listBounds = useRef<ViewInstance>(null)
+  const covered = !focused || settingsOpen || rules.isOpen
   const optionsRow = loadout.options({
     compact,
     host: sharedHost,
@@ -542,7 +544,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
     seats: seatsInOptions ? seatButtons : undefined,
     onReady: readyInOptions ? () => setReady((r) => ({ ...r, 1: true })) : undefined,
     titleShown: !showMetaInSharedBand,
-    covered: !focused || settingsOpen || rules.isOpen,
+    covered,
     // Left out (the row's own actions unrendered) whenever the shared band below carries them.
     onRandomize: showMetaInSharedBand ? undefined : loadout.randomize,
     onReset: showMetaInSharedBand ? undefined : loadout.reset
@@ -624,6 +626,9 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   // last on top (split-screen's ZoneElevation). Each player keeps their menu open while the others pick, so the band's
   // and a player's can both be open: the Players menu drew under player 2's open menu, and under player 1's chevron and
   // Ready, raised with player 2's (Jay, 2026-12-12). On the web a half or quarter with nothing open stays under it.
+  // One person's controls rest at the bottom on a frosted sheet over a game's backdrop, the room above it the backdrop's.
+  const sheetOn = !!loadout.backdrop && !shared
+  const sheet = useLoadoutSheet(sheetOn)
   const zoneOrder = useOpenOrder([optionsPopoverOpen ? sharedHost.openId : null, shared ? controlsHost.openId : null, p2Host.openId, p3Host.openId, p4Host.openId])
   const elevated = { sharedElevated: zoneOrder[0], p1Elevated: zoneOrder[1], p2Elevated: zoneOrder[2] }
   // Quarters with three or four people in any window; two face to face in a tall one, side by side otherwise.
@@ -633,6 +638,12 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
 
   return (
     <View style={[styles.container, { backgroundColor: bg }]}>
+      {/* The game's backdrop, behind everything, every touch passing through it (GameLoadout.backdrop) */}
+      {loadout.backdrop && (
+        <View style={StyleSheet.absoluteFill} pointerEvents='none'>
+          {loadout.backdrop({ insets, headerHeight: HEADER_TOP + HEADER_ROW_HEIGHT + insets.top, sheetHeight: sheet.height, dark, covered })}
+        </View>
+      )}
       {/* The Settings dialog stays outside this frame: it renders through a Portal. */}
       {/* Side by side the halves run to fit.edge from the window's edges, which the gap between them is worked out for (fitSideBySide) */}
       {/* A press nothing on the page takes closes the band's menus and its own player's (closeForPress), wherever it lands:
@@ -673,13 +684,15 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
           // 2026-12-05: Ready rested under it, and nothing said the list scrolled). Every menu in the list
           // keeps within the scroll view, which cuts off what hangs past it, and a tap on its empty space
           // closes one, as the frame's own press-away does above it; the footer's menus open over the list.
-          <View style={styles.alone}>
+          <View testID='loadout-column' style={styles.alone} onLayout={sheetOn ? sheet.onColumnLayout : undefined}>
+            {/* Over a game's backdrop, the options rest at the bottom of the list on one frosted sheet with the footer */}
+            <LoadoutSheet top={sheet.top} />
             <View ref={listBounds} collapsable={false} style={styles.listBounds}>
               <PopoverBoundsProvider value={listBounds}>
-                <FadingScrollView testID='loadout-list' contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
+                <FadingScrollView testID='loadout-list' contentContainerStyle={[styles.listContent, sheetOn && styles.listAtBottom]} showsVerticalScrollIndicator={false}>
                   <PressAwayOverlay active={controlsHost.openId !== null} onPress={controlsHost.close} />
                   {/* Stretched, so the list can run the scroll view's width. A menu opening from seat buttons placed in the options has to clear what follows them */}
-                  <View style={[styles.optionsList, seatsInOptions && seatMenuOpen && styles.raised]}>
+                  <View testID='loadout-options' onLayout={sheetOn ? sheet.onOptionsLayout : undefined} style={[styles.optionsList, seatsInOptions && seatMenuOpen && styles.raised]}>
                     {sharedControls}
                     {controlInList && p1Control && (
                       <View style={p1ControlOpen && styles.raised}>
@@ -776,6 +789,10 @@ const styles = StyleSheet.create({
     position: 'absolute'
   },
   // The one-person list's scroll view: the room between the header and the footer.
+  // Over a game's backdrop: the options at the bottom of the list, over the footer, on the sheet.
+  listAtBottom: {
+    justifyContent: 'flex-end'
+  },
   listBounds: {
     flex: 1
   },

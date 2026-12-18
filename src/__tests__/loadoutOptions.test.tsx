@@ -11,7 +11,7 @@ import * as RNPaper from 'react-native-paper'
 import { opponentActions } from '../redux/opponentSlice'
 import { type LoadoutGame, LoadoutScreen } from '../screens/LoadoutScreen'
 import { shellWrapper, STAND_IN_LOADOUT, standInGame, standInPack, standInStore } from '../testUtils/pack'
-import type { GameLoadout, LoadoutOptionsProps, PackDefinition, SeatControlLook, SeatTwo } from '../types'
+import type { GameLoadout, LoadoutBackdropProps, LoadoutOptionsProps, PackDefinition, SeatControlLook, SeatTwo } from '../types'
 
 // The loadout's options for a pack for one player at a time on a felt (Solitaire's, adding RatSlap),
 // the ones Home already honored: a Backdrop under a transparent loadout drawn in the pack's
@@ -420,6 +420,55 @@ describe('who sits in seat 2', () => {
     await renderLoadout({}, 'cpu')
 
     expect(panelFor('p2')).toBeUndefined()
+  })
+})
+
+describe("a game's backdrop", () => {
+  // AtlasTastic's map behind its loadouts (2026-12-18): drawn under everything, filling the screen, touches passing
+  // through it, handed the insets, how far down the header reaches, the theme and whether the loadout is covered.
+  it('draws it behind the whole loadout, untouchable, and hands it the header, insets, theme and cover', async () => {
+    const backdrop = jest.fn((_props: LoadoutBackdropProps) => <View testID='game-backdrop' />)
+    const game = standInGame('map', { seatTwo: undefined, useLoadout: () => ({ ...recordingLoadout, backdrop }) }) as LoadoutGame
+    await renderLoadout({}, 'cpu', game)
+
+    expect(screen.getByTestId('game-backdrop')).toBeTruthy()
+    const props = backdrop.mock.lastCall![0]
+    expect(props).toEqual({ insets: { top: 0, right: 0, bottom: 0, left: 0 }, headerHeight: expect.any(Number), sheetHeight: 0, dark: false, covered: false })
+    expect(props.headerHeight).toBeGreaterThan(0)
+    // Its wrapper fills the screen and passes every touch through, under the frame with the header and options.
+    let wrapper = screen.getByTestId('game-backdrop').parent
+    while (wrapper && wrapper.props.pointerEvents === undefined) wrapper = wrapper.parent
+    expect(wrapper?.props.pointerEvents).toBe('none')
+    expect(StyleSheet.flatten(wrapper?.props.style)).toMatchObject({ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 })
+    expect(screen.getByTestId('loadout-frame')).toBeTruthy()
+  })
+
+  it('draws nothing behind a loadout without one, and no sheet', async () => {
+    await renderLoadout()
+    expect(screen.queryByTestId('game-backdrop')).toBeNull()
+    await fireEvent(screen.getByTestId('loadout-options'), 'layout', { nativeEvent: { layout: { x: 0, y: 200, width: 400, height: 300 } } })
+    expect(screen.queryByTestId('loadout-sheet')).toBeNull()
+  })
+
+  // Jay, 2026-12-18: the controls on "one frosted sheet" at the bottom, the backdrop's pick framed in the room above.
+  it('rests the options at the bottom on a frosted sheet, from just above them, and hands the backdrop its height', async () => {
+    const backdrop = jest.fn((_props: LoadoutBackdropProps) => <View testID='game-backdrop' />)
+    const game = standInGame('map', { seatTwo: undefined, useLoadout: () => ({ ...recordingLoadout, backdrop }) }) as LoadoutGame
+    await renderLoadout({}, 'cpu', game)
+
+    const content = StyleSheet.flatten(screen.getByTestId('loadout-list').props.contentContainerStyle)
+    expect(content.justifyContent).toBe('flex-end')
+    // Measured: the column runs 700 down to the screen's bottom, the options start 400 into it.
+    expect(screen.queryByTestId('loadout-sheet')).toBeNull()
+    await fireEvent(screen.getByTestId('loadout-column'), 'layout', { nativeEvent: { layout: { x: 0, y: 90, width: 400, height: 700 } } })
+    await fireEvent(screen.getByTestId('loadout-options'), 'layout', { nativeEvent: { layout: { x: 0, y: 400, width: 400, height: 260 } } })
+    expect(StyleSheet.flatten(screen.getByTestId('loadout-sheet').props.style)).toMatchObject({ position: 'absolute', top: 388, bottom: 0, left: 0, right: 0 })
+    expect(screen.getByTestId('loadout-sheet').props.pointerEvents).toBe('none')
+    // A faint line along its top, in the theme's text color.
+    const sheetStyle = StyleSheet.flatten(screen.getByTestId('loadout-sheet').props.style)
+    expect(sheetStyle.borderTopWidth).toBeGreaterThan(0)
+    expect(sheetStyle.borderTopColor).toMatch(/^rgba\(.*,0\.18\)$/)
+    expect(backdrop.mock.lastCall![0].sheetHeight).toBe(312)
   })
 })
 
