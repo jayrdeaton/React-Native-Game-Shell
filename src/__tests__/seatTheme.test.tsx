@@ -61,6 +61,30 @@ describe('without a seatTheme', () => {
   })
 })
 
+// An orange player's red second color, two blues against a CPU (Jay, 2026-12-18).
+describe('a seat 2 nobody sits in', () => {
+  it("moves off a color too near seat 1's", async () => {
+    mockProfiles = [{ id: 'jay', name: 'Jay', color: '#ff6d00', tag: '', createdAt: 0, updatedAt: 0 }]
+    mockSeatOne = 'jay'
+    await renderSeatColors()
+    expect(mockSetTheme).toHaveBeenLastCalledWith({ color: expect.objectContaining({ primary: '#ff6d00', secondary: '#2196f3' }) })
+  })
+
+  it('keeps the CPU its own color while it is clear of seat 1', async () => {
+    mockProfiles = [{ id: 'jay', name: 'Jay', color: '#4caf50', tag: '', createdAt: 0, updatedAt: 0 }]
+    mockSeatOne = 'jay'
+    await renderSeatColors()
+    expect(mockSetTheme).toHaveBeenLastCalledWith({ color: expect.objectContaining({ primary: '#4caf50', secondary: '#f44336' }) })
+  })
+
+  it('leaves a person in seat 2 their own color', async () => {
+    mockProfiles = [{ id: 'jay', name: 'Jay', color: '#ff6d00', tag: '', createdAt: 0, updatedAt: 0 }]
+    mockSeatOne = 'jay'
+    await renderSeatColors({}, true)
+    expect(mockSetTheme).toHaveBeenLastCalledWith({ color: expect.objectContaining({ primary: '#ff6d00', secondary: '#f44336' }) })
+  })
+})
+
 describe("a pack's seatTheme", () => {
   it("makes the theme from the seats' remembered colors, and hands each seat its own color", async () => {
     const { result } = await renderSeatColors({ seatTheme })

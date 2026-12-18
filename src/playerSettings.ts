@@ -30,17 +30,28 @@ interface PlayerSettingsOptions<S extends WithControls<C>, C> {
   // if both seats would get the same one, seat 2 takes the first one seat 1 isn't using (shown and
   // played, never saved). Leave out where both can use the same (Box Hockey's shot styles).
   distinctControls?: readonly C[]
+  // The match settings the device's rather than seat 1's player's (unreleased): one setup, last used, whoever is
+  // picked, so picking a profile only changes whose records the game is played for, never the options already set
+  // (AtlasTastic; Jay, 2026-12-18: changing the profile at the bottom "changes all the options which is a bad
+  // design"). Controls stay each player's.
+  perDevice?: boolean
 }
+
+// Whose match settings a perDevice game keeps: the device's, one entry.
+export const DEVICE_SETTINGS_KEY = 'device'
 
 // One game's loadout, kept per player (Jay, 2026-10-24): the match settings follow seat 1's player,
 // so each person's own setup loads when they're picked; each seat's controls follow the player in
 // that seat. A seat's color pick is the shell's (seatColors, by profile). Seat 2 itself (the CPU, a
 // person or nobody) is pack-wide, and so is everything in appSettings.
-export function createPlayerSettings<S extends WithControls<C>, C>({ id, defaults, distinctControls }: PlayerSettingsOptions<S, C>) {
+export function createPlayerSettings<S extends WithControls<C>, C>({ id, defaults, distinctControls, perDevice = false }: PlayerSettingsOptions<S, C>) {
   const settingsKey = `${id}Settings`
   const controlsKey = `${id}Controls`
   const PATCH = `${settingsKey}/patch`
   const SET_CONTROL = `${controlsKey}/set`
+
+  // Who the match settings belong to: seat 1's player, or the device's one setup.
+  const settingsOwner = (selection: Partial<Record<TableSeat, string | null>>) => (perDevice ? DEVICE_SETTINGS_KEY : seatPlayerKey(selection, 1))
 
   const patch = (player: string, changes: Partial<Omit<S, 'controlScheme'>>) => ({ type: PATCH, payload: { player, changes } })
   const setControl = (player: string, control: C) => ({ type: SET_CONTROL, payload: { player, control } })
@@ -82,7 +93,7 @@ export function createPlayerSettings<S extends WithControls<C>, C>({ id, default
         used.add(control)
       }
     }
-    return { ...defaults, ...saved?.[seatPlayerKey(selection, 1)], controlScheme } as S
+    return { ...defaults, ...saved?.[settingsOwner(selection)], controlScheme } as S
   }
 
   // The same, read straight from the store (a game's How to Play reads it this way).
@@ -107,7 +118,7 @@ export function createPlayerSettings<S extends WithControls<C>, C>({ id, default
     const setSettings = useCallback(
       (next: Partial<S>) => {
         const { controlScheme, ...changes } = next
-        if (Object.keys(changes).length > 0) dispatch(patch(seatPlayerKey(selection, 1), changes as Partial<Omit<S, 'controlScheme'>>))
+        if (Object.keys(changes).length > 0) dispatch(patch(settingsOwner(selection), changes as Partial<Omit<S, 'controlScheme'>>))
         if (!controlScheme) return
         // The CPU's seat 2 keeps no controls. Read by any seat, to a pass and play game's eighth.
         const picked: Partial<Record<TableSeat, C>> = controlScheme

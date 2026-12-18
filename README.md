@@ -100,7 +100,9 @@ button and no Add player:
   a half side by side, or a quarter, goes up with its neighbor's open menu).
 
 A game for two (no `partyCpus`) has no CPU color to pick any more: it keeps the one last picked, moved
-off player 1's where they'd clash.
+off player 1's where they'd clash. Since the next release, a seat 2 nobody sits in (the CPU, or nobody in a
+game played alone) also moves off a color too near player 1's (Sky beside Blue, Orange beside Red), to the
+pack's seat color furthest from theirs, so the theme's primary and secondary always read as two colors.
 
 In 2 Player side by side (0.32.0+) the halves come closer than split-screen's 180pt, down to 24, where
 player 1's seat button wouldn't otherwise fit (a narrow window), and out from the loadout's padding to 4pt
@@ -352,14 +354,16 @@ actions and defaults are exported for a pack's own code and its tests.
 
 ### Building a game's keys
 
-- `createPlayerSettings({ id, defaults, distinctControls })`: a game's loadout settings, kept per
+- `createPlayerSettings({ id, defaults, distinctControls, perDevice })`: a game's loadout settings, kept per
   player. `defaults` holds every setting, with `controlScheme` (`{ 1, 2 }`) for each seat's controls (seats
   3 and 4 get theirs in a party of people, with or without a default).
   The match settings follow seat 1's player (only what they changed is saved, so a setting added later
   starts at its default), and each seat's controls follow the player in it (seat 2's only for a
   person). `distinctControls`, optional, lists every control in menu order where two seats can't
   share one (a desktop key cluster): a seat that would get one an earlier seat has shows and plays the first
-  that none of them is using, never saved. It returns `reducers` (`<id>Settings` and `<id>Controls`, for
+  that none of them is using, never saved. `perDevice` (unreleased) keeps the match settings the device's, one setup
+  whoever is picked for seat 1 (controls stay each player's), for a game where picking a profile shouldn't change
+  the options already set (AtlasTastic). It returns `reducers` (`<id>Settings` and `<id>Controls`, for
   the game's own `reducers`), `settingsReducer`, `controlsReducer`, `actions` (`patch(player,
   changes)`, `setControl(player, control)`), `compose(saved, controls, selection, seatTwoIsPerson, party?)`,
   `select(state)` (the same settings read straight from the store, as How to Play reads them) and

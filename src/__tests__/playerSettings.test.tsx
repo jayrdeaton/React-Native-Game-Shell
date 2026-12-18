@@ -123,6 +123,22 @@ describe('useSettings', () => {
     expect(result.current.settings.speed).toBe('fast')
   })
 
+  // AtlasTastic (Jay, 2026-12-18): picking a profile shouldn't change the options already set.
+  it('keeps one setup for the device in a perDevice game, whoever is picked', async () => {
+    const device = createPlayerSettings<Settings, Key>({ id: 'device', defaults: DEFAULTS, perDevice: true })
+    const store = configureStore({ reducer: combineReducers({ profileSelection, opponent, ...device.reducers }) })
+    store.dispatch(profileSelectionActions.select({ seat: 1, profileId: 'sam' }))
+    const wrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>
+    const { result } = await renderHook(() => device.useSettings(), { wrapper })
+
+    await act(async () => result.current.setSettings({ speed: 'fast' }))
+    expect((store.getState() as unknown as { deviceSettings: unknown }).deviceSettings).toEqual({ device: { speed: 'fast' } })
+    await act(async () => store.dispatch(profileSelectionActions.select({ seat: 1, profileId: 'riley' })))
+    expect(result.current.settings.speed).toBe('fast')
+    await act(async () => store.dispatch(profileSelectionActions.select({ seat: 1, profileId: null })))
+    expect(result.current.settings.speed).toBe('fast')
+  })
+
   it("saves each seat's control with the player in it", async () => {
     const store = makeStore({ 1: 'sam', 2: 'riley' }, 'person')
     const { result } = await renderSettings(store)

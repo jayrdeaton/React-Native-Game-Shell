@@ -87,6 +87,19 @@ export function laterSeatDefaults(first: readonly string[]): string[] {
 }
 
 // The color of the CPU in seat 2, or undefined in a pack whose CPU has one to pick (seatColors' lastCpuColor).
+// Seat 2's color when nobody sits there to pick it (the CPU, or nobody in a game played alone): its own, unless
+// that's too near seat 1's, which made two blues against DuelTastic's and PuckTastic's CPU and an orange player's red
+// second color in AtlasTastic (Jay, 2026-12-18). Then it's the pack's seat color furthest from seat 1's, or the
+// swatch furthest from it when no seat color is clear. Worked out, never saved, so the seat's own comes back once
+// seat 1 moves off it.
+export function clearSecondSeatColor(pack: Pick<PackDefinition, 'seatColors' | 'partySeatColors'>, p1Color: string, own: string): string {
+  if (colorDistance(own, p1Color) >= CPU_COLOR_GAP) return own
+  const furthest = seatDefaults(pack)
+    .slice(0, MOST_CPU_SEATS)
+    .reduce((best, color) => (colorDistance(color, p1Color) > colorDistance(best, p1Color) ? color : best))
+  return colorDistance(furthest, p1Color) >= CPU_COLOR_GAP ? furthest : furthestSwatch([p1Color])
+}
+
 export function secondSeatCpuColor(pack: Pick<PackDefinition, 'games' | 'seatColors' | 'partySeatColors'>, p1Color: string): string | undefined {
   return hasCpuColors(pack.games) ? cpuSeatColors([p1Color], seatDefaults(pack))[0] : undefined
 }

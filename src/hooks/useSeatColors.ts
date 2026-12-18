@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import type { Action, Dispatch } from 'redux'
 
-import { secondSeatCpuColor } from '../cpuColors'
+import { clearSecondSeatColor, secondSeatCpuColor } from '../cpuColors'
 import { usePack } from '../PackContext'
 import { seatColorsActions } from '../redux/seatColorsSlice'
 import type { ShellState } from '../redux/shellState'
@@ -68,7 +68,9 @@ export function useSeatColors(p2IsHuman: boolean) {
   const workedOut = useCallback((p1: string) => (p2IsHuman ? undefined : secondSeatCpuColor(pack, p1)), [p2IsHuman, pack])
   const rememberedColors = (p1Prof: Profile | null, p2Prof: Profile | null, picks: typeof profileColors, guest: typeof guestColors, cpu: string) => {
     const p1 = p1Prof ? profileSeatColor(p1Prof, picks) : guest[1]
-    const p2 = workedOut(p1) ?? avoidSeatColorClash(p1, p2Prof ? profileSeatColor(p2Prof, picks) : p2IsHuman ? guest[2] : cpu, seatDefaultColors)
+    const own = avoidSeatColorClash(p1, p2Prof ? profileSeatColor(p2Prof, picks) : p2IsHuman ? guest[2] : cpu, seatDefaultColors)
+    // Nobody in seat 2 to pick its color, so it moves off one too near seat 1's (clearSecondSeatColor).
+    const p2 = workedOut(p1) ?? (p2IsHuman ? own : clearSecondSeatColor(pack, p1, own))
     return { p1, p2 }
   }
   const remembered = rememberedColors(p1Profile, p2Profile, profileColors, guestColors, cpuColor)
@@ -158,14 +160,15 @@ export function useSeatColors(p2IsHuman: boolean) {
   // A CPU whose color is worked out just moves off it.
   const handleP1ColorChange = useCallback(
     (hex: string) => {
-      const cpuColor = workedOut(hex)
-      const swapped = !cpuColor && hex.toLowerCase() === p2Color.toLowerCase()
-      const nextP2 = cpuColor ?? (swapped ? p1Color : p2Color)
+      const workedOutCpu = workedOut(hex)
+      const swapped = !workedOutCpu && hex.toLowerCase() === p2Color.toLowerCase()
+      // A seat 2 nobody sits in goes back to its own color, or off one too near the new pick.
+      const nextP2 = workedOutCpu ?? (swapped ? p1Color : p2IsHuman ? p2Color : clearSecondSeatColor(pack, hex, cpuColor))
       setThemeColor(themeFor(hex, nextP2))
       persistSeatColor(1, hex)
       if (swapped) persistSeatColor(2, nextP2)
     },
-    [setThemeColor, themeFor, workedOut, p1Color, p2Color, persistSeatColor]
+    [setThemeColor, themeFor, workedOut, p1Color, p2Color, p2IsHuman, pack, cpuColor, persistSeatColor]
   )
   const handleP2ColorChange = useCallback(
     (hex: string) => {

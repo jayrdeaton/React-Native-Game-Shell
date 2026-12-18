@@ -1,6 +1,6 @@
 import { defaultColors } from '@rific/auto-paper'
 
-import { colorDistance, CPU_COLOR_GAP, cpuSeatColors, hasCpuColors, laterSeatDefaults, seatDefaults, secondSeatCpuColor } from '../cpuColors'
+import { clearSecondSeatColor, colorDistance, CPU_COLOR_GAP, cpuSeatColors, hasCpuColors, laterSeatDefaults, seatDefaults, secondSeatCpuColor } from '../cpuColors'
 
 const SWATCHES = defaultColors.map(({ value }) => value)
 const swatch = (name: string) => defaultColors.find(({ label }) => label === name)!.value
@@ -71,6 +71,22 @@ describe("a pack's CPUs", () => {
   it('have one to pick anywhere else', () => {
     expect(hasCpuColors(pack().games)).toBe(false)
     expect(secondSeatCpuColor(pack(), swatch('Coral'))).toBeUndefined()
+  })
+})
+
+// Two blues against a CPU, an orange player's red second color (Jay, 2026-12-18).
+describe('a seat 2 nobody sits in', () => {
+  const pack = { seatColors: { 1: BLUE, 2: RED } }
+
+  it('keeps its own color while it is clear of seat 1', () => {
+    expect(clearSecondSeatColor(pack, swatch('Emerald'), RED)).toBe(RED)
+    expect(clearSecondSeatColor(pack, swatch('Amber'), RED)).toBe(RED)
+  })
+
+  it("moves to the seat color furthest from one too near seat 1's", () => {
+    expect(clearSecondSeatColor(pack, swatch('Orange'), RED)).toBe(BLUE)
+    expect(clearSecondSeatColor(pack, swatch('Sky'), BLUE)).not.toBe(BLUE)
+    for (const color of SWATCHES) expect(colorDistance(clearSecondSeatColor(pack, color, color), color)).toBeGreaterThanOrEqual(CPU_COLOR_GAP)
   })
 })
 
