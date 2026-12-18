@@ -464,10 +464,6 @@ describe("a game's backdrop", () => {
     await fireEvent(screen.getByTestId('loadout-options'), 'layout', { nativeEvent: { layout: { x: 0, y: 400, width: 400, height: 260 } } })
     expect(StyleSheet.flatten(screen.getByTestId('loadout-sheet').props.style)).toMatchObject({ position: 'absolute', top: 388, bottom: 0, left: 0, right: 0 })
     expect(screen.getByTestId('loadout-sheet').props.pointerEvents).toBe('none')
-    // A faint line along its top, in the theme's text color.
-    const sheetStyle = StyleSheet.flatten(screen.getByTestId('loadout-sheet').props.style)
-    expect(sheetStyle.borderTopWidth).toBeGreaterThan(0)
-    expect(sheetStyle.borderTopColor).toMatch(/^rgba\(.*,0\.18\)$/)
     expect(backdrop.mock.lastCall![0].sheetHeight).toBe(312)
   })
 })

@@ -1,4 +1,4 @@
-import { BlurView, getRgb, useAutoPaperTheme, useBlur } from '@rific/auto-paper'
+import { BlurView, useBlur } from '@rific/auto-paper'
 import { useCallback, useState } from 'react'
 import { type LayoutChangeEvent, StyleSheet } from 'react-native'
 
@@ -11,9 +11,6 @@ const SHEET_RADIUS = 24
 // average color, so a pale map read as a flat grey however thin the wash. This one leaves its shapes and colors.
 const SHEET_BLUR = 30
 const SHEET_SURFACE = 0.15
-// A faint line along its top (Jay, 2026-12-18), the theme's text color at this strength: thin as it is, the frost
-// alone left the sheet's edge soft where the backdrop is pale.
-const SHEET_EDGE = 0.18
 
 // Where a loadout's sheet starts in its column and how much of the screen it covers. The column (the list over the
 // footer) runs to the bottom of the screen, and the options rest at the bottom of the list over a game's backdrop, so
@@ -34,18 +31,14 @@ export function useLoadoutSheet(on: boolean) {
 // unavailable (Android without a blur target). Every touch passes through it to the list and footer over it.
 export function LoadoutSheet({ top }: { top: number | undefined }) {
   const blur = useBlur()
-  const { colors } = useAutoPaperTheme()
-  const ink = getRgb(colors.onSurface)
-  const edge = ink ? `rgba(${ink.r},${ink.g},${ink.b},${SHEET_EDGE})` : colors.outlineVariant
   if (top === undefined) return null
-  return <BlurView testID='loadout-sheet' blur={blur} intensity={SHEET_BLUR} surfaceOpacity={SHEET_SURFACE} pointerEvents='none' style={[styles.sheet, { top, borderTopColor: edge }]} />
+  return <BlurView testID='loadout-sheet' blur={blur} intensity={SHEET_BLUR} surfaceOpacity={SHEET_SURFACE} pointerEvents='none' style={[styles.sheet, { top }]} />
 }
 
 const styles = StyleSheet.create({
   sheet: {
     borderTopLeftRadius: SHEET_RADIUS,
     borderTopRightRadius: SHEET_RADIUS,
-    borderTopWidth: StyleSheet.hairlineWidth,
     bottom: 0,
     left: 0,
     overflow: 'hidden',
