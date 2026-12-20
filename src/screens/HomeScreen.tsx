@@ -6,6 +6,7 @@ import { router, useFocusEffect, useIsFocused } from 'expo-router'
 import { createContext, memo, type ReactNode, startTransition, useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { AppState, type AppStateStatus, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Platform, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Icon, Portal, Text } from 'react-native-paper'
+import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 
 import { useGameGuide } from '../components/GuideHost'
 import { SEGMENT_RADIUS, SEGMENT_THEME } from '../components/segmentTheme'
@@ -17,7 +18,7 @@ import { useProfiles } from '../hooks/useProfiles'
 import { useSeatColors } from '../hooks/useSeatColors'
 import { usePack } from '../PackContext'
 import { loadoutHref, playHref, profilesHref, STATS_HREF } from '../routes'
-import type { PackGameDefinition } from '../types'
+import type { HomeIntro, PackGameDefinition } from '../types'
 import { computeHomeScale, HOME_CONTENT_BOTTOM, HOME_CONTENT_GAP, HOME_CONTENT_TOP, HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_LIST_GAP, HOME_LIST_WIDTH, HOME_TILE_PADDING, HOME_TOP_BAND, HOME_WIDE_GRID_PADDING, HOME_WIDE_PANE_GAP, PREVIEW_ASPECT, ROW_PREVIEW_WIDTH, useHomeLayout } from './homeLayout'
 
 // Home: who's playing (seat 1, the same seat 1 every loadout starts with), then every game in the
@@ -100,6 +101,37 @@ function useMenuShown(resuming: boolean): boolean {
 // nothing): a game that never opened would hold the splash, and Home's menu, for good.
 export const RESUME_SHOWN_MAX_MS = 4000
 
+// The pack's intro (PackDefinition.useHomeIntro), when it has one.
+const noHomeIntro = () => undefined
+
+// A piece of Home's own content (the corner buttons, seat 1's button, the tabs, the games), held back while the pack's
+// intro plays: at its opacity, taking no presses and hidden from a screen reader till it's over. Without an intro, a
+// plain view (and no Reanimated, which expo-router's test renderer can leave out).
+function IntroHeld({ intro, style, boxNone, children }: { intro: HomeIntro | undefined; style: StyleProp<ViewStyle>; boxNone?: boolean; children: ReactNode }) {
+  if (!intro) {
+    return (
+      <View style={style} pointerEvents={boxNone ? 'box-none' : undefined}>
+        {children}
+      </View>
+    )
+  }
+  return (
+    <IntroFaded intro={intro} style={style} boxNone={boxNone}>
+      {children}
+    </IntroFaded>
+  )
+}
+
+function IntroFaded({ intro, style, boxNone, children }: { intro: HomeIntro; style: StyleProp<ViewStyle>; boxNone?: boolean; children: ReactNode }) {
+  const { content, playing } = intro
+  const faded = useAnimatedStyle(() => ({ opacity: content.get() }))
+  return (
+    <Animated.View style={[style, faded]} pointerEvents={playing ? 'none' : boxNone ? 'box-none' : undefined} aria-hidden={playing || undefined}>
+      {children}
+    </Animated.View>
+  )
+}
+
 function HomeMenu() {
   const pack = usePack()
   const showPicker = pack.homePlayerPicker !== false
@@ -110,6 +142,7 @@ function HomeMenu() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   // The game whose rules sheet (GameDefinition.Rules) is open.
   const [rulesGame, setRulesGame] = useState<PackGameDefinition | null>(null)
+  const intro = (pack.useHomeIntro ?? noHomeIntro)()
   const isFocused = useIsFocused()
   const [appState, setAppState] = useState<AppStateStatus>(AppState.currentState)
   useEffect(() => {
@@ -152,8 +185,9 @@ function HomeMenu() {
     closePicker()
   }, [isWide, layout.windowWidth, layout.windowHeight, closePicker])
 
-  // Over the pack's Backdrop Home draws nothing of its own behind the menu.
-  const bg = pack.Backdrop ? 'transparent' : dark ? '#000000' : '#FFFFFF'
+  // Over the pack's Backdrop Home draws nothing of its own behind the menu, nor over a Stage it shows
+  // (PackDefinition.stageBehindHome).
+  const bg = pack.Backdrop || (pack.Stage && pack.stageBehindHome) ? 'transparent' : dark ? '#000000' : '#FFFFFF'
   const fg = pack.foreground ?? (dark ? '#FFFFFF' : '#000000')
   // Seat 1's color as the pack draws profile colors (PackDefinition.previewColor), and the button on
   // the theme's surface over a backdrop, so neither washes out on it.
@@ -212,10 +246,10 @@ function HomeMenu() {
   // Wide, they stay put over the frame: the left pane doesn't scroll and the cog sits in the grid's
   // gutter, beside the games. Upright, they're in the scroller's content (below).
   const corners = (
-    <>
+    <IntroHeld intro={intro} style={StyleSheet.absoluteFill} boxNone>
       <IconButton icon='trophy' iconColor={fg} size={24} style={[styles.corner, { top: 8 + insets.top, left: 8 + insets.left }]} onPress={() => router.push(STATS_HREF)} accessibilityLabel='Stats & Achievements' />
       <IconButton icon='cog' iconColor={fg} size={24} style={[styles.corner, { top: 8 + insets.top, right: 8 + insets.right }]} onPress={() => setSettingsOpen(true)} accessibilityLabel='Settings' />
-    </>
+    </IntroHeld>
   )
 
   return (
@@ -234,19 +268,27 @@ function HomeMenu() {
             A grid shorter than the pane sits in its middle, beside the hero (see wideGridBand). */}
                 <ScrollView {...HOME_SCROLLER} {...(tab && gridClamp)} style={[styles.wideRightPane, { left: layout.paddingLeft + layout.leftPaneWidth + HOME_WIDE_PANE_GAP }]} contentContainerStyle={[styles.wideGridContent, { paddingTop: HOME_WIDE_GRID_PADDING + insets.top, paddingBottom: HOME_WIDE_GRID_PADDING + insets.bottom, paddingRight: layout.paddingRight }]}>
                   <View testID='home-grid-band' style={styles.wideGridBand} />
-                  {tabBar && <View style={[styles.wideTabs, { width: layout.rightPaneWidth }]}>{tabBar}</View>}
-                  <View style={{ width: layout.rightPaneWidth }}>
+                  {tabBar && (
+                    <IntroHeld intro={intro} style={[styles.wideTabs, { width: layout.rightPaneWidth }]}>
+                      {tabBar}
+                    </IntroHeld>
+                  )}
+                  <IntroHeld intro={intro} style={{ width: layout.rightPaneWidth }}>
                     <TabPanes panes={panes} shown={shownPane} buildOthers={isFocused} settling={motion.settling} style={styles.grid}>
                       {(games, built) => <GameGrid games={games} built={built} width={layout.tileWidth} previewWidth={layout.previewWidth} dark={dark} p1Color={p1Color} p2Color={p2Color} onOpen={openGame} onRules={openRules} />}
                     </TabPanes>
-                  </View>
+                  </IntroHeld>
                 </ScrollView>
                 {/* Left pane: the hero, then seat 1's button, centred as one group under the corner
             buttons' band. A later sibling of the grid, lifted while seat 1's menu is open so the menu
             paints over the tiles. box-none: only its controls claim taps. */}
                 <View style={[styles.wideLeftPane, { left: layout.paddingLeft, width: layout.leftPaneWidth, paddingTop: HOME_TOP_BAND + insets.top, paddingBottom: 16 + insets.bottom }, pickerHost.openId !== null && styles.pickerOpen]}>
                   {hero}
-                  {showPicker && <View style={styles.widePicker}>{picker}</View>}
+                  {showPicker && (
+                    <IntroHeld intro={intro} style={styles.widePicker}>
+                      {picker}
+                    </IntroHeld>
+                  )}
                 </View>
               </>
             ) : (
@@ -256,15 +298,23 @@ function HomeMenu() {
 
                 {/* Who's playing: seat 1's button, the same one each loadout starts with. Lifted above the
             tiles while its menu is open, so the menu paints over them. */}
-                {showPicker && <View style={[styles.picker, pickerHost.openId !== null && styles.pickerOpen]}>{picker}</View>}
+                {showPicker && (
+                  <IntroHeld intro={intro} style={[styles.picker, pickerHost.openId !== null && styles.pickerOpen]}>
+                    {picker}
+                  </IntroHeld>
+                )}
 
-                {tabBar && <View style={listWidth}>{tabBar}</View>}
+                {tabBar && (
+                  <IntroHeld intro={intro} style={listWidth}>
+                    {tabBar}
+                  </IntroHeld>
+                )}
 
-                <View style={listWidth}>
+                <IntroHeld intro={intro} style={listWidth}>
                   <TabPanes panes={panes} shown={shownPane} buildOthers={isFocused} settling={motion.settling} style={[styles.list, scale > 1 && { gap: HOME_LIST_GAP * scale }]}>
                     {(games, built) => <GameList games={games} built={built} scale={scale} dark={dark} p1Color={p1Color} p2Color={p2Color} onOpen={openGame} onRules={openRules} />}
                   </TabPanes>
-                </View>
+                </IntroHeld>
 
                 {/* Upright, the trophy and the cog scroll away with the games (Jay, 2026-12-14): drawn over
             them at the screen's top, they sat on the white tiles as blobs, and a band kept clear for them

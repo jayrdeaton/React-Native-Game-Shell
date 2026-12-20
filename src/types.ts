@@ -7,6 +7,7 @@ import type { FontSource } from 'expo-font'
 import type { Href, Stack } from 'expo-router'
 import type { ComponentProps, ComponentType, ReactNode } from 'react'
 import type { TextStyle } from 'react-native'
+import type { SharedValue } from 'react-native-reanimated'
 import type { Action, Reducer } from 'redux'
 
 import type { ShellState } from './redux/shellState'
@@ -187,6 +188,9 @@ export interface LoadoutBackdropProps {
   dark: boolean
   // Whether the loadout is out of sight or under its Settings sheet: nothing on it should move while it is.
   covered: boolean
+  // Whether the loadout is the screen in front, its Settings sheet open or not (covered is also true under the sheet):
+  // what a backdrop shared with other screens (PackDefinition.Stage) goes by to know when it's the loadout's.
+  focused: boolean
 }
 
 // The colors a seat's controls picker draws with: the loadout's tertiary accent, or the seat's own.
@@ -471,6 +475,13 @@ export interface HomeTab {
   includes: (game: PackGameDefinition) => boolean
 }
 
+// What PackDefinition.useHomeIntro gives Home: how much of its own content shows (its opacity, 0 to 1, on the UI
+// thread) and whether the intro is still playing.
+export interface HomeIntro {
+  content: SharedValue<number>
+  playing: boolean
+}
+
 // The stack's screen options (expo-router's Stack), as an object: what PackDefinition.useScreenOptions
 // returns.
 export type StackScreenOptions = Exclude<NonNullable<ComponentProps<typeof Stack>['screenOptions']>, (...args: never[]) => unknown>
@@ -572,6 +583,20 @@ export interface PackDefinition {
   // layers go transparent, and Home, each loadout, the stats screen and Profiles draw on it in
   // `foreground`, with their buttons on the theme's surface.
   Backdrop?: ComponentType
+  // A layer drawn once behind the whole stack that some screens show and others cover (AtlasTastic's one map, which a
+  // game's setup screen frames and its game goes on drawing on): the stack's own layers go transparent, as over a
+  // Backdrop, and so does every loadout, which draws nothing of its own behind its controls, but Home, the stats screen and Profiles keep their own backgrounds and look, covering it.
+  // The root window and status bar follow the theme, where a Backdrop's are always dark, and every screen crossfades,
+  // iOS too: a push slides a transparent screen over the one it leaves, which would show through it. A play screen
+  // that shows the stage paints no background of its own. Not with a Backdrop, which wins.
+  Stage?: ComponentType
+  // Home draws no background of its own over the Stage, so the stage shows through it (AtlasTastic's globe behind its
+  // wordmark, on the web), its corner buttons and hero as they are. Without it Home covers the stage. Only with a Stage.
+  stageBehindHome?: boolean
+  // An intro the pack's hero plays as the app opens (AtlasTastic's splash globe rising to its wordmark): while it plays,
+  // Home holds its own content back (the games, the corner buttons, seat 1's button) at `content`'s opacity, taking no
+  // presses until `playing` is false. Home calls it on every render, as a hook. Unset, or undefined, is no intro.
+  useHomeIntro?: () => HomeIntro | undefined
   // The text and icon color of what Home, the loadouts, the stats screen and Profiles draw straight on
   // the screen's background (the hero, the corner buttons, headers; a loadout's options at half of
   // it). Unset is black or white with the theme.

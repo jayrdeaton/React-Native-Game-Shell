@@ -156,7 +156,7 @@ describe("a game's backdrop on the table", () => {
     await renderTable(tableGame({ backdrop }))
 
     expect(screen.getByTestId('game-backdrop')).toBeTruthy()
-    expect(backdrop).toHaveBeenLastCalledWith(expect.objectContaining({ headerHeight: expect.any(Number), dark: false, covered: false }))
+    expect(backdrop).toHaveBeenLastCalledWith(expect.objectContaining({ headerHeight: expect.any(Number), dark: false, covered: false, focused: true }))
     let wrapper = screen.getByTestId('game-backdrop').parent
     while (wrapper && wrapper.props.pointerEvents === undefined) wrapper = wrapper.parent
     expect(wrapper?.props.pointerEvents).toBe('none')

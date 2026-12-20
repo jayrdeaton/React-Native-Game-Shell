@@ -222,7 +222,8 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
 
   // Over the pack's Backdrop the loadout draws nothing of its own behind its controls, in the pack's
   // foreground, as Home does.
-  const bg = pack.Backdrop ? 'transparent' : dark ? '#000000' : '#FFFFFF'
+  // Over a Stage too, which the loadout shows (PackDefinition.Stage).
+  const bg = pack.Backdrop || pack.Stage ? 'transparent' : dark ? '#000000' : '#FFFFFF'
   const fg = pack.foreground ?? (dark ? '#FFFFFF' : '#000000')
   const fgMuted = (pack.foreground && halfOf(pack.foreground)) ?? (dark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)')
   // Each seat's color as the pack draws profile colors (PackDefinition.previewColor), and the seat
@@ -641,7 +642,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
       {/* The game's backdrop, behind everything, every touch passing through it (GameLoadout.backdrop) */}
       {loadout.backdrop && (
         <View style={StyleSheet.absoluteFill} pointerEvents='none'>
-          {loadout.backdrop({ insets, headerHeight: HEADER_TOP + HEADER_ROW_HEIGHT + insets.top, sheetHeight: sheet.height, dark, covered })}
+          {loadout.backdrop({ insets, headerHeight: HEADER_TOP + HEADER_ROW_HEIGHT + insets.top, sheetHeight: sheet.height, dark, covered, focused })}
         </View>
       )}
       {/* The Settings dialog stays outside this frame: it renders through a Portal. */}

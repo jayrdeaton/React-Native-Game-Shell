@@ -6,10 +6,11 @@ import { edgeGuardScreenOptions } from '@tastic/edge-guard'
 import { DialogHeaderStyleProvider, LetteringProvider, ScreenFrame } from '@tastic/hud/chrome'
 import { ProfileColorProvider } from '@tastic/profile'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router'
-import { ReactNode, useCallback, useMemo, useRef } from 'react'
+import { type ReactElement, ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import * as RNPaper from 'react-native-paper'
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Persistor } from 'redux-persist'
 
@@ -83,6 +84,44 @@ const TRANSPARENT_CONTENT = { backgroundColor: 'transparent' }
 // empty object without them.
 const noScreenOptions = () => ({})
 
+// Over a Stage every screen fades itself out as another covers it and back in as it's shown again, in step with the
+// stack's own crossfade (react-native-screens' 350 ms). iOS's fade only fades the screen coming in: pushing one, the
+// screen left stayed fully drawn under it and then went in a single frame, and popping, the one shown again was there
+// at once. With a transparent screen over the stage (a loadout over AtlasTastic's map) that read as Home's games under
+// the loadout's menus, then Home gone and the map there in one frame (Jay, 2026-12-19: "switching from the main menu
+// to the puzzle loadout is jarring"). Faded both ways, the stage comes up between them. On the phones the fade starts
+// with the native transition (the stack's transitionStart, from onWillAppear and onWillDisappear): focus and blur come
+// as the navigation state changes, and a pop's animation began 0.3 s later on the simulator, so Home, faded in on
+// focus, was all there by the time it showed. Focus and blur still fade it if no transition comes (STAGE_FADE_WAIT_MS),
+// and on the web, which has no native transition and sends no transitionStart. A screen opening is already shown.
+const STAGE_FADE_MS = 350
+const STAGE_FADE_WAIT_MS = 1500
+type StageScreenEvent = 'focus' | 'blur' | 'transitionStart'
+type StageScreenNavigation = { isFocused: () => boolean; addListener: (event: StageScreenEvent, callback: (event: { data?: { closing?: boolean } }) => void) => () => void }
+function StageFade({ navigation, children }: { navigation: StageScreenNavigation; children: ReactNode }) {
+  const opacity = useSharedValue(navigation.isFocused() ? 1 : 0)
+  useEffect(() => {
+    let wait: ReturnType<typeof setTimeout> | undefined
+    const show = (to: number) => {
+      clearTimeout(wait)
+      opacity.set(withTiming(to, { duration: STAGE_FADE_MS, easing: Easing.inOut(Easing.quad) }))
+    }
+    const unlessTransition = (to: number) => {
+      if (Platform.OS === 'web') return show(to)
+      clearTimeout(wait)
+      wait = setTimeout(() => show(to), STAGE_FADE_WAIT_MS)
+    }
+    const off = [navigation.addListener('transitionStart', (event) => show(event.data?.closing ? 0 : 1)), navigation.addListener('focus', () => unlessTransition(1)), navigation.addListener('blur', () => unlessTransition(0))]
+    return () => {
+      clearTimeout(wait)
+      off.forEach((remove) => remove())
+    }
+  }, [navigation, opacity])
+  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }))
+  return <Animated.View style={[styles.stageScreen, style]}>{children}</Animated.View>
+}
+const stageScreenLayout = ({ navigation, children }: { navigation: StageScreenNavigation; children: ReactElement }) => <StageFade navigation={navigation}>{children}</StageFade>
+
 // Holds the splash until the stack's first screen is on the glass. The other gates open in the very commit
 // that starts mounting the stack, and on a slow phone React Native draws that commit a second or more later:
 // the splash faded to the theme's plain background and the first screen landed on it after 1 to 1.4 s (an LG
@@ -137,6 +176,8 @@ function AppStack() {
   const onFirstLayout = useFirstScreenGate()
   const screenListeners = useResumeShown()
   const { Backdrop } = pack
+  // A Stage (PackDefinition.Stage) is drawn where a Backdrop would be, behind the whole stack; a Backdrop wins.
+  const Stage = Backdrop ? undefined : pack.Stage
   const { dark } = useAutoPaperTheme()
   // Over a backdrop the root stays dark whatever the mode: a backdrop is a dark table (the felt), and a
   // light root window would flash white around it during a push or pop.
@@ -149,7 +190,9 @@ function AppStack() {
   // Over a backdrop every screen is transparent, and Android crossfades: its default push and pop hold
   // the outgoing screen opaque for ~450ms while the new one slides over it, which would show Home
   // straight through a transparent play screen. iOS keeps its own push.
-  const backdropOptions = Backdrop ? { contentStyle: TRANSPARENT_CONTENT, animation: Platform.select({ android: 'fade' as const }) } : undefined
+  // Over a Stage every screen crossfades, iOS too: Home, the stats screen and Profiles are opaque over it, so
+  // iOS's push would show the one being left straight through the transparent loadout sliding over it.
+  const backdropOptions = Backdrop ? { contentStyle: TRANSPARENT_CONTENT, animation: Platform.select({ android: 'fade' as const }) } : Stage ? { contentStyle: TRANSPARENT_CONTENT, animation: 'fade' as const } : undefined
   const { edgeGuard = true } = pack
   const { deferBottomEdgeGestures } = useAppSettings().settings
   const edgeGuardOptions = useMemo(() => edgeGuardScreenOptions(edgeGuard && deferBottomEdgeGestures), [edgeGuard, deferBottomEdgeGestures])
@@ -161,7 +204,7 @@ function AppStack() {
     },
     [pack.games, edgeGuardOptions]
   )
-  const navigationBackground = Backdrop ? TRANSPARENT_CONTENT.backgroundColor : rootBackground.contentStyle.backgroundColor
+  const navigationBackground = Backdrop || Stage ? TRANSPARENT_CONTENT.backgroundColor : rootBackground.contentStyle.backgroundColor
   const navigationTheme = useMemo(() => {
     const base = darkRoot ? DarkTheme : DefaultTheme
     return { ...base, colors: { ...base.colors, background: navigationBackground } }
@@ -169,8 +212,9 @@ function AppStack() {
   return (
     <View style={styles.root} onLayout={onFirstLayout}>
       {Backdrop && <Backdrop />}
+      {Stage && <Stage />}
       <NavigationThemeProvider value={navigationTheme}>
-        <Stack screenListeners={screenListeners} screenOptions={{ ...rootBackground, statusBarStyle, ...REPLACE_AS_BACK, ...backdropOptions, ...packOptions }}>
+        <Stack screenListeners={screenListeners} screenLayout={Stage ? stageScreenLayout : undefined} screenOptions={{ ...rootBackground, statusBarStyle, ...REPLACE_AS_BACK, ...backdropOptions, ...packOptions }}>
           <Stack.Screen name='index' />
           <Stack.Screen name={PLAY_ROUTE} options={playOptions} />
         </Stack>
@@ -331,5 +375,6 @@ export function RootLayout({ pack, store, persistor }: RootLayoutProps) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 }
+  root: { flex: 1 },
+  stageScreen: { flex: 1 }
 })

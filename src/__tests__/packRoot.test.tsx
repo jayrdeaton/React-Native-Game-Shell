@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
-import { type ReactNode, useLayoutEffect } from 'react'
-import { Dimensions, Platform, Text, View } from 'react-native'
+import { type ReactElement, type ReactNode, useLayoutEffect } from 'react'
+import { Dimensions, Platform, StyleSheet, Text, View } from 'react-native'
 import * as RNPaper from 'react-native-paper'
 import { Provider as ReduxProvider } from 'react-redux'
 import type { Persistor } from 'redux-persist'
@@ -25,6 +25,8 @@ let mockDark = false
 const mockStack = jest.fn((_options: StackScreenOptions) => {})
 let mockListeners: (args: { route: { name: string } }) => { transitionEnd: (event: { data: { closing: boolean } }) => void }
 const mockScreen = jest.fn((_props: { name: string; options?: unknown }) => {})
+type MockScreenLayout = (args: { navigation: { isFocused: () => boolean; addListener: (event: 'focus' | 'blur', callback: () => void) => () => void }; children: ReactElement }) => ReactElement
+let mockScreenLayout: MockScreenLayout | undefined
 const mockNavigationTheme = jest.fn((_value: { dark: boolean; colors: { background: string } }) => {})
 const mockRootBackground = jest.fn((dark: boolean) => ({ contentStyle: { backgroundColor: dark ? 'black' : 'white' } }))
 const mockToastProvider = jest.fn((_props: { paper?: unknown }) => {})
@@ -36,9 +38,10 @@ const mockBaseSettings = jest.fn((_props: object) => {})
 
 jest.mock('expo-router', () => {
   const { View: RNView } = require('react-native')
-  const Stack = ({ screenOptions, screenListeners, children }: { screenOptions: StackScreenOptions; screenListeners: typeof mockListeners; children: ReactNode }) => {
+  const Stack = ({ screenOptions, screenListeners, screenLayout, children }: { screenOptions: StackScreenOptions; screenListeners: typeof mockListeners; screenLayout?: MockScreenLayout; children: ReactNode }) => {
     mockStack(screenOptions)
     mockListeners = screenListeners
+    mockScreenLayout = screenLayout
     return <RNView testID='stack'>{children}</RNView>
   }
   Stack.Screen = (props: { name: string; options?: unknown }) => {
@@ -298,6 +301,93 @@ describe("a pack's Backdrop", () => {
     expect(lastScreenOptions().statusBarStyle).toBe('light')
     // iOS keeps its own push (Android crossfades).
     expect(lastScreenOptions().animation).toBeUndefined()
+  })
+})
+
+describe("a pack's Stage", () => {
+  const Stage = () => <View testID='stage' />
+
+  it('is drawn once behind the stack, seen through its two layers, with the root window and status bar on the theme, and every screen crossfading', async () => {
+    await renderRoot({ Stage })
+
+    expect(screen.getAllByTestId('stage')).toHaveLength(1)
+    const ids = screen.toJSON() && JSON.stringify(screen.toJSON())
+    expect(ids!.indexOf('"stage"')).toBeLessThan(ids!.indexOf('"navigation-theme"'))
+    expect(mockNavigationTheme.mock.lastCall![0].colors.background).toBe('transparent')
+    expect(lastScreenOptions().contentStyle).toEqual({ backgroundColor: 'transparent' })
+    expect(mockRootBackground).toHaveBeenLastCalledWith(false)
+    expect(lastScreenOptions().statusBarStyle).toBe('dark')
+    expect(lastScreenOptions().animation).toBe('fade')
+  })
+
+  describe('each screen over it', () => {
+    const listeners: Record<string, (event: { data?: { closing?: boolean } }) => void> = {}
+    const navigation = { isFocused: () => true, addListener: (event: string, callback: (event: { data?: { closing?: boolean } }) => void) => ((listeners[event] = callback), () => delete listeners[event]) }
+    const opacity = () => StyleSheet.flatten(screen.getByTestId('stage-screen-content').parent!.props.style).opacity
+    const fire = async (event: string, closing?: boolean) => {
+      await act(async () => listeners[event](closing === undefined ? {} : { data: { closing } }))
+    }
+    // Rendered again after each event: the mock's animated style is read at render.
+    const layout = () => {
+      const Layout = mockScreenLayout!
+      return <Layout navigation={navigation}>{<View testID='stage-screen-content' />}</Layout>
+    }
+    const platform = Platform.OS
+    beforeEach(() => jest.useFakeTimers())
+    afterEach(() => {
+      jest.useRealTimers()
+      Platform.OS = platform
+    })
+
+    it('fades out as the transition covering it starts and in as the one showing it again starts, not before', async () => {
+      await renderRoot({ Stage })
+      const view = await render(layout())
+      // A screen opening is shown already: the stack's own fade brings it in.
+      expect(opacity()).toBe(1)
+      // Covered: the navigation state has moved on, but the native push hasn't started yet.
+      await fire('blur')
+      await view.rerender(layout())
+      expect(opacity()).toBe(1)
+      await fire('transitionStart', true)
+      await view.rerender(layout())
+      expect(opacity()).toBe(0)
+      // Shown again: nothing till the native pop starts.
+      await fire('focus')
+      await view.rerender(layout())
+      expect(opacity()).toBe(0)
+      await fire('transitionStart', false)
+      await view.rerender(layout())
+      expect(opacity()).toBe(1)
+      // The wait for a transition, called off by the one that came.
+      await act(async () => jest.advanceTimersByTime(2000))
+      await view.rerender(layout())
+      expect(opacity()).toBe(1)
+    })
+
+    it('fades on focus and blur alone when no transition comes, and at once on the web', async () => {
+      await renderRoot({ Stage })
+      const view = await render(layout())
+      await fire('blur')
+      await act(async () => jest.advanceTimersByTime(1400))
+      await view.rerender(layout())
+      expect(opacity()).toBe(1)
+      await act(async () => jest.advanceTimersByTime(200))
+      await view.rerender(layout())
+      expect(opacity()).toBe(0)
+
+      Platform.OS = 'web'
+      await fire('focus')
+      await view.rerender(layout())
+      expect(opacity()).toBe(1)
+    })
+  })
+
+  it('gives way to a Backdrop', async () => {
+    await renderRoot({ Stage, Backdrop: () => <View testID='backdrop' /> })
+    expect(mockScreenLayout).toBeUndefined()
+
+    expect(screen.queryByTestId('stage')).toBeNull()
+    expect(screen.getAllByTestId('backdrop')).toHaveLength(1)
   })
 })
 

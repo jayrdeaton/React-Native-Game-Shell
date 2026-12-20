@@ -17,7 +17,14 @@ const Animated = {
   ScrollView: RN.ScrollView,
   FlatList: RN.FlatList,
   createAnimatedComponent: (Component: unknown) => Component,
-  useSharedValue: <T>(value: T) => ({ value }),
+  // The same object every render, as Reanimated's is, with its get and set.
+  useSharedValue: <T>(initial: T) => {
+    const [shared] = require('react').useState(() => {
+      const box = { value: initial, get: () => box.value, set: (next: T) => (box.value = next) }
+      return box
+    })
+    return shared
+  },
   useAnimatedStyle: (updater?: () => unknown) => (typeof updater === 'function' ? updater() : {}),
   useAnimatedProps: (updater?: () => unknown) => (typeof updater === 'function' ? updater() : {}),
   useAnimatedScrollHandler: (handler: (...args: unknown[]) => unknown) => handler,

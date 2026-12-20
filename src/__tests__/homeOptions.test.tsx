@@ -19,7 +19,7 @@ import type { GameRulesProps, PackDefinition } from '../types'
 let mockWindow = { width: 402, height: 874 }
 let mockInsets = { top: 0, right: 0, bottom: 0, left: 0 }
 const mockGuide = { openFirstTime: jest.fn((_id: string, next: () => void) => next()), openFor: jest.fn(), openPack: jest.fn() }
-const mockSettings = jest.fn((_props: { onShowHowToPlay?: () => void }) => null)
+const mockSettings = jest.fn((_props: { onShowHowToPlay?: () => void; visible?: boolean }) => null)
 const mockPicker = jest.fn()
 const mockIconColors: Record<string, string> = {}
 
@@ -337,5 +337,55 @@ describe("a pack's Backdrop and foreground", () => {
     expect(iconColor('Settings')).toBe('#F5F1E6')
     expect(iconColor('Stats & Achievements')).toBe('#F5F1E6')
     expect(StyleSheet.flatten(lastPicker().triggerStyle)).toEqual(expect.objectContaining({ borderRadius: 999, backgroundColor: expect.any(String) }))
+  })
+
+  it('leave Home opaque over a Stage, unless the pack shows the stage behind it, its buttons plain either way', async () => {
+    await renderHome({ Stage: () => null })
+    expect(rootBackground()).toBe('#FFFFFF')
+
+    await renderHome({ Stage: () => null, stageBehindHome: true })
+    expect(rootBackground()).toBe('transparent')
+    expect(iconColor('Settings')).toBe('#000000')
+    expect(lastPicker().triggerStyle).toBeUndefined()
+  })
+
+  it('leave Home opaque when it asks for a stage behind it with none', async () => {
+    await renderHome({ stageBehindHome: true })
+
+    expect(rootBackground()).toBe('#FFFFFF')
+  })
+})
+
+describe("Home's intro (PackDefinition.useHomeIntro)", () => {
+  // The layer a view sits in that sets its presses, from the view up.
+  const pressLayer = (label: string) => {
+    let layer = screen.getByLabelText(label, { includeHiddenElements: true }).parent
+    while (layer && layer.props.pointerEvents === undefined) layer = layer.parent
+    return layer
+  }
+
+  it('hold its own content back at the intro opacity, from presses and a screen reader, while the intro plays', async () => {
+    const content = { value: 0, get: () => 0, set: () => {} }
+    await renderHome({ useHomeIntro: () => ({ content: content as never, playing: true }) })
+
+    const layer = pressLayer('Settings')
+    expect(layer?.props.pointerEvents).toBe('none')
+    expect(StyleSheet.flatten(layer?.props.style).opacity).toBe(0)
+    expect(screen.queryByLabelText('Settings')).toBeNull()
+    expect(screen.queryByText('Game klondike')).toBeNull()
+    expect(screen.getByText('Game klondike', { includeHiddenElements: true })).toBeTruthy()
+  })
+
+  it('show it all, taking presses, once the intro is over or with none', async () => {
+    const content = { value: 1, get: () => 1, set: () => {} }
+    await renderHome({ useHomeIntro: () => ({ content: content as never, playing: false }) })
+    expect(pressLayer('Settings')?.props.pointerEvents).toBe('box-none')
+    expect(screen.getByText('Game klondike')).toBeTruthy()
+    await act(async () => fireEvent.press(screen.getByLabelText('Settings')))
+    expect(mockSettings.mock.lastCall![0]).toMatchObject({ visible: true })
+
+    await renderHome()
+    expect(pressLayer('Settings')?.props.pointerEvents).toBe('box-none')
+    expect(screen.getByText('Game klondike')).toBeTruthy()
   })
 })

@@ -433,7 +433,7 @@ describe("a game's backdrop", () => {
 
     expect(screen.getByTestId('game-backdrop')).toBeTruthy()
     const props = backdrop.mock.lastCall![0]
-    expect(props).toEqual({ insets: { top: 0, right: 0, bottom: 0, left: 0 }, headerHeight: expect.any(Number), sheetHeight: 0, dark: false, covered: false })
+    expect(props).toEqual({ insets: { top: 0, right: 0, bottom: 0, left: 0 }, headerHeight: expect.any(Number), sheetHeight: 0, dark: false, covered: false, focused: true })
     expect(props.headerHeight).toBeGreaterThan(0)
     // Its wrapper fills the screen and passes every touch through, under the frame with the header and options.
     let wrapper = screen.getByTestId('game-backdrop').parent
@@ -515,6 +515,14 @@ describe("a pack's Backdrop and foreground", () => {
     await renderLoadout({ Backdrop: () => null, foreground: '#F5F1E6' }, 'person')
 
     expect(mockBand).toHaveBeenLastCalledWith('#F5F1E6')
+  })
+  it("leave the loadout transparent over a pack's Stage, with its buttons as they are", async () => {
+    await renderLoadout({ Stage: () => null })
+
+    expect(rootBackground()).toBe('transparent')
+    expect(mockCorner).toHaveBeenLastCalledWith('#000000')
+    expect(lastPanel().triggerStyle).toBeUndefined()
+    expect(mockReady.mock.lastCall![0].surfaceColor).toBeUndefined()
   })
 })
 
