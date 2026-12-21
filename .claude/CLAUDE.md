@@ -107,6 +107,7 @@ step 3's additions.
 | `playerSettings.ts` | `createPlayerSettings`, `seatPlayerKey`: a game's settings and controls, kept per player. |
 | `gameStats.tsx` | `createGameStats`: a game's stats and achievements slice and context. |
 | `cpuColors.ts` | The CPUs' colors in a pack with `partyCpus` (internal), and `colorDistance`. |
+| `seatTheme.ts` | `createSeatTheme`: a `PackDefinition.seatTheme` from the player's color alone. |
 
 **The UI sounds ship with the package.** `components/Providers.tsx` requires `select.wav` and
 `notification.wav` for feedback-press's button sounds. In the apps they were `assets/sounds/` files
@@ -1204,3 +1205,13 @@ Jay, in AtlasTastic: "what it would take for it to be one constant component in 
 Tests: `packRoot.test.tsx` ("a pack's Stage"), `loadoutOptions.test.tsx` (the loadout transparent over one, its buttons as they are; the backdrop's props with `focused`), `tableLoadout.test.tsx`. README: `Stage?` and `focused`. Through yalc in AtlasTastic; not released.
 - **`stageBehindHome`** (2026-12-19, Jay's "Yes, phase 2"): with it Home draws no background over the Stage (`HomeScreen`'s `bg`), so AtlasTastic's globe behind its wordmark is the stage's own map on the web; its buttons stay plain (no pills, which read `pack.Backdrop` alone). Unset, or with no Stage, Home covers it as before. Test: `homeOptions.test.tsx`. README: `stageBehindHome?`.
 - **`useHomeIntro`** (2026-12-19, unreleased; Jay: AtlasTastic's splash should fade into its globe in the middle of the screen and rise to its place behind the wordmark): a hook on the pack (`PackDefinition.useHomeIntro`, `HomeIntro` exported) that Home calls every render (`useIntroHeld` in `HomeScreen.tsx`). While it says an intro is playing, Home's own content (the corner buttons' layer, seat 1's button, the tab bar and the games, in both layouts) is drawn at its `content` opacity, takes no presses and is `aria-hidden`; the hero is the pack's and plays the intro itself. Each is wrapped in `IntroHeld`, the corner buttons in a `box-none` layer over the frame: a plain `View` without an intro, and an `Animated.View` (`IntroFaded`) only with one, so a pack without an intro loads no Reanimated on Home (expo-router's test renderer, `resumeStack.test.tsx`, gives an empty Reanimated where its own mock won't load). Tests: `homeOptions.test.tsx` ("Home's intro"). README: `useHomeIntro?`.
+
+## A theme from the player's color alone: `createSeatTheme` (2026-12-21, released in 0.38.0, needs @rific/auto-paper 0.18.0)
+
+`createSeatTheme({ color, harmony })` (`src/seatTheme.ts`, exported with its `SeatThemeOptions`) is the `seatTheme` AtlasTastic and KeyTastic each carried in `src/theme.ts`, moved here by Jay's rule that shared code belongs in a package. In a pack played by one person nobody in seat 2 owns a color, so auto-paper works out the second and third from seat 1's.
+
+- **Grays are auto-paper's** (Jay, 2026-12-21: "I really thought this was already part of auto-paper...", then "Move it"): a gray player keeps their color and gets the default color's second and third, through `getTriadicPalette`'s `grayFallback`. `isGrayColor` also replaced `cpuColors.ts`'s own threshold (`MIN_CHROMA`, the same 0.08), which keeps a CPU off the gray swatches.
+- **What it doesn't do:** keep the borrowed colors `CPU_COLOR_GAP` clear of the gray (Emerald's third is 0.13 from Brown), or the second and third clear of each other for any color (Violet's and Magenta's are two greens under 0.08 apart). Same as the copies.
+- **Its type takes the colors alone**, not `seatTheme`'s `dark` too: both games' tests call theirs with one argument.
+
+Tests: `createSeatTheme.test.ts`. README: the `seatTheme?` row and Hooks and helpers. The games still carry their copies until each takes 0.38.0 (and auto-paper 0.18.0 with it).

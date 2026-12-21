@@ -621,7 +621,8 @@ export interface PackDefinition {
   edgeGuardDefault?: boolean
   // The theme seat 1's color makes (a muted seed with a harmony), applied whenever the seats' colors or
   // dark mode change and as a fresh install's theme, in place of a triad of the raw seat colors. With it,
-  // each seat's color is read from the seat colors rather than from the theme.
+  // each seat's color is read from the seat colors rather than from the theme. createSeatTheme makes the
+  // usual one, for a pack played by one person.
   seatTheme?: (colors: Record<Seat, string>, dark: boolean) => Pick<ThemeSettings, 'color' | 'harmony'>
   // How every profile color is drawn (the seat buttons' chips on Home and in the loadouts, their
   // swatches, a loadout's Ready button, each ProfileChip): mounted as @tastic/profile's

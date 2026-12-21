@@ -138,7 +138,7 @@ package ecosystem, on [`@tastic/hud`](https://github.com/jayrdeaton/react-native
   version of its How to Play a player has seen), `onProfileRemoved` (forget a deleted profile),
   `usePack` and `usePackGame`, `useActiveRound`, `useProfiles`, `useSeatColors`, `useOpponent`,
   `useAppSettings`, `useGameGuide`, `useGuideCovering`, `useAtComputer`, `roundModeFor`, `humanSeatsFor`, `seatTwoFor`, `seatTwoChoices`,
-  `useParty`, `useSeating`, `useRoomForParty`, `usePartySeatColors`, `partySeatsFor`, `colorDistance`,
+  `useParty`, `useSeating`, `useRoomForParty`, `usePartySeatColors`, `partySeatsFor`, `colorDistance`, `createSeatTheme`,
   `MatchChips`, `SettingsDialog`, `safeBack`, `useBackBlock` (Android's and the browser's back
   mid-match open Quit Match?), `Staged` (a long page a few parts at a time) and `imageGameIcon` (see [Hooks and helpers](#hooks-and-helpers)).
 
@@ -236,7 +236,7 @@ PuckTastic and DuelTastic draw what they always did:
 | `Toaster?` | The pack's own toaster, drawn in a frame over the whole app (inside the safe area) in place of the shell's (see [Toasts at the top](#toasts-at-the-top)). The toast provider is given no Paper, so nothing portals it out of the frame: hand `@rific/toaster`'s `Toaster` a `theme`, an `Icon` and `levelIcons`, or its toasts have none. `toastStackFrame` with `useToastHeaderBottom()` lays its stack where the shell's own sit. |
 | `edgeGuard?` | `false` leaves Edge Guard out of Settings (no edge controls, no Edge Guard plugin), and out of the play screens' options on Android. |
 | `edgeGuardDefault?` | `true` starts Edge Guard on in a fresh install, for a pack whose games are played right at the screen's edges, where one stray edge swipe leaves a match. Off when absent, and ignored with `edgeGuard: false`. The player can still turn it off in Settings, and a saved setting stays as it was. |
-| `seatTheme?` | `(colors, dark) => ({ color, harmony })`: the theme the seats' colors make (a muted seed from seat 1's color), applied whenever they or dark mode change and as a fresh install's theme, in place of a triad of the raw colors. With it, `useSeatColors` reads each seat's color from where it's remembered (`seatColors`) rather than from the theme. |
+| `seatTheme?` | `(colors, dark) => ({ color, harmony })`: the theme the seats' colors make (a muted seed from seat 1's color), applied whenever they or dark mode change and as a fresh install's theme, in place of a triad of the raw colors. With it, `useSeatColors` reads each seat's color from where it's remembered (`seatColors`) rather than from the theme. `createSeatTheme` makes the usual one for a pack played by one person (see [Hooks and helpers](#hooks-and-helpers)). |
 | `previewColor?` | `(hex, dark) => string`: how every profile color is drawn (the seat buttons and their swatches on Home and in the loadouts, a loadout's Ready button and seat controls, each `ProfileChip`), mounted as `@tastic/profile`'s `ProfileColorProvider`. Saved colors stay as picked. |
 | `guide?` | The pack's own How to Play (`PackGuide`: `version`, `selectVersionSeen`, `markSeen`, `getSteps({ touch })`), for cards that teach every game with none of its own at once: shown over the board the first time any of those games is started (0.23.0; on Home's first launch before), and replayed from Home's Settings. Each of those games' play screens holds while `useGuideCovering()` is true (see [How to Play](#how-to-play)). Its seen version is a key of the pack's own. |
 | `HowToPlay?` | The dialog every set of How to Play cards is drawn in (hud's `HowToPlayDialogProps`), in place of hud's `HowToPlayDialog`: a pack's own around it, such as a theme that keeps its titles readable (0.23.0). |
@@ -432,6 +432,21 @@ actions and defaults are exported for a pack's own code and its tests.
   `handleColorChange(seat, color)` changes theirs; seats 1's and 2's are `useSeatColors`' to change.
 - `colorDistance(a, b)`: how far apart two colors look, from 0 (the same) to about 1 (black and white),
   in OKLab; `Infinity` for a color it can't read. Under about 0.15 two riders look alike on a board.
+- `createSeatTheme({ color, harmony })` (`SeatThemeOptions`): a `seatTheme` from the player's color alone, for a
+  pack played by one person, where nobody in seat 2 owns a color. auto-paper works out the second and third
+  colors from seat 1's by `harmony` (its `ColorHarmony`). A gray (Brown, Taupe, Blue Grey: auto-paper's
+  `isGrayColor`) has no hue to work from, so a gray player keeps their own color and gets the second and third
+  of `color`, the pack's own seat 1 color.
+
+  ```ts
+  const SEAT_ONE_COLOR = '#4caf50'
+
+  export const pack: PackDefinition = {
+    // ...
+    seatColors: { 1: SEAT_ONE_COLOR, 2: '#2196f3' },
+    seatTheme: createSeatTheme({ color: SEAT_ONE_COLOR, harmony: 'split-complementary' })
+  }
+  ```
 - `toastStackFrame(width, insets, headerBottom?)`, `HEADER_BOTTOM`, `TOAST_GAP`, `TOAST_SIDE_MARGIN`,
   `TOAST_MAX_WIDTH`: where every toast sits at the top of the window, below the header (see
   [Toasts at the top](#toasts-at-the-top)), for a pack's own `Toaster`.
@@ -669,7 +684,7 @@ what the shell started using (noted in the table).
 | `react-native-gesture-handler`, `react-native-reanimated`, `react-native-safe-area-context` | >=3.3.0, >=4.7.1, >=5.11.0 | the gesture root, auto-paper's dialogs and the loadout's fades, insets (with room for iPadOS's window controls) |
 | `react-native-paper` | >=5.15.3 | text, icons, the toaster and feedback-press |
 | `@reduxjs/toolkit`, `redux`, `react-redux`, `redux-persist`, `@react-native-async-storage/async-storage` | >=2.13.0, >=5.0.1, >=9.3.0, >=6.0.0, >=2.2.0 | the store and where it's saved |
-| `@rific/auto-paper` | >=0.14.0 | the theme |
+| `@rific/auto-paper` | >=0.18.0 | the theme (0.18.0's `isGrayColor` and `getTriadicPalette`'s third argument) |
 | `@rific/core` | >=0.5.0 | settings slices, Keep Awake, `safeBack` |
 | `@rific/feedback-press` | >=0.15.0 | haptic and sound settings, the UI sounds |
 | `@rific/toaster` | >=0.10.1 | toasts |

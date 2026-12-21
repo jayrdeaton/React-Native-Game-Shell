@@ -1,4 +1,4 @@
-import { defaultColors, getOklch } from '@rific/auto-paper'
+import { defaultColors, getOklch, isGrayColor } from '@rific/auto-paper'
 
 import { DEFAULT_PARTY_SEAT_COLORS } from './redux/seatColorsSlice'
 import type { PackDefinition, PackGameDefinition } from './types'
@@ -21,8 +21,6 @@ export function colorDistance(a: string, b: string): number {
 export const CPU_COLOR_GAP = 0.15
 // The seats a CPU can sit in end at 4 (CpuSeat).
 const MOST_CPU_SEATS = 4
-// A swatch grayer than this (Brown, Taupe, Blue Grey) is never a CPU's: the boards' walls are gray.
-const MIN_CHROMA = 0.08
 
 // The colors of the CPUs after these people, in seat order (a CPU only ever sits up to seat 4). `defaults` is every seat's own. A CPU
 // keeps its seat's, so the red one is the same CPU from round to round, unless that's too near a person's: then
@@ -46,11 +44,12 @@ export function cpuSeatColors(people: readonly string[], defaults: readonly stri
   })
 }
 
+// Never a gray swatch (Brown, Taupe, Blue Grey): the boards' walls are gray.
 function furthestSwatch(from: readonly string[]): string {
   const clearance = (color: string) => Math.min(...from.map((other) => colorDistance(color, other)))
   return defaultColors
     .map(({ value }) => value)
-    .filter((value) => (getOklch(value)?.c ?? 0) >= MIN_CHROMA)
+    .filter((value) => !isGrayColor(value))
     .reduce((best, value) => (clearance(value) > clearance(best) ? value : best))
 }
 
