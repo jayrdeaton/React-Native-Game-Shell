@@ -23,7 +23,7 @@ interface Props {
 }
 
 export function Theme({ children }: Props) {
-  const { fontFamily } = usePack()
+  const { fontFamily, paletteTone } = usePack()
   // redux/store.ts's own `theme` slice (createThemeReducer, seeded with this app's real default
   // P1/P2 colors - see constants/game.ts) replaces this component's old per-field AsyncStorage
   // load/save entirely. PersistGate (mounted in Providers.tsx, an ancestor of this component -
@@ -70,9 +70,9 @@ export function Theme({ children }: Props) {
   // reanimated is what makes Dialog's own animatedStyle prop do anything (Metro won't pick up a
   // require()-in-try/catch from this package's ESM build, so the module is handed in); nothing else in
   // auto-paper reads it. fontFamily is the pack's (PackDefinition.fontFamily): set, it goes on every
-  // Paper typography variant; unset, Paper keeps its own.
+  // Paper typography variant; unset, Paper keeps its own. paletteTone is the pack's too (PackDefinition.paletteTone).
   return (
-    <AutoPaperProvider {...bridgeProps} expoBlur={ExpoBlur} maskedView={MaskedView} statusBar={false} reanimated={Reanimated} fontFamily={fontFamily}>
+    <AutoPaperProvider {...bridgeProps} expoBlur={ExpoBlur} maskedView={MaskedView} statusBar={false} reanimated={Reanimated} fontFamily={fontFamily} paletteTone={paletteTone}>
       {children}
     </AutoPaperProvider>
   )

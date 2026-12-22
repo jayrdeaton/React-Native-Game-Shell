@@ -1,6 +1,8 @@
-import { BlurView, useBlur } from '@rific/auto-paper'
+import { BlurView, useAutoPaperTheme, useBlur } from '@rific/auto-paper'
 import { useCallback, useState } from 'react'
 import { type LayoutChangeEvent, StyleSheet } from 'react-native'
+
+import { useStageDark } from '../hooks/useStageDark'
 
 // How far above its first row the sheet starts, and how round its top corners are.
 export const SHEET_GAP = 12
@@ -11,6 +13,9 @@ const SHEET_RADIUS = 24
 // average color, so a pale map read as a flat grey however thin the wash. This one leaves its shapes and colors.
 const SHEET_BLUR = 30
 const SHEET_SURFACE = 0.15
+// In light mode over a dark stage (PackDefinition.stageDark) the wash is all but solid: thin, the dark behind showed
+// through and the sheet's dark text couldn't be read.
+const SHEET_SURFACE_OVER_DARK = 0.9
 
 // Where a loadout's sheet starts in its column and how much of the screen it covers. The column (the list over the
 // footer) runs to the bottom of the screen, and the options rest at the bottom of the list over a game's backdrop, so
@@ -31,8 +36,10 @@ export function useLoadoutSheet(on: boolean) {
 // unavailable (Android without a blur target). Every touch passes through it to the list and footer over it.
 export function LoadoutSheet({ top }: { top: number | undefined }) {
   const blur = useBlur()
+  const { dark } = useAutoPaperTheme()
+  const overDark = useStageDark() && !dark
   if (top === undefined) return null
-  return <BlurView testID='loadout-sheet' blur={blur} intensity={SHEET_BLUR} surfaceOpacity={SHEET_SURFACE} pointerEvents='none' style={[styles.sheet, { top }]} />
+  return <BlurView testID='loadout-sheet' blur={blur} intensity={SHEET_BLUR} surfaceOpacity={overDark ? SHEET_SURFACE_OVER_DARK : SHEET_SURFACE} pointerEvents='none' style={[styles.sheet, { top }]} />
 }
 
 const styles = StyleSheet.create({

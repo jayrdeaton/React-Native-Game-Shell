@@ -320,6 +320,26 @@ describe("a pack's Stage", () => {
     expect(lastScreenOptions().animation).toBe('fade')
   })
 
+  // AtlasTastic's globe in space (2026-12-21): dark in light mode too, so the status bar's text is light on the screens
+  // that show it, and the theme's on the ones that cover it (the stats screen, Profiles).
+  it("has light status bar text on the loadouts, and on Home where it shows, when it's dark whatever the theme", async () => {
+    const optionsOf = (name: string) => mockScreen.mock.calls.map(([props]) => props).findLast((props) => props.name === name)?.options
+    await renderRoot({ Stage, stageBehindHome: true, stageDark: true })
+    expect(optionsOf('index')).toEqual({ statusBarStyle: 'light' })
+    expect(optionsOf('loadout/[game]')).toEqual({ statusBarStyle: 'light' })
+    expect(lastScreenOptions().statusBarStyle).toBe('dark')
+
+    mockScreen.mockClear()
+    await renderRoot({ Stage, stageDark: true })
+    expect(optionsOf('index')).toBeUndefined()
+    expect(optionsOf('loadout/[game]')).toEqual({ statusBarStyle: 'light' })
+
+    mockScreen.mockClear()
+    await renderRoot({ Stage, stageBehindHome: true })
+    expect(optionsOf('index')).toBeUndefined()
+    expect(optionsOf('loadout/[game]')).toBeUndefined()
+  })
+
   describe('each screen over it', () => {
     const listeners: Record<string, (event: { data?: { closing?: boolean } }) => void> = {}
     const navigation = { isFocused: () => true, addListener: (event: string, callback: (event: { data?: { closing?: boolean } }) => void) => ((listeners[event] = callback), () => delete listeners[event]) }

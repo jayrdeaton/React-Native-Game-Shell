@@ -6,6 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useAtComputer } from '../hooks/useAtComputer'
+import { useStageDark } from '../hooks/useStageDark'
 
 // How long the chips take to fade out when play starts, and back in when it stops.
 export const MATCH_CHIPS_FADE_MS = 150
@@ -48,7 +49,9 @@ export function MatchChips({ playing, faceToFace, centerLineY, onBack, onSetting
   const fadeStyle = useAnimatedStyle(() => ({ opacity: opacity.value }))
 
   const iconColor = dark ? '#FFFFFF' : '#000000'
-  const containerColor = dark ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.55)'
+  // Over a dark stage in light mode (PackDefinition.stageDark) all but solid, or the black icon sits on gray.
+  const stageDark = useStageDark()
+  const containerColor = dark ? 'rgba(0,0,0,0.55)' : stageDark ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.55)'
   const between = faceToFace && !atComputer
   const top = between ? (centerLineY ?? height / 2) - CHIP_SIZE / 2 : EDGE_PAD + insets.top
   const backSlot = { top, left: EDGE_PAD + insets.left }

@@ -16,6 +16,7 @@ import { useLastActiveGame } from '../hooks/useLastActiveGame'
 import { useOpponent } from '../hooks/useOpponent'
 import { useProfiles } from '../hooks/useProfiles'
 import { useSeatColors } from '../hooks/useSeatColors'
+import { useStageDark } from '../hooks/useStageDark'
 import { usePack } from '../PackContext'
 import { loadoutHref, playHref, profilesHref, STATS_HREF } from '../routes'
 import type { HomeIntro, PackGameDefinition } from '../types'
@@ -188,7 +189,8 @@ function HomeMenu() {
   // Over the pack's Backdrop Home draws nothing of its own behind the menu, nor over a Stage it shows
   // (PackDefinition.stageBehindHome).
   const bg = pack.Backdrop || (pack.Stage && pack.stageBehindHome) ? 'transparent' : dark ? '#000000' : '#FFFFFF'
-  const fg = pack.foreground ?? (dark ? '#FFFFFF' : '#000000')
+  const stageDark = useStageDark() && !!pack.stageBehindHome
+  const fg = pack.foreground ?? (dark || stageDark ? '#FFFFFF' : '#000000')
   // Seat 1's color as the pack draws profile colors (PackDefinition.previewColor), and the button on
   // the theme's surface over a backdrop, so neither washes out on it.
   const { previewColor } = pack

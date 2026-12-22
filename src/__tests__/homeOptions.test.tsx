@@ -349,6 +349,16 @@ describe("a pack's Backdrop and foreground", () => {
     expect(lastPicker().triggerStyle).toBeUndefined()
   })
 
+  it('draw Home in white over a stage that is dark in light mode, and only where the stage shows', async () => {
+    await renderHome({ Stage: () => null, stageBehindHome: true, stageDark: true })
+    expect(iconColor('Settings')).toBe('#FFFFFF')
+    expect(iconColor('Stats & Achievements')).toBe('#FFFFFF')
+
+    await renderHome({ Stage: () => null, stageDark: true })
+    expect(rootBackground()).toBe('#FFFFFF')
+    expect(iconColor('Settings')).toBe('#000000')
+  })
+
   it('leave Home opaque when it asks for a stage behind it with none', async () => {
     await renderHome({ stageBehindHome: true })
 

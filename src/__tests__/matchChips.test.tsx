@@ -2,16 +2,19 @@ import { fireEvent, render, screen } from '@testing-library/react-native'
 import { Platform, StyleSheet } from 'react-native'
 
 import { MatchChips } from '../components/MatchChips'
+import { PackProvider } from '../PackContext'
+import type { PackDefinition } from '../types'
 
 const mockWindow = { width: 400, height: 800 }
 let mockTouchPrimary = true
 jest.mock('@tastic/core', () => ({ ...jest.requireActual('@tastic/core'), useIsTouchPrimaryDevice: () => mockTouchPrimary }))
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ ...mockWindow, scale: 1, fontScale: 1 }) }))
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 40, right: 2, bottom: 30, left: 4 }) }))
-jest.mock('@rific/auto-paper', () => ({ useAutoPaperTheme: () => ({ dark: true }) }))
+let mockDark = true
+jest.mock('@rific/auto-paper', () => ({ useAutoPaperTheme: () => ({ dark: mockDark }) }))
 jest.mock('@rific/feedback-press', () => {
   const { Pressable: MockPressable } = jest.requireActual('react-native')
-  return { IconButton: ({ onPress, accessibilityLabel }: { onPress: () => void; accessibilityLabel: string }) => <MockPressable onPress={onPress} accessibilityLabel={accessibilityLabel} /> }
+  return { IconButton: ({ onPress, accessibilityLabel, containerColor }: { onPress: () => void; accessibilityLabel: string; containerColor: string }) => <MockPressable onPress={onPress} accessibilityLabel={accessibilityLabel} style={{ backgroundColor: containerColor }} /> }
 })
 
 const noop = () => {}
@@ -24,11 +27,30 @@ function setPlatform(os: 'ios' | 'web') {
 beforeEach(() => {
   setPlatform('ios')
   mockTouchPrimary = true
+  mockDark = true
   mockWindow.width = 400
   mockWindow.height = 800
 })
 
 describe('MatchChips', () => {
+  // Half see-through, a white chip over black space is gray under its black icon (AtlasTastic, 2026-12-21).
+  it('is all but solid in light mode over a stage dark whatever the theme', async () => {
+    const back = () => StyleSheet.flatten(screen.getByLabelText('Back').props.style).backgroundColor
+    const chips = <MatchChips playing={false} faceToFace={false} onBack={noop} onSettings={noop} />
+    const over = (pack: Partial<PackDefinition>) => <PackProvider pack={pack as PackDefinition}>{chips}</PackProvider>
+    mockDark = false
+    const view = await render(chips)
+    expect(back()).toBe('rgba(255,255,255,0.55)')
+    await view.rerender(over({ Stage: () => null, stageDark: true }))
+    expect(back()).toBe('rgba(255,255,255,0.9)')
+    // With nothing dark behind them, or in dark mode, as ever.
+    await view.rerender(over({ stageDark: true }))
+    expect(back()).toBe('rgba(255,255,255,0.55)')
+    mockDark = true
+    await view.rerender(over({ Stage: () => null, stageDark: true }))
+    expect(back()).toBe('rgba(0,0,0,0.55)')
+  })
+
   it('sits in the window top corners with one human', async () => {
     await render(<MatchChips playing={false} faceToFace={false} onBack={noop} onSettings={noop} />)
     expect(slot('match-chips-back')).toMatchObject({ top: 48, left: 12 })

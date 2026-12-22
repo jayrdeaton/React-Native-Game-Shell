@@ -10,6 +10,9 @@ export function PackProvider({ pack, children }: { pack: PackDefinition; childre
   return <PackContext.Provider value={pack}>{children}</PackContext.Provider>
 }
 
+// The pack where there is one: null in a component drawn on its own, outside the shell's root (a game's tests).
+export const useOptionalPack = (): PackDefinition | null => useContext(PackContext)
+
 export function usePack(): PackDefinition {
   const pack = useContext(PackContext)
   if (!pack) throw new Error('usePack must be used within a PackProvider')

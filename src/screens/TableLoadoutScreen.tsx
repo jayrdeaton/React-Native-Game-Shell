@@ -20,6 +20,7 @@ import { isTableSeatMenuOpen, TableSeats } from '../components/TableSeats'
 import { useProfiles } from '../hooks/useProfiles'
 import { useSeatColors } from '../hooks/useSeatColors'
 import { useSeating } from '../hooks/useSeating'
+import { useStageDark } from '../hooks/useStageDark'
 import { useTable } from '../hooks/useTable'
 import { safeBack } from '../navigation'
 import { usePack } from '../PackContext'
@@ -99,7 +100,9 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
 
   // Over a Stage too, which the loadout shows (PackDefinition.Stage).
   const bg = pack.Backdrop || pack.Stage ? 'transparent' : dark ? '#000000' : '#FFFFFF'
-  const fg = pack.foreground ?? (dark ? '#FFFFFF' : '#000000')
+  // White over a dark Stage in light mode too; the options keep the theme's, on their sheet.
+  const stageDark = useStageDark()
+  const fg = pack.foreground ?? (dark || stageDark ? '#FFFFFF' : '#000000')
   const fgMuted = (pack.foreground && halfOf(pack.foreground)) ?? (dark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)')
   const { previewColor } = pack
   const seatPreview = useMemo(() => (previewColor ? (hex: string) => previewColor(hex, dark) : undefined), [previewColor, dark])

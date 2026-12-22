@@ -28,6 +28,7 @@ import { usePartySeatColors } from '../hooks/usePartySeatColors'
 import { useProfiles } from '../hooks/useProfiles'
 import { useSeatColors } from '../hooks/useSeatColors'
 import { useSeating } from '../hooks/useSeating'
+import { useStageDark } from '../hooks/useStageDark'
 import { safeBack } from '../navigation'
 import { usePack } from '../PackContext'
 import { liveplayActions } from '../redux/liveplaySlice'
@@ -224,7 +225,9 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   // foreground, as Home does.
   // Over a Stage too, which the loadout shows (PackDefinition.Stage).
   const bg = pack.Backdrop || pack.Stage ? 'transparent' : dark ? '#000000' : '#FFFFFF'
-  const fg = pack.foreground ?? (dark ? '#FFFFFF' : '#000000')
+  // White over a dark Stage in light mode too; the options keep the theme's, on their sheet.
+  const stageDark = useStageDark()
+  const fg = pack.foreground ?? (dark || stageDark ? '#FFFFFF' : '#000000')
   const fgMuted = (pack.foreground && halfOf(pack.foreground)) ?? (dark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)')
   // Each seat's color as the pack draws profile colors (PackDefinition.previewColor), and the seat
   // buttons on the theme's surface over a backdrop, as Home's seat 1 button is. The saved colors stay

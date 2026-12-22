@@ -1,4 +1,4 @@
-import type { ThemeAppearance, ThemeSettings } from '@rific/auto-paper'
+import type { PaletteTone, ThemeAppearance, ThemeSettings } from '@rific/auto-paper'
 import type { PopoverHost } from '@tastic/hud/chrome'
 import type { GuideStep, HowToPlayDialogProps } from '@tastic/hud/guide'
 import type { MenuOption } from '@tastic/hud/lobby'
@@ -550,6 +550,11 @@ export interface PackDefinition {
   fonts?: Record<string, FontSource>
   // The typeface every Paper text variant is set in (auto-paper's Provider). Unset is Paper's own.
   fontFamily?: string
+  // How the theme draws each of its three colors (auto-paper's Provider `paletteTone`, a module-level function): How
+  // Big's and AtlasTastic's darken a pale color in light mode so it reads as text and icons on the surface (an orange
+  // player's buttons). Unset, the colors are drawn as picked. A pack that draws a player's color on a map of its own
+  // reads it untoned there.
+  paletteTone?: PaletteTone
   // The lettering of the pack's titles alone (a title font, AlphaTastic's), laid over each title's own
   // type: Home's game cards, the stats screen's title and game headings, and every hud dialog's title
   // (through hud's DialogHeaderStyleProvider, in the standard tone). Unset, titles keep their type.
@@ -593,6 +598,12 @@ export interface PackDefinition {
   // Home draws no background of its own over the Stage, so the stage shows through it (AtlasTastic's globe behind its
   // wordmark, on the web), its corner buttons and hero as they are. Without it Home covers the stage. Only with a Stage.
   stageBehindHome?: boolean
+  // The Stage is dark whatever the theme (AtlasTastic's globe in space, the same in light mode): Home (with
+  // stageBehindHome) and every loadout then draw what's straight on it (the hero's `color`, the corner buttons, the
+  // header, the status bar) in white, and in light mode a loadout's sheet and a match's chips are all but solid, so the
+  // dark behind them doesn't show through under their dark text. The stats screen and Profiles, which cover it, follow
+  // the theme. `foreground` wins over the white. Only with a Stage.
+  stageDark?: boolean
   // An intro the pack's hero plays as the app opens (AtlasTastic's splash globe rising to its wordmark): while it plays,
   // Home holds its own content back (the games, the corner buttons, seat 1's button) at `content`'s opacity, taking no
   // presses until `playing` is false. Home calls it on every render, as a hook. Unset, or undefined, is no intro.

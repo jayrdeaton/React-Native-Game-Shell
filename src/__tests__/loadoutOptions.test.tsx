@@ -466,6 +466,16 @@ describe("a game's backdrop", () => {
     expect(screen.getByTestId('loadout-sheet').props.pointerEvents).toBe('none')
     expect(backdrop.mock.lastCall![0].sheetHeight).toBe(312)
   })
+
+  // AtlasTastic's globe in space (2026-12-21), black in light mode too.
+  it.each([
+    ['in the theme over a Stage', {}, '#000000'],
+    ['in white over a Stage dark whatever the theme', { stageDark: true }, '#FFFFFF']
+  ])('draws the header %s', async (_name, pack, color) => {
+    const game = standInGame('map', { seatTwo: undefined, useLoadout: () => ({ ...recordingLoadout, backdrop: () => <View testID='game-backdrop' /> }) }) as LoadoutGame
+    await renderLoadout({ Stage: () => null, ...pack }, 'cpu', game)
+    expect(StyleSheet.flatten(screen.getByRole('header').props.style).color).toBe(color)
+  })
 })
 
 describe("a pack's Backdrop and foreground", () => {

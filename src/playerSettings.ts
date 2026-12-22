@@ -30,7 +30,7 @@ interface PlayerSettingsOptions<S extends WithControls<C>, C> {
   // if both seats would get the same one, seat 2 takes the first one seat 1 isn't using (shown and
   // played, never saved). Leave out where both can use the same (Box Hockey's shot styles).
   distinctControls?: readonly C[]
-  // The match settings the device's rather than seat 1's player's (unreleased): one setup, last used, whoever is
+  // The match settings the device's rather than seat 1's player's (0.36.0+): one setup, last used, whoever is
   // picked, so picking a profile only changes whose records the game is played for, never the options already set
   // (AtlasTastic; Jay, 2026-12-18: changing the profile at the bottom "changes all the options which is a bad
   // design"). Controls stay each player's.

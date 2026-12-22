@@ -19,8 +19,9 @@ jest.mock('@rific/auto-paper', () => ({
 }))
 jest.mock('react-redux', () => ({ shallowEqual: () => true, useDispatch: () => () => {}, useSelector: () => ({}) }))
 jest.mock('../splashGate', () => ({ markSplashReady: () => {}, useSplashReady: () => {} }))
-// No pack needed: Theme only reads its fontFamily, which a pack may leave unset.
-jest.mock('../PackContext', () => ({ usePack: () => ({}) }))
+// No pack needed: Theme only reads its fontFamily and paletteTone, which a pack may leave unset.
+let mockPack: object = {}
+jest.mock('../PackContext', () => ({ usePack: () => mockPack }))
 jest.mock('expo-blur', () => ({ BlurView: () => null }))
 
 const SRC = join(__dirname, '..')
@@ -41,6 +42,17 @@ describe('the status bar', () => {
       return /from ['"]expo-status-bar['"]/.test(source) || /import\s*\{[^}]*\bStatusBar\b[^}]*\}\s*from ['"]react-native['"]/.test(source)
     })
     expect(offenders.map((file) => relative(SRC, file))).toEqual([])
+  })
+
+  // How Big's and AtlasTastic's: an orange player's color darkened in light mode so it reads as text.
+  it("hands auto-paper the pack's palette tone, and none without one", async () => {
+    const tone = (color: string) => color
+    mockPack = { paletteTone: tone }
+    await render(<Theme>{null}</Theme>)
+    expect(mockAutoPaperProvider).toHaveBeenLastCalledWith(expect.objectContaining({ paletteTone: tone }))
+    mockPack = {}
+    await render(<Theme>{null}</Theme>)
+    expect(mockAutoPaperProvider).toHaveBeenLastCalledWith(expect.objectContaining({ paletteTone: undefined }))
   })
 
   it("turns auto-paper's own StatusBar off", async () => {
