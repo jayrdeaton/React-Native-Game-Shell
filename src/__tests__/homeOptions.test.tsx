@@ -367,17 +367,32 @@ describe("a pack's Backdrop and foreground", () => {
   })
 })
 
-describe("Home's intro (PackDefinition.useHomeIntro)", () => {
+describe("Home's own content while the app opening plays (HomeIntroProvider)", () => {
   // The layer a view sits in that sets its presses, from the view up.
   const pressLayer = (label: string) => {
     let layer = screen.getByLabelText(label, { includeHiddenElements: true }).parent
     while (layer && layer.props.pointerEvents === undefined) layer = layer.parent
     return layer
   }
+  // Home in a pack whose Provider mounts the opening. Reanimated's mock animates nothing, so its hero holds it at the
+  // start, neither played nor skipped, until `skip`.
+  let skip = () => {}
+  const renderOpening = () => {
+    const HeroTitle = () => {
+      skip = useHomeIntro().skip
+      return null
+    }
+    const pack = standInPack([klondike, spider, pong], { HeroTitle })
+    return render(
+      <HomeIntroProvider>
+        <HomeScreen />
+      </HomeIntroProvider>,
+      { wrapper: shellWrapper(pack, standInStore(pack)) }
+    )
+  }
 
-  it('hold its own content back at the intro opacity, from presses and a screen reader, while the intro plays', async () => {
-    const content = { value: 0, get: () => 0, set: () => {} }
-    await renderHome({ useHomeIntro: () => ({ content: content as never, playing: true }) })
+  it("is held back at the opening's opacity, from presses and a screen reader", async () => {
+    await renderOpening()
 
     const layer = pressLayer('Settings')
     expect(layer?.props.pointerEvents).toBe('none')
@@ -387,35 +402,18 @@ describe("Home's intro (PackDefinition.useHomeIntro)", () => {
     expect(screen.getByText('Game klondike', { includeHiddenElements: true })).toBeTruthy()
   })
 
-  it('show it all, taking presses, once the intro is over or with none', async () => {
-    const content = { value: 1, get: () => 1, set: () => {} }
-    await renderHome({ useHomeIntro: () => ({ content: content as never, playing: false }) })
+  it('shows, taking presses, once the opening is over', async () => {
+    await renderOpening()
+    await act(async () => skip())
+
     expect(pressLayer('Settings')?.props.pointerEvents).toBe('box-none')
     expect(screen.getByText('Game klondike')).toBeTruthy()
     await act(async () => fireEvent.press(screen.getByLabelText('Settings')))
     expect(mockSettings.mock.lastCall![0]).toMatchObject({ visible: true })
-
-    await renderHome()
-    expect(pressLayer('Settings')?.props.pointerEvents).toBe('box-none')
-    expect(screen.getByText('Game klondike')).toBeTruthy()
   })
-  it("read the shell's own opening when the pack mounts it, with no useHomeIntro", async () => {
-    let skip = () => {}
-    const HeroTitle = () => {
-      skip = useHomeIntro().skip
-      return null
-    }
-    const pack = standInPack([klondike, spider, pong], { HeroTitle })
-    await render(
-      <HomeIntroProvider>
-        <HomeScreen />
-      </HomeIntroProvider>,
-      { wrapper: shellWrapper(pack, standInStore(pack)) }
-    )
-    expect(pressLayer('Settings')?.props.pointerEvents).toBe('none')
-    expect(screen.queryByText('Game klondike')).toBeNull()
 
-    await act(async () => skip())
+  it('shows from the start in a pack with no opening', async () => {
+    await renderHome()
     expect(pressLayer('Settings')?.props.pointerEvents).toBe('box-none')
     expect(screen.getByText('Game klondike')).toBeTruthy()
   })

@@ -11,7 +11,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { useGameGuide } from '../components/GuideHost'
 import { SEGMENT_RADIUS, SEGMENT_THEME } from '../components/segmentTheme'
 import { SettingsDialog } from '../components/SettingsDialog'
-import { useProvidedHomeIntro } from '../homeIntro'
+import { type HomeIntroState, useProvidedHomeIntro } from '../homeIntro'
 import { useFrozenWhileHidden } from '../hooks/useFrozenWhileHidden'
 import { useLastActiveGame } from '../hooks/useLastActiveGame'
 import { useOpponent } from '../hooks/useOpponent'
@@ -21,7 +21,7 @@ import { useStageDark } from '../hooks/useStageDark'
 import { useTapNotDrag } from '../hooks/useTapNotDrag'
 import { usePack } from '../PackContext'
 import { loadoutHref, playHref, profilesHref, STATS_HREF } from '../routes'
-import type { HomeIntro, PackGameDefinition } from '../types'
+import type { PackGameDefinition } from '../types'
 import { computeHomeScale, HOME_CONTENT_BOTTOM, HOME_CONTENT_GAP, HOME_CONTENT_TOP, HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_LIST_GAP, HOME_LIST_WIDTH, HOME_TILE_PADDING, HOME_TOP_BAND, HOME_WIDE_GRID_PADDING, HOME_WIDE_PANE_GAP, PREVIEW_ASPECT, ROW_PREVIEW_WIDTH, useHomeLayout } from './homeLayout'
 
 // Home: who's playing (seat 1, the same seat 1 every loadout starts with), then every game in the
@@ -104,10 +104,10 @@ function useMenuShown(resuming: boolean): boolean {
 // nothing): a game that never opened would hold the splash, and Home's menu, for good.
 export const RESUME_SHOWN_MAX_MS = 4000
 
-// A piece of Home's own content (the corner buttons, seat 1's button, the tabs, the games), held back while the pack's
-// intro plays: at its opacity, taking no presses and hidden from a screen reader till it's over. Without an intro, a
+// A piece of Home's own content (the corner buttons, seat 1's button, the tabs, the games), held back while the app
+// opening plays: at its opacity, taking no presses and hidden from a screen reader till it's over. Without an intro, a
 // plain view (and no Reanimated, which expo-router's test renderer can leave out).
-function IntroHeld({ intro, style, boxNone, children }: { intro: HomeIntro | undefined; style: StyleProp<ViewStyle>; boxNone?: boolean; children: ReactNode }) {
+function IntroHeld({ intro, style, boxNone, children }: { intro: HomeIntroState | undefined; style: StyleProp<ViewStyle>; boxNone?: boolean; children: ReactNode }) {
   if (!intro) {
     return (
       <View style={style} pointerEvents={boxNone ? 'box-none' : undefined}>
@@ -122,7 +122,7 @@ function IntroHeld({ intro, style, boxNone, children }: { intro: HomeIntro | und
   )
 }
 
-function IntroFaded({ intro, style, boxNone, children }: { intro: HomeIntro; style: StyleProp<ViewStyle>; boxNone?: boolean; children: ReactNode }) {
+function IntroFaded({ intro, style, boxNone, children }: { intro: HomeIntroState; style: StyleProp<ViewStyle>; boxNone?: boolean; children: ReactNode }) {
   const { content, playing } = intro
   const faded = useAnimatedStyle(() => ({ opacity: content.get() }))
   return (
@@ -142,8 +142,8 @@ function HomeMenu() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   // The game whose rules sheet (GameDefinition.Rules) is open.
   const [rulesGame, setRulesGame] = useState<PackGameDefinition | null>(null)
-  // The app opening, when the pack has one: the shell's (HomeIntroProvider) or its own.
-  const intro = (pack.useHomeIntro ?? useProvidedHomeIntro)()
+  // The app opening, in a pack whose Provider mounts HomeIntroProvider.
+  const intro = useProvidedHomeIntro()
   const isFocused = useIsFocused()
   const [appState, setAppState] = useState<AppStateStatus>(AppState.currentState)
   useEffect(() => {

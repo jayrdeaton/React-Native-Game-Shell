@@ -7,7 +7,6 @@ import type { FontSource } from 'expo-font'
 import type { Href, Stack } from 'expo-router'
 import type { ComponentProps, ComponentType, ReactNode } from 'react'
 import type { TextStyle } from 'react-native'
-import type { SharedValue } from 'react-native-reanimated'
 import type { Action, Reducer } from 'redux'
 
 import type { ShellState } from './redux/shellState'
@@ -475,13 +474,6 @@ export interface HomeTab {
   includes: (game: PackGameDefinition) => boolean
 }
 
-// What PackDefinition.useHomeIntro gives Home: how much of its own content shows (its opacity, 0 to 1, on the UI
-// thread) and whether the intro is still playing.
-export interface HomeIntro {
-  content: SharedValue<number>
-  playing: boolean
-}
-
 // The stack's screen options (expo-router's Stack), as an object: what PackDefinition.useScreenOptions
 // returns.
 export type StackScreenOptions = Exclude<NonNullable<ComponentProps<typeof Stack>['screenOptions']>, (...args: never[]) => unknown>
@@ -609,11 +601,6 @@ export interface PackDefinition {
   // dark behind them doesn't show through under their dark text. The stats screen and Profiles, which cover it, follow
   // the theme. `foreground` wins over the white. Only with a Stage.
   stageDark?: boolean
-  // An intro of the pack's own as the app opens: while it plays, Home holds its own content back (the games, the corner
-  // buttons, seat 1's button) at `content`'s opacity, taking no presses until `playing` is false. Home calls it on every
-  // render, as a hook, and undefined is no intro. Unset, Home reads the shell's own opening (homeIntro.tsx), where the
-  // pack's Provider mounts HomeIntroProvider.
-  useHomeIntro?: () => HomeIntro | undefined
   // The text and icon color of what Home, the loadouts, the stats screen and Profiles draw straight on
   // the screen's background (the hero, the corner buttons, headers; a loadout's options at half of
   // it). Unset is black or white with the theme.

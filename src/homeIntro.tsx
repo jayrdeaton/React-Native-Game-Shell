@@ -4,8 +4,6 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useL
 import { Platform, type StyleProp, useWindowDimensions, View, type ViewStyle } from 'react-native'
 import Animated, { Easing, measure, type MeasuredDimensions, type SharedValue, useAnimatedRef, useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'
 
-import type { HomeIntro } from './types'
-
 // The app opening: the splash's picture is Home's hero's own, so Home's first frames show it in the same place, then it
 // rises to its place on Home as the rest of Home fades in over the second half of the way. AtlasTastic's globe (Jay,
 // 2026-12-19: "it could fade in to the globe in the middle of the screen in the same place, then animate upwards to its
@@ -25,7 +23,11 @@ const PLACED_AFTER_MS = 150
 // On the web there's no native splash before it, so the picture fades in.
 const FADE_IN_MS = 250
 
-export interface HomeIntroState extends HomeIntro {
+export interface HomeIntroState {
+  // How much of Home's own content shows, 0 to 1: the games, the corner buttons, seat 1's button. It takes no presses
+  // until `playing` is false.
+  content: SharedValue<number>
+  playing: boolean
   // How much of what's the splash's alone still shows, 1 to 0 while the picture holds (its colors over the player's, its
   // still picture over the live one).
   splash: SharedValue<number>
@@ -86,7 +88,7 @@ export function useHomeIntro(): HomeIntroState {
 }
 
 // What the shell's Home reads: the opening, or undefined in a pack without one, whose Home draws plain views.
-export function useProvidedHomeIntro(): HomeIntro | undefined {
+export function useProvidedHomeIntro(): HomeIntroState | undefined {
   return useContext(HomeIntroContext) ?? undefined
 }
 
