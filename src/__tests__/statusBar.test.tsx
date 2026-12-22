@@ -19,7 +19,7 @@ jest.mock('@rific/auto-paper', () => ({
 }))
 jest.mock('react-redux', () => ({ shallowEqual: () => true, useDispatch: () => () => {}, useSelector: () => ({}) }))
 jest.mock('../splashGate', () => ({ markSplashReady: () => {}, useSplashReady: () => {} }))
-// No pack needed: Theme only reads its fontFamily and paletteTone, which a pack may leave unset.
+// No pack needed: Theme only reads its fontFamily, paletteTone and surfaces, which a pack may leave unset.
 let mockPack: object = {}
 jest.mock('../PackContext', () => ({ usePack: () => mockPack }))
 jest.mock('expo-blur', () => ({ BlurView: () => null }))
@@ -53,6 +53,17 @@ describe('the status bar', () => {
     mockPack = {}
     await render(<Theme>{null}</Theme>)
     expect(mockAutoPaperProvider).toHaveBeenLastCalledWith(expect.objectContaining({ paletteTone: undefined }))
+  })
+
+  // TiltTastic's: cream cards and walnut ones, on its wooden table.
+  it("hands auto-paper the pack's surfaces, and none without them", async () => {
+    const surfaces = { light: { surface: '#F4E8D3', onSurface: '#332214', onSurfaceVariant: '#664E38' } }
+    mockPack = { surfaces }
+    await render(<Theme>{null}</Theme>)
+    expect(mockAutoPaperProvider).toHaveBeenLastCalledWith(expect.objectContaining({ surfaces }))
+    mockPack = {}
+    await render(<Theme>{null}</Theme>)
+    expect(mockAutoPaperProvider).toHaveBeenLastCalledWith(expect.objectContaining({ surfaces: undefined }))
   })
 
   it("turns auto-paper's own StatusBar off", async () => {

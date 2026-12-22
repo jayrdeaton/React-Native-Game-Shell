@@ -1254,3 +1254,7 @@ Jay, on two things seen on his LG Stylo 6 in AtlasTastic: "can these be fixed?" 
 - **Tests:** `homeScreen.test.tsx`, "a drag on a game" (a row's and a tile's, a tap that slips a little, a keyboard's), which fail without the limit.
 
 The other, a game's screen flashing back for a moment as it's left, is react-native-screens' on Android, not the shell's: AtlasTastic patches it (its CLAUDE.md, "Leaving a game on Android").
+
+## The pack's own surfaces: `surfaces` (2026-12-22, released in 0.41.0)
+
+TiltTastic's screens lie on a wooden table, and Material's lilac white and blue black cards looked pasted onto it (Jay, 2026-12-22: "to better match the wood", then "Build A", cream cards and walnut ones). `PackDefinition.surfaces` is handed to auto-paper's Provider (`surfaces`, 0.19.0), as `paletteTone` is; everything the shell and hud draw on the theme's surface follows. Needs auto-paper 0.19.0 (the dependency and the peer floor). Test: `statusBar.test.tsx`. README: `surfaces?`.

@@ -1,4 +1,4 @@
-import type { PaletteTone, ThemeAppearance, ThemeSettings } from '@rific/auto-paper'
+import type { PaletteTone, Surfaces, ThemeAppearance, ThemeSettings } from '@rific/auto-paper'
 import type { PopoverHost } from '@tastic/hud/chrome'
 import type { GuideStep, HowToPlayDialogProps } from '@tastic/hud/guide'
 import type { MenuOption } from '@tastic/hud/lobby'
@@ -555,6 +555,11 @@ export interface PackDefinition {
   // player's buttons). Unset, the colors are drawn as picked. A pack that draws a player's color on a map of its own
   // reads it untoned there.
   paletteTone?: PaletteTone
+  // The pack's own surface colors, light and dark (auto-paper's Provider `surfaces`, a module-level constant): every card,
+  // dialog, sheet and menu, and the text on them. For a pack whose Backdrop has a strong color of its own, where
+  // Material's white and near black look pasted on (TiltTastic's wooden table: cream cards, walnut ones in dark). What's
+  // drawn straight on the background is `foreground`. Unset is Material's.
+  surfaces?: Surfaces
   // The lettering of the pack's titles alone (a title font, AlphaTastic's), laid over each title's own
   // type: Home's game cards, the stats screen's title and game headings, and every hud dialog's title
   // (through hud's DialogHeaderStyleProvider, in the standard tone). Unset, titles keep their type.
