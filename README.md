@@ -139,6 +139,7 @@ package ecosystem, on [`@tastic/hud`](https://github.com/jayrdeaton/react-native
   `usePack` and `usePackGame`, `useActiveRound`, `useProfiles`, `useSeatColors`, `useOpponent`,
   `useAppSettings`, `useGameGuide`, `useGuideCovering`, `useAtComputer`, `roundModeFor`, `humanSeatsFor`, `seatTwoFor`, `seatTwoChoices`,
   `useParty`, `useSeating`, `useRoomForParty`, `usePartySeatColors`, `partySeatsFor`, `colorDistance`, `createSeatTheme`,
+  `HomeIntroProvider`, `HomeIntroPicture` and `useHomeIntro` (the app opening on the splash's picture),
   `MatchChips`, `SettingsDialog`, `safeBack`, `useBackBlock` (Android's and the browser's back
   mid-match open Quit Match?), `Staged` (a long page a few parts at a time) and `imageGameIcon` (see [Hooks and helpers](#hooks-and-helpers)).
 
@@ -230,7 +231,7 @@ PuckTastic and DuelTastic draw what they always did:
 | `stageBehindHome?` | (0.37.0+) With a `Stage` only: Home draws no background of its own, so the stage shows through it (AtlasTastic's globe behind its wordmark, on the web). Its hero, corner buttons and seat 1's button are drawn as they are, with no pills. Unset, Home covers the stage. |
 | `stageDark?` | (0.39.0+) With a `Stage` only: the stage is dark whatever the theme (AtlasTastic's globe in space, the same in light mode). Home (with `stageBehindHome`) and every loadout then draw what's straight on it in white: the hero's `color`, the corner buttons, the header and the status bar. In light mode a loadout's sheet and `MatchChips`' buttons are all but solid, so the dark behind them doesn't show through under their dark text. The stats screen and Profiles, which cover the stage, follow the theme, and `foreground` wins over the white. |
 | `paletteTone?` | (0.39.0+) How the theme draws each of its three colors, handed to auto-paper's Provider (`paletteTone`, a module-level function). How Big's and AtlasTastic's darken a pale color in light mode so it reads as text and icons on the surface. Unset, the colors are drawn as picked. A pack that draws a player's color on a map of its own reads it untoned there. |
-| `useHomeIntro?` | (0.37.0+) `() => HomeIntro \| undefined`, a hook Home calls on every render. While the pack's hero plays an intro as the app opens (AtlasTastic's splash globe rising to its wordmark), Home holds its own content back (the games, the corner buttons, seat 1's button) at `content`'s opacity (a Reanimated shared value, 0 to 1), with no presses and hidden from a screen reader until `playing` is false. The hero is the pack's, so it plays the intro itself. Unset, or undefined, is no intro. `HomeIntro` is exported. |
+| `useHomeIntro?` | (0.37.0+) `() => HomeIntro \| undefined`, a hook Home calls on every render, for a pack whose opening isn't the shell's (see [The app opening](#the-app-opening-homeintroprovider-0400)). While its intro plays, Home holds its own content back (the games, the corner buttons, seat 1's button) at `content`'s opacity (a Reanimated shared value, 0 to 1), with no presses and hidden from a screen reader until `playing` is false. Undefined is no intro. Unset, Home reads the shell's own opening where the pack's `Provider` mounts `HomeIntroProvider`, and has none otherwise. `HomeIntro` is exported. |
 | `foreground?` | The color of what those screens draw straight on the background (the hero, the corner buttons, headers), and at half strength a loadout's muted options. Unset is black or white with the theme. |
 | `Provider?` | Mounted once around How to Play and the stack, inside the store, the theme, profiles and every game's `Provider` (one stats context across the pack's games). |
 | `useScreenOptions?` | A hook returning stack screen options (`StackScreenOptions`), merged after the shell's own (a status bar style of the pack's own, Reduce Motion's crossfade). The shell's already follow the app's theme, and stay dark over a `Backdrop`. They also slide a replaced screen in as a pop (`animationTypeForReplace: 'pop'`) on every screen but a play screen, since a replace there is a way back with nothing beneath to pop to (`safeBack`'s fallback to Home, a `dismissTo` whose screen isn't on the stack). |
@@ -643,6 +644,58 @@ const quit = useBackBlock(hasProgress, requestBack)
   renders.
 - While it's on, the web also asks before the page unloads (expo-router's `usePreventRemove` adds a
   `beforeunload` handler with it). iOS's swipe back is off on every screen anyway.
+
+### The app opening (`HomeIntroProvider`, 0.40.0+)
+
+Home's first frames show the splash's own picture where the native splash drew it. It holds there, then rises to its
+place in the hero as the rest of Home fades in over the second half of the way. The splash and Home have to be the
+same picture for it: the same image, the same width and the same background color as `app.json`'s
+`expo-splash-screen` entry. The provider goes round the stack, as the pack's `Provider`, and the picture in the
+pack's `HeroTitle`. Home finds the provider by itself.
+
+```tsx
+export function HeroTitle({ active, words, p1Color }: HeroTitleProps) {
+  const { content } = useHomeIntro()
+  const nameIn = useAnimatedStyle(() => ({ opacity: content.get() }))
+  return (
+    <View>
+      {/* 200 is app.json's imageWidth */}
+      <HomeIntroPicture active={active} size={160} splashWidth={200}>
+        <Logo size={160} color={p1Color} />
+      </HomeIntroPicture>
+      <Animated.View style={nameIn}>
+        <Text>{words.join('')}</Text>
+      </Animated.View>
+    </View>
+  )
+}
+
+export const pack: PackDefinition = {
+  // ...
+  HeroTitle,
+  Provider: HomeIntroProvider
+}
+```
+
+- `HomeIntroProvider`: `holdMs`, how long the picture holds before it rises, 500 when unset (wrap it in a component of
+  the pack's to set it, or to put it beside another provider). The rise takes 900 ms.
+- `HomeIntroPicture` (`HomeIntroPictureProps`): the hero's picture, a square. `active` is the hero's own
+  (`HeroTitleProps.active`), `size` its width and height on Home, and `splashWidth` how wide the native splash draws
+  it. It measures its place until the opening is over, so it stands on the window's middle wherever that place moves
+  to. `ready` (true when unset) holds it in the splash's place while false, for a hero that can't take over from the
+  picture yet (a map that hasn't drawn): the pack says when to stop waiting. `style` and `testID` go on its box.
+- `useHomeIntro()` (`HomeIntroState`), for the hero and a `Stage`: three Reanimated shared values, `content` (how much
+  of Home shows, 0 to 1), `splash` (1 to 0 while the picture holds, for what's the splash's alone, such as its colors
+  over the player's) and `rise` (0 in the splash's place, 1 home), with `playing`, `play()` and `skip()`. With no
+  provider it's over from the start.
+
+It plays once a launch. It's skipped, with the picture in its place at once, when Home isn't in front as it first
+shows (a resume), when the app opens on another screen (a web link to a game: Home, gone to later, plays none) and
+with Reduce Motion. When it plays, the native splash goes at once for the same picture, where the shell otherwise
+fades it over 400 ms. On the web, with no native splash, the picture fades in first.
+
+A pack's Jest mock of Reanimated needs `useFrameCallback`, `measure`, `useAnimatedRef` and `useReducedMotion` to draw
+the picture.
 
 ### A long page a few parts at a time (`Staged`, 0.22.0)
 

@@ -11,6 +11,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { useGameGuide } from '../components/GuideHost'
 import { SEGMENT_RADIUS, SEGMENT_THEME } from '../components/segmentTheme'
 import { SettingsDialog } from '../components/SettingsDialog'
+import { useProvidedHomeIntro } from '../homeIntro'
 import { useFrozenWhileHidden } from '../hooks/useFrozenWhileHidden'
 import { useLastActiveGame } from '../hooks/useLastActiveGame'
 import { useOpponent } from '../hooks/useOpponent'
@@ -102,9 +103,6 @@ function useMenuShown(resuming: boolean): boolean {
 // nothing): a game that never opened would hold the splash, and Home's menu, for good.
 export const RESUME_SHOWN_MAX_MS = 4000
 
-// The pack's intro (PackDefinition.useHomeIntro), when it has one.
-const noHomeIntro = () => undefined
-
 // A piece of Home's own content (the corner buttons, seat 1's button, the tabs, the games), held back while the pack's
 // intro plays: at its opacity, taking no presses and hidden from a screen reader till it's over. Without an intro, a
 // plain view (and no Reanimated, which expo-router's test renderer can leave out).
@@ -143,7 +141,8 @@ function HomeMenu() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   // The game whose rules sheet (GameDefinition.Rules) is open.
   const [rulesGame, setRulesGame] = useState<PackGameDefinition | null>(null)
-  const intro = (pack.useHomeIntro ?? noHomeIntro)()
+  // The app opening, when the pack has one: the shell's (HomeIntroProvider) or its own.
+  const intro = (pack.useHomeIntro ?? useProvidedHomeIntro)()
   const isFocused = useIsFocused()
   const [appState, setAppState] = useState<AppStateStatus>(AppState.currentState)
   useEffect(() => {

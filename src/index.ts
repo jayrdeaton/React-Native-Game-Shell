@@ -34,6 +34,8 @@ export { useSeatColors } from './hooks/useSeatColors'
 export { type Seating, useSeating } from './hooks/useSeating'
 export { useTable } from './hooks/useTable'
 export { safeBack } from './navigation'
+// The app opening: the splash's picture rising to its place on Home (PackDefinition.Provider and HeroTitle).
+export { HomeIntroPicture, type HomeIntroPictureProps, HomeIntroProvider, type HomeIntroProviderProps, type HomeIntroState, useHomeIntro } from './homeIntro'
 // A pack's seatTheme from the player's color alone (PackDefinition.seatTheme).
 export { createSeatTheme, type SeatThemeOptions } from './seatTheme'
 // Where the toasts sit: the shell's own, at the top between the corner buttons, and the same band for a pack's own Toaster.

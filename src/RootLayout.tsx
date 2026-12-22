@@ -5,7 +5,7 @@ import { useThemedRootBackground } from '@tastic/core'
 import { edgeGuardScreenOptions } from '@tastic/edge-guard'
 import { DialogHeaderStyleProvider, LetteringProvider, ScreenFrame } from '@tastic/hud/chrome'
 import { ProfileColorProvider } from '@tastic/profile'
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router'
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider, usePathname } from 'expo-router'
 import { type ReactElement, ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
@@ -21,6 +21,7 @@ import { Theme } from './components/Theme'
 import { ToastHeaderProvider, useToastHeaderBottom } from './components/ToastHeader'
 import { UpdateDialog } from './components/UpdateDialog'
 import { WindowControlsInsets } from './components/WindowControlsInsets'
+import { useSkipIntroOffHome } from './homeIntro'
 import { useAppSettings } from './hooks/useAppSettings'
 import { LastActiveGameProvider, useLastActiveGame } from './hooks/useLastActiveGame'
 import { ProfilesProvider, useProfiles } from './hooks/useProfiles'
@@ -174,6 +175,13 @@ const PLAY_ROUTE = 'play/[game]'
 const LOADOUT_ROUTE = 'loadout/[game]'
 const LIGHT_STATUS_BAR = { statusBarStyle: 'light' as const }
 
+// The app opening is Home's (homeIntro.tsx): over at once where the app opens on another screen. Its own component, so
+// the router's path changing never renders the stack again.
+function IntroOffHome() {
+  useSkipIntroOffHome(usePathname())
+  return null
+}
+
 function AppStack() {
   const pack = usePack()
   const onFirstLayout = useFirstScreenGate()
@@ -218,6 +226,7 @@ function AppStack() {
   }, [darkRoot, navigationBackground])
   return (
     <View style={styles.root} onLayout={onFirstLayout}>
+      <IntroOffHome />
       {Backdrop && <Backdrop />}
       {Stage && <Stage />}
       <NavigationThemeProvider value={navigationTheme}>

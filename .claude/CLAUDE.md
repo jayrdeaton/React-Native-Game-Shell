@@ -108,6 +108,7 @@ step 3's additions.
 | `gameStats.tsx` | `createGameStats`: a game's stats and achievements slice and context. |
 | `cpuColors.ts` | The CPUs' colors in a pack with `partyCpus` (internal), and `colorDistance`. |
 | `seatTheme.ts` | `createSeatTheme`: a `PackDefinition.seatTheme` from the player's color alone. |
+| `homeIntro.tsx` | The app opening: `HomeIntroProvider`, `HomeIntroPicture`, `useHomeIntro` (see "The app opening"), and Home's and the root's own hooks into it (internal). |
 
 **The UI sounds ship with the package.** `components/Providers.tsx` requires `select.wav` and
 `notification.wav` for feedback-press's button sounds. In the apps they were `assets/sounds/` files
@@ -581,7 +582,7 @@ plus what jest-expo needs (`expo`, `jest-expo`, `@react-native/jest-preset`, `@b
   own, picked up for the bare specifiers with no `jest.mock()` call. Without them `@tastic/profile`'s
   barrel (through hud's `StaggeredWord`) and `Theme` load real Worklets, which throws under Jest.
   Copy another of the apps' mocks over the same way when a test reaches a native module.
-- **Current suite** (2026-12-17, after Home's grid was centered): 45 suites, 517 tests, all passing. (2026-12-15, after the splash fix: 43 suites, 491; earlier that day 42 suites, 489.) (2026-12-14, after 0.32.0: 487.) (2026-12-13, 0.32.0: 485; 2026-11-12, after 0.8.3: 27 suites, 216 tests; 2026-11-05, 0.4.0: 22 suites, 175 tests; 21 and
+- **Current suite** (2026-12-22, with the app opening): 47 suites, 572 tests, all passing. (2026-12-17, after Home's grid was centered: 45 suites, 517.) (2026-12-15, after the splash fix: 43 suites, 491; earlier that day 42 suites, 489.) (2026-12-14, after 0.32.0: 487.) (2026-12-13, 0.32.0: 485; 2026-11-12, after 0.8.3: 27 suites, 216 tests; 2026-11-05, 0.4.0: 22 suites, 175 tests; 21 and
   165 at 0.3.1, 162 at 0.3.0, 20 and 151 at 0.2.1, 11 and 79 before 0.2.0).
 
 ## Code Style
@@ -1230,3 +1231,16 @@ Tests: `matchChips.test.tsx`, `homeOptions.test.tsx`, `loadoutOptions.test.tsx`,
 ## The pack's palette tone: `paletteTone` (2026-12-21, released in 0.39.0)
 
 AtlasTastic's player 1 became orange (Jay, 2026-12-21, in the How Big session: "Yes, orange and blue"), and an orange as text or an icon on white is about 2:1. `PackDefinition.paletteTone` is handed to auto-paper's Provider as How Big hands its own, so a pack can darken a pale color in light mode (How Big's `textShade`, 4.6:1 on the surface). Only the theme's colors change: a pack's map reads the colors as picked. Test: `statusBar.test.tsx`. README: `paletteTone?`.
+
+## The app opening: `HomeIntroProvider` and `HomeIntroPicture` (2026-12-22, released in 0.40.0)
+
+Home's first frames show the splash's picture where the native splash drew it, then it rises to its place as Home fades in. AtlasTastic had it first (its globe), and KeyTastic copied it for its logo ("like in atlastastic", Jay, 2026-12-22), so it moved here by Jay's rule that shared code belongs in a package. `src/homeIntro.tsx`; the README's "The app opening" has the API.
+
+- **What each pack keeps:** its picture, `holdMs` where it differs (KeyTastic's 550 to AtlasTastic's 500), and what fades with `splash` (KeyTastic's splash colors, AtlasTastic's still picture over the live globe). The rise (900 ms) and Home's fade (500 ms, from half way up) were the same in both and aren't options.
+- **Home finds it by itself** (`useProvidedHomeIntro`), so a pack mounts only the provider. `PackDefinition.useHomeIntro` still wins where a pack sets it, which only AtlasTastic does. **Once AtlasTastic is on this, nothing uses that option:** take it out in the same change, on Jay's yes.
+- **`ready`** is for AtlasTastic, whose globe has to have drawn before the picture fades into it. The wait itself (the map drawn, or 4 seconds) stays there.
+- **Skipped where the app opens on another screen**, which AtlasTastic did from its Stage and KeyTastic didn't do: `IntroOffHome` in `RootLayout` reads the router's path as the stack first renders. Its own component, so a path changing doesn't render the stack again.
+- **The native splash:** `Theme.tsx` sets its 400 ms fade at import, and the picture sets it aside (`fade: false`) only when the opening plays.
+- **The mock:** `useFrameCallback` records its callbacks and `measure` and `withTiming` are `jest.fn`s, so `homeIntro.test.tsx` runs the measuring frames itself. Nineteen of its rules broken one at a time in a copy, each caught by the tests.
+
+Tests: `homeIntro.test.tsx`, `packRoot.test.tsx` ("the app opening"), `homeOptions.test.tsx` ("Home's intro"). KeyTastic runs on it from a packed tarball (its own checks pass); AtlasTastic still has its own copy, left alone while another session had work in the same files.

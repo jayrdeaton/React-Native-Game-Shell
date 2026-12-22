@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { router } from 'expo-router'
 import { Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 
+import { HomeIntroProvider, useHomeIntro } from '../homeIntro'
 import { HomeScreen } from '../screens/HomeScreen'
 import { shellWrapper, standInGame, standInPack, standInStore } from '../testUtils/pack'
 import type { GameRulesProps, PackDefinition } from '../types'
@@ -395,6 +396,26 @@ describe("Home's intro (PackDefinition.useHomeIntro)", () => {
     expect(mockSettings.mock.lastCall![0]).toMatchObject({ visible: true })
 
     await renderHome()
+    expect(pressLayer('Settings')?.props.pointerEvents).toBe('box-none')
+    expect(screen.getByText('Game klondike')).toBeTruthy()
+  })
+  it("read the shell's own opening when the pack mounts it, with no useHomeIntro", async () => {
+    let skip = () => {}
+    const HeroTitle = () => {
+      skip = useHomeIntro().skip
+      return null
+    }
+    const pack = standInPack([klondike, spider, pong], { HeroTitle })
+    await render(
+      <HomeIntroProvider>
+        <HomeScreen />
+      </HomeIntroProvider>,
+      { wrapper: shellWrapper(pack, standInStore(pack)) }
+    )
+    expect(pressLayer('Settings')?.props.pointerEvents).toBe('none')
+    expect(screen.queryByText('Game klondike')).toBeNull()
+
+    await act(async () => skip())
     expect(pressLayer('Settings')?.props.pointerEvents).toBe('box-none')
     expect(screen.getByText('Game klondike')).toBeTruthy()
   })

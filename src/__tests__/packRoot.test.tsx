@@ -6,6 +6,7 @@ import { Provider as ReduxProvider } from 'react-redux'
 import type { Persistor } from 'redux-persist'
 
 import { SettingsDialog } from '../components/SettingsDialog'
+import { HomeIntroProvider, useHomeIntro } from '../homeIntro'
 import { useLastActiveGame } from '../hooks/useLastActiveGame'
 import { PackProvider } from '../PackContext'
 import { appSettingsActions } from '../redux/appSettingsSlice'
@@ -22,6 +23,7 @@ import type { PackDefinition, StackScreenOptions } from '../types'
 // they're handed.
 
 let mockDark = false
+let mockPathname = '/'
 const mockStack = jest.fn((_options: StackScreenOptions) => {})
 let mockListeners: (args: { route: { name: string } }) => { transitionEnd: (event: { data: { closing: boolean } }) => void }
 const mockScreen = jest.fn((_props: { name: string; options?: unknown }) => {})
@@ -56,6 +58,7 @@ jest.mock('expo-router', () => {
       mockNavigationTheme(value)
       return <RNView testID='navigation-theme'>{children}</RNView>
     },
+    usePathname: () => mockPathname,
     router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }
   }
 })
@@ -126,6 +129,7 @@ const playOptions = () => mockScreen.mock.calls.map(([props]) => props).find((pr
 
 beforeEach(() => {
   mockDark = false
+  mockPathname = '/'
   mockInsets = { top: 0, right: 0, bottom: 0, left: 0 }
   ;[mockStack, mockScreen, mockNavigationTheme, mockRootBackground, mockToastProvider, mockToaster, mockFrame, mockColorPreview, mockBaseSettings].forEach((mock) => mock.mockClear())
 })
@@ -559,5 +563,34 @@ describe("Settings' Edge Guard row", () => {
 
     expect(props).not.toHaveProperty('deferBottomEdgeGestures')
     expect(props).not.toHaveProperty('onDeferBottomEdgeGestures')
+  })
+})
+
+describe("the app opening (the pack's Provider mounting HomeIntroProvider)", () => {
+  const Provider = ({ children }: { children: ReactNode }) => (
+    <HomeIntroProvider>
+      {children}
+      <Playing />
+    </HomeIntroProvider>
+  )
+  const Playing = () => <Text testID='opening'>{useHomeIntro().playing ? 'playing' : 'over'}</Text>
+  const opening = () => screen.getByTestId('opening').props.children
+
+  it('waits for Home where the app opens on it', async () => {
+    await renderRoot({ Provider })
+    expect(opening()).toBe('playing')
+  })
+
+  it('is over at once where the app opens on another screen, so Home gone to later plays none', async () => {
+    mockPathname = '/play/pong'
+    await renderRoot({ Provider })
+    expect(opening()).toBe('over')
+  })
+
+  it("isn't ended by leaving Home for another screen while it plays", async () => {
+    await renderRoot({ Provider })
+    mockPathname = '/stats'
+    await act(async () => screen.rerender(<RootLayout pack={standInPack([pong, klondike], { Provider })} store={standInStore(standInPack([pong, klondike])) as never} persistor={{} as Persistor} />))
+    expect(opening()).toBe('playing')
   })
 })

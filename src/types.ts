@@ -604,9 +604,10 @@ export interface PackDefinition {
   // dark behind them doesn't show through under their dark text. The stats screen and Profiles, which cover it, follow
   // the theme. `foreground` wins over the white. Only with a Stage.
   stageDark?: boolean
-  // An intro the pack's hero plays as the app opens (AtlasTastic's splash globe rising to its wordmark): while it plays,
-  // Home holds its own content back (the games, the corner buttons, seat 1's button) at `content`'s opacity, taking no
-  // presses until `playing` is false. Home calls it on every render, as a hook. Unset, or undefined, is no intro.
+  // An intro of the pack's own as the app opens: while it plays, Home holds its own content back (the games, the corner
+  // buttons, seat 1's button) at `content`'s opacity, taking no presses until `playing` is false. Home calls it on every
+  // render, as a hook, and undefined is no intro. Unset, Home reads the shell's own opening (homeIntro.tsx), where the
+  // pack's Provider mounts HomeIntroProvider.
   useHomeIntro?: () => HomeIntro | undefined
   // The text and icon color of what Home, the loadouts, the stats screen and Profiles draw straight on
   // the screen's background (the hero, the corner buttons, headers; a loadout's options at half of

@@ -28,8 +28,10 @@ const Animated = {
   useAnimatedStyle: (updater?: () => unknown) => (typeof updater === 'function' ? updater() : {}),
   useAnimatedProps: (updater?: () => unknown) => (typeof updater === 'function' ? updater() : {}),
   useAnimatedScrollHandler: (handler: (...args: unknown[]) => unknown) => handler,
+  // Never runs by itself: a test runs the frames it wants, from the mock's calls.
+  useFrameCallback: jest.fn((_callback: (info: { timeSincePreviousFrame: number | null }) => void) => ({ setActive: jest.fn(), isActive: false, callbackId: -1 })),
   useDerivedValue: (updater?: () => unknown) => ({ value: typeof updater === 'function' ? updater() : undefined }),
-  withTiming: passthrough,
+  withTiming: jest.fn(passthrough),
   withSpring: passthrough,
   withDecay: passthrough,
   withDelay: (_ms: number, value: unknown) => value,
@@ -40,7 +42,7 @@ const Animated = {
   interpolateColor: () => '#000000',
   runOnUI: (fn: (...args: unknown[]) => unknown) => fn,
   useAnimatedRef: () => ({ current: null }),
-  measure: () => ({ x: 0, y: 0, width: 0, height: 0, pageX: 0, pageY: 0 }),
+  measure: jest.fn(() => ({ x: 0, y: 0, width: 0, height: 0, pageX: 0, pageY: 0 })),
   scrollTo: jest.fn(),
   Easing: {
     linear: passthrough,
