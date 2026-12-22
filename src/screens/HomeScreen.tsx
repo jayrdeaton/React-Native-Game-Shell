@@ -18,6 +18,7 @@ import { useOpponent } from '../hooks/useOpponent'
 import { useProfiles } from '../hooks/useProfiles'
 import { useSeatColors } from '../hooks/useSeatColors'
 import { useStageDark } from '../hooks/useStageDark'
+import { useTapNotDrag } from '../hooks/useTapNotDrag'
 import { usePack } from '../PackContext'
 import { loadoutHref, playHref, profilesHref, STATS_HREF } from '../routes'
 import type { HomeIntro, PackGameDefinition } from '../types'
@@ -557,6 +558,7 @@ const GameRow = memo(function GameRow({ game, scale, dark, p1Color, p2Color, onO
   const { titleStyle } = usePack()
   const well = useWellColors()
   const { fonts } = useAutoPaperTheme()
+  const tap = useTapNotDrag(() => onOpen(game))
   const GameIcon = game.icon
   const rulesButton = !!onRules && hasRules(game)
   // Everything about a row at Home's scale, or none of it on a phone, where each size is its style's own.
@@ -579,7 +581,7 @@ const GameRow = memo(function GameRow({ game, scale, dark, p1Color, p2Color, onO
     // The rules button sits beside the row's own button, laid over its end, not inside it: a button
     // inside a button is invalid on the web.
     <View>
-      <Pressable onPress={() => onOpen(game)} style={[styles.row, rulesButton && styles.rowWithRules, { backgroundColor: well.bg }, big?.row]} accessibilityRole='button' accessibilityLabel={game.title}>
+      <Pressable {...tap} style={[styles.row, rulesButton && styles.rowWithRules, { backgroundColor: well.bg }, big?.row]} accessibilityRole='button' accessibilityLabel={game.title}>
         {game.Preview ? <PreviewBox game={game} width={ROW_PREVIEW_WIDTH} dark={dark} p1Color={p1Color} p2Color={p2Color} /> : <View style={[styles.rowIcon, { backgroundColor: dark ? ICON_DARK_BG : ICON_LIGHT_BG }, big?.icon]}>{GameIcon && <GameIcon size={big?.iconSize ?? ROW_ICON_SIZE} p1Color={p1Color} p2Color={p2Color} dark={dark} />}</View>}
         <View style={[styles.rowText, big?.text]}>
           <Text variant='titleLarge' style={[styles.rowTitle, { color: well.fg }, titleStyle, big?.title]} numberOfLines={1}>
@@ -613,9 +615,10 @@ interface GameTileProps extends GameRowProps {
 const GameTile = memo(function GameTile({ game, width, previewWidth, dark, p1Color, p2Color, onOpen, onRules }: GameTileProps) {
   const { titleStyle } = usePack()
   const well = useWellColors()
+  const tap = useTapNotDrag(() => onOpen(game))
   return (
     <View style={{ width }}>
-      <Pressable onPress={() => onOpen(game)} style={[styles.tile, { backgroundColor: well.bg }]} accessibilityRole='button' accessibilityLabel={game.title}>
+      <Pressable {...tap} style={[styles.tile, { backgroundColor: well.bg }]} accessibilityRole='button' accessibilityLabel={game.title}>
         <PreviewBox game={game} width={previewWidth} dark={dark} p1Color={p1Color} p2Color={p2Color} />
         <Text variant='titleMedium' style={[styles.rowTitle, { color: well.fg }, titleStyle]} numberOfLines={1}>
           {game.title}

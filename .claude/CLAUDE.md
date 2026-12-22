@@ -1244,3 +1244,13 @@ Home's first frames show the splash's picture where the native splash drew it, t
 - **The mock:** `useFrameCallback` records its callbacks and `measure` and `withTiming` are `jest.fn`s, so `homeIntro.test.tsx` runs the measuring frames itself. Nineteen of its rules broken one at a time in a copy, each caught by the tests.
 
 Tests: `homeIntro.test.tsx`, `packRoot.test.tsx` ("the app opening"), `homeOptions.test.tsx` ("Home's intro"). KeyTastic runs on it from a packed tarball (its own checks pass); AtlasTastic still has its own copy, left alone while another session had work in the same files.
+
+## A drag on Home opens nothing (2026-12-22, released in 0.40.1)
+
+Jay, on two things seen on his LG Stylo 6 in AtlasTastic: "can these be fixed?" One was a drag on Home sometimes opening the game under the finger. A Pressable counts any finger that comes up over it and leaves it to the scroller to take the finger away once it scrolls. Android's `ScrollView` never does when all of its content is in view (iOS's bounces, which takes it), and AtlasTastic's five rows fit a tall phone, so a drag begun and ended on one row opened that game.
+
+- **`src/hooks/useTapNotDrag.ts`**, spread onto Home's rows and tiles in place of `onPress`: a press whose finger came up more than 10 points from where it went down (`TAP_SLOP`) does nothing. A keyboard's or a screen reader's press has no place it began and always counts. The press sound and tick still play as the finger goes down, as on every other button.
+- Not on the rules buttons, the corner buttons or anything else: a finger sliding a little on a button is still a press there.
+- **Tests:** `homeScreen.test.tsx`, "a drag on a game" (a row's and a tile's, a tap that slips a little, a keyboard's), which fail without the limit.
+
+The other, a game's screen flashing back for a moment as it's left, is react-native-screens' on Android, not the shell's: AtlasTastic patches it (its CLAUDE.md, "Leaving a game on Android").

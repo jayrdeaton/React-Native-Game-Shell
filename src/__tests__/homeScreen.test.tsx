@@ -107,6 +107,39 @@ describe("a row's blurb", () => {
   })
 })
 
+// Home's rows and tiles (useTapNotDrag): with every game in view Android's scroller never takes the finger, so the row does.
+describe('a drag on a game', () => {
+  const pack = standInPack([standInGame('pong')], { HeroTitle: mockHero })
+  const at = (pageX: number, pageY: number) => ({ nativeEvent: { pageX, pageY } })
+  const touch = async (from: ReturnType<typeof at> | null, to?: ReturnType<typeof at>) => {
+    const row = screen.getByRole('button', { name: 'Game pong' })
+    if (from) await act(async () => fireEvent(row, 'pressIn', from))
+    await act(async () => fireEvent(row, 'press', to))
+  }
+
+  it.each([
+    ['row', PHONE],
+    ['tile', PHONE_SIDEWAYS]
+  ])("doesn't open it from its %s, and a tap that slips a little does", async (_name, size) => {
+    mockWindow = size
+    await renderHome(pack)
+    await touch(at(200, 400), at(200, 446))
+    await touch(at(200, 400), at(170, 400))
+    expect(router.push).not.toHaveBeenCalled()
+    await touch(at(200, 400), at(204, 407))
+    expect(router.push).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves a keyboard and a screen reader opening it, which touch nowhere', async () => {
+    await renderHome(pack)
+    await touch(at(200, 400), at(200, 500))
+    await touch(null)
+    expect(router.push).toHaveBeenCalledTimes(1)
+    await touch({ nativeEvent: {} } as ReturnType<typeof at>, { nativeEvent: {} } as ReturnType<typeof at>)
+    expect(router.push).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('a game with no loadout', () => {
   const pong = standInGame('pong')
   const klondike = standInGame('klondike', { useLoadout: undefined, seatTwo: undefined })
