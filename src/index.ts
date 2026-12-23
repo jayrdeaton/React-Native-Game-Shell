@@ -33,6 +33,7 @@ export { PARTY_MIN_WINDOW, useRoomForParty } from './hooks/useRoomForParty'
 export { useSeatColors } from './hooks/useSeatColors'
 export { type Seating, useSeating } from './hooks/useSeating'
 export { useTable } from './hooks/useTable'
+export { SEAT_TOAST_STACKS, type SeatOwnerNames, type SeatStacks, type ShowUnlockToasts, type UnlockedAchievement, useUnlockToasts } from './hooks/useUnlockToasts'
 export { safeBack } from './navigation'
 // The app opening: the splash's picture rising to its place on Home (PackDefinition.Provider and HeroTitle).
 export { HomeIntroPicture, type HomeIntroPictureProps, HomeIntroProvider, type HomeIntroProviderProps, type HomeIntroState, useHomeIntro } from './homeIntro'

@@ -139,7 +139,7 @@ package ecosystem, on [`@tastic/hud`](https://github.com/jayrdeaton/react-native
   `usePack` and `usePackGame`, `useActiveRound`, `useProfiles`, `useSeatColors`, `useOpponent`,
   `useAppSettings`, `useGameGuide`, `useGuideCovering`, `useAtComputer`, `roundModeFor`, `humanSeatsFor`, `seatTwoFor`, `seatTwoChoices`,
   `useParty`, `useSeating`, `useRoomForParty`, `usePartySeatColors`, `partySeatsFor`, `colorDistance`, `createSeatTheme`,
-  `HomeIntroProvider`, `HomeIntroPicture` and `useHomeIntro` (the app opening on the splash's picture),
+  `useUnlockToasts` (a toast per achievement unlocked), `HomeIntroProvider`, `HomeIntroPicture` and `useHomeIntro` (the app opening on the splash's picture),
   `MatchChips`, `SettingsDialog`, `safeBack`, `useBackBlock` (Android's and the browser's back
   mid-match open Quit Match?), `Staged` (a long page a few parts at a time) and `imageGameIcon` (see [Hooks and helpers](#hooks-and-helpers)).
 
@@ -610,6 +610,28 @@ export function PackToaster() {
   const headerBottom = useToastHeaderBottom()
   return <Toaster position='top' wrapperStyle={toastStackFrame(width, insets, headerBottom)} Card={MyCard} Icon={MyIcon} levelIcons={MY_LEVEL_ICONS} historyButton={null} clearButton={null} limit={1} />
 }
+```
+
+### Achievement toasts (`useUnlockToasts`)
+
+(unreleased) One toast per achievement unlocked, in its tier's color with its own icon, over "Alice unlocked" for a
+profile or "Achievement unlocked" for a guest. `useUnlockToasts()` returns a stable function,
+`show(unlocks, seats, owners, stacks?)`:
+
+- `unlocks`: seat to the achievements it unlocked, as `@tastic/achievements`' `broadcastDeviceUnlocks` returns them.
+- `seats`: the seats to tell, in order.
+- `owners`: seat to its profile's name, null or absent for a guest.
+- `stacks`: seat to the `@rific/toaster` stack its toasts go to, for a pack that draws a `Toaster` per seat.
+  `SEAT_TOAST_STACKS` names one for each of seats 1 to 4. Without it they show on the shell's own.
+
+The same achievement for two guests on one stack is one toast. The types are `UnlockedAchievement`, `SeatOwnerNames`,
+`SeatStacks` and `ShowUnlockToasts`.
+
+```tsx
+const showUnlocks = useUnlockToasts()
+const seat = { 1: profileId }
+const unlocked = record(update, seat)
+showUnlocks(broadcastDeviceUnlocks([1], unlocked.profiles, unlocked.device, seat), [1], { 1: profileName })
 ```
 
 ### Back mid-match (`useBackBlock`)
