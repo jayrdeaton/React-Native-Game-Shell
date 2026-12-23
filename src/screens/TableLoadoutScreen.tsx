@@ -29,6 +29,7 @@ import { MOST_TABLE_SEATS } from '../redux/tableSlice'
 import { playHref, profilesHref } from '../routes'
 import type { TableSeat } from '../types'
 import type { LoadoutGame } from './LoadoutScreen'
+import { readyFill } from './readyFill'
 
 // The header, placed as the two-seat loadout's (LoadoutScreen): the game's name beside Back, centered on the
 // corner buttons' 52pt row, clear of the Settings button on the right.
@@ -286,6 +287,8 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
   const readyDisabled = !!loadout.readyDisabled
   // Each seat's color, as Ready draws the first's.
   const readyColor = seatPreview ? seatPreview(seats[0]?.color ?? themeColors.primary) : (seats[0]?.color ?? themeColors.primary)
+  // Filled with it over a game's backdrop, as on the two-seat loadout (readyFill).
+  const readyLook = loadout.backdrop ? readyFill(readyColor) : { surfaceColor: readySurface, dark }
   const confirmTitle = confirm?.kind === 'session' ? 'New Session?' : (confirm?.title ?? '')
   const confirmLabel = confirm?.kind === 'remove' ? 'Remove' : confirm?.kind === 'switch' ? 'Switch' : 'New Session'
 
@@ -344,11 +347,11 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
             width, each dimmed and inert on its own. */}
             <View testID='ready-row' style={styles.readyRow}>
               <View testID='ready-holder' pointerEvents={readyDisabled || readyPassesThrough ? 'none' : 'auto'} accessibilityState={{ disabled: readyDisabled }} style={[readyDisabled && styles.disabled, second && styles.paired]}>
-                <ReadyButton color={readyColor} ready={false} onToggleReady={start} surfaceColor={readySurface} dark={dark} label={loadout.readyLabel} accessibilityHint={loadout.readyHint} />
+                <ReadyButton color={readyColor} ready={false} onToggleReady={start} {...readyLook} label={loadout.readyLabel} accessibilityHint={loadout.readyHint} />
               </View>
               {second ? (
                 <View testID='second-action-holder' pointerEvents={second.disabled || readyPassesThrough ? 'none' : 'auto'} accessibilityState={{ disabled: !!second.disabled }} style={[second.disabled && styles.disabled, styles.paired]}>
-                  <ReadyButton color={readyColor} ready={false} onToggleReady={pressSecond} surfaceColor={readySurface} dark={dark} label={second.label} accessibilityHint={second.accessibilityHint} />
+                  <ReadyButton color={readyColor} ready={false} onToggleReady={pressSecond} {...readyLook} label={second.label} accessibilityHint={second.accessibilityHint} />
                 </View>
               ) : null}
             </View>

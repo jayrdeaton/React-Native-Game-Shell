@@ -1223,7 +1223,7 @@ Jay, in AtlasTastic, on its globe in color: "Should it still be on a white backg
 
 - **White on it:** Home's `fg` (the hero's `color` and the corner buttons, with `stageBehindHome`) and both loadouts' headers. A loadout's options keep the theme's colors (`fgMuted`), as they're on the sheet. The stats screen and Profiles cover the stage and follow the theme.
 - **The status bar** is light on Home and the loadouts, as those screens' own options in `RootLayout` (`overStage`; `loadout/[game]` is declared there only for such a pack), the theme's on the rest. A play screen hides it.
-- **In light mode the frosted sheet and `MatchChips`' buttons are all but solid** (0.9 of the surface for the sheet's 0.15 and the chips' 0.55): seen on a mock, the sheet over black was dark navy under dark text, and the chips gray under a black icon.
+- **In light mode the frosted sheet and `MatchChips`' buttons are all but solid** (0.9 of the surface for the sheet's 0.15 and the chips' 0.55): seen on a mock, the sheet over black was dark navy under dark text, and the chips gray under a black icon. The sheet is 0.8 there and 0.45 in dark mode since 2026-12-22 (below).
 - `useStageDark` reads the pack through `useOptionalPack`, null outside the shell's root, since games' own tests draw `MatchChips` on its own.
 
 Tests: `matchChips.test.tsx`, `homeOptions.test.tsx`, `loadoutOptions.test.tsx`, `packRoot.test.tsx`. README: `stageDark?`.
@@ -1258,3 +1258,11 @@ The other, a game's screen flashing back for a moment as it's left, is react-nat
 ## The pack's own surfaces: `surfaces` (2026-12-22, released in 0.41.0)
 
 TiltTastic's screens lie on a wooden table, and Material's lilac white and blue black cards looked pasted onto it (Jay, 2026-12-22: "to better match the wood", then "Build A", cream cards and walnut ones). `PackDefinition.surfaces` is handed to auto-paper's Provider (`surfaces`, 0.19.0), as `paletteTone` is; everything the shell and hud draw on the theme's surface follows. Needs auto-paper 0.19.0 (the dependency and the peer floor). Test: `statusBar.test.tsx`. README: `surfaces?`.
+
+## Ready filled over a game's backdrop (2026-12-22, unreleased)
+
+Jay, a yellow player in AtlasTastic in light mode: "The ready button should probably follow that too, because its outlined in the loadout and hardly readable as yellow on light mode". Over a game's own backdrop (`GameLoadout.backdrop`) one person's Ready, and the table's (its second action too), is a pill filled with the seat's color, its label white where that reads on it and black where it doesn't (auto-paper's `getColorRoles`, the theme's `onPrimary` rule; `isDarkColor` alone put white on the default orange, 2.2:1): `screens/readyFill.ts` hands hud's `ReadyButton` the color as its `surfaceColor`, with `dark` picking the label, so hud needed no change. AtlasTastic is the only pack with such a backdrop, so no other game's Ready moves. Two people's halves have no sheet and keep the outline, which is how a ready half is told from one that isn't. Tests: `loadoutOptions.test.tsx` and `tableLoadout.test.tsx`, "a game's backdrop". README: `backdrop`.
+
+## The frosted sheet nearer the middle (2026-12-22, unreleased)
+
+Jay, in AtlasTastic: "Why is dark mode so much easier to see through the blur than light mode?", then "I'd like them to be somewhere in the middle", and "Use 80 and 45" from a set of levels on its own setup screen. `sheetSurface` (`src/components/LoadoutSheet.tsx`) washes the sheet's blur with 0.45 of the theme's surface in dark mode (it was 0.15) and 0.8 in light mode over a dark stage (0.9). A light stage in light mode keeps 0.15; no pack has one. Measured there on the web, small captions against the sheet: dark over the blue globe 5.4:1 (3.5 before), light over black space 5.7:1 (7.3 before), and light at 0.75 5:1 and at 0.6 3.2:1, the whole sheet turning grey, so light mode has little room left. `MatchChips`' buttons are as they were. Test: `loadoutOptions.test.tsx`.

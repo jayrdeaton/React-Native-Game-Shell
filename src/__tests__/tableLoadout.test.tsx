@@ -60,6 +60,8 @@ jest.mock('../components/SettingsDialog', () => {
 jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: mockProfiles, lastSelected: { 1: null, 2: null }, selectProfile: jest.fn() }) }))
 const mockUseSeatColors = jest.fn((_p2IsHuman: boolean) => ({ p1Color: '#2196f3', p2Color: '#f44336', handleP1ColorChange: jest.fn(), handleP2ColorChange: jest.fn() }))
 jest.mock('../hooks/useSeatColors', () => ({ useSeatColors: (p2IsHuman: boolean) => mockUseSeatColors(p2IsHuman) }))
+// How Ready is drawn: its color, and what it's filled with.
+const mockReadyLook = jest.fn((_look: { color: string; surfaceColor?: string; dark?: boolean }): void => undefined)
 // Remove, standing in for the row at the end of the seat's own menu (hud's PlayerSetupPanel hands `onRemove` and
 // `removeLabel` to @tastic/profile's picker, whose tests press the row itself).
 jest.mock('@tastic/hud/lobby', () => {
@@ -79,11 +81,12 @@ jest.mock('@tastic/hud/lobby', () => {
         </>
       )
     },
-    ReadyButton: ({ onToggleReady, label, accessibilityHint }: { onToggleReady: () => void; label?: string; accessibilityHint?: string }) => (
-      <Press testID='ready' accessibilityHint={accessibilityHint} onPress={onToggleReady}>
-        <Label>{label ?? 'READY?'}</Label>
-      </Press>
-    )
+    ReadyButton: ({ onToggleReady, label, accessibilityHint, ...look }: { onToggleReady: () => void; label?: string; accessibilityHint?: string; color: string; surfaceColor?: string; dark?: boolean }) =>
+      mockReadyLook(look) === undefined && (
+        <Press testID='ready' accessibilityHint={accessibilityHint} onPress={onToggleReady}>
+          <Label>{label ?? 'READY?'}</Label>
+        </Press>
+      )
   }
 })
 jest.mock('@tastic/hud/chrome', () => {
@@ -160,6 +163,16 @@ describe("a game's backdrop on the table", () => {
     let wrapper = screen.getByTestId('game-backdrop').parent
     while (wrapper && wrapper.props.pointerEvents === undefined) wrapper = wrapper.parent
     expect(wrapper?.props.pointerEvents).toBe('none')
+  })
+
+  // Jay, 2026-12-22: outlined, it was "hardly readable as yellow on light mode".
+  it("fills Ready with the first seat's color, and leaves it the outline without a backdrop", async () => {
+    await renderTable(tableGame({ backdrop: () => <View testID='game-backdrop' /> }))
+    const { color, surfaceColor } = mockReadyLook.mock.lastCall![0]
+    expect(surfaceColor).toBe(color)
+    await screen.unmount()
+    await renderTable(tableGame({}))
+    expect(mockReadyLook.mock.lastCall![0].surfaceColor).toBeUndefined()
   })
 
   it('rests the options and seats at the bottom on a frosted sheet, and hands the backdrop its height', async () => {

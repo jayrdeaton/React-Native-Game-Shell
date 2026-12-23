@@ -8,6 +8,7 @@ import { type ReactNode } from 'react'
 import { BackHandler, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import * as RNPaper from 'react-native-paper'
 
+import { sheetSurface } from '../components/LoadoutSheet'
 import { opponentActions } from '../redux/opponentSlice'
 import { type LoadoutGame, LoadoutScreen } from '../screens/LoadoutScreen'
 import { shellWrapper, STAND_IN_LOADOUT, standInGame, standInPack, standInStore } from '../testUtils/pack'
@@ -443,6 +444,26 @@ describe("a game's backdrop", () => {
     expect(screen.getByTestId('loadout-frame')).toBeTruthy()
   })
 
+  // Jay, 2026-12-22: Ready "outlined in the loadout and hardly readable as yellow on light mode".
+  it("fills Ready with the seat's color, its label black or white by it", async () => {
+    const game = standInGame('map', { seatTwo: undefined, useLoadout: () => ({ ...recordingLoadout, backdrop: () => <View testID='game-backdrop' /> }) }) as LoadoutGame
+    for (const [drawn, dark] of [
+      ['#ffeb3b', false],
+      ['#ff9800', false],
+      ['#2196f3', true],
+      ['#1a237e', true]
+    ] as const) {
+      await renderLoadout({ previewColor: () => drawn }, 'cpu', game)
+      expect(mockReady.mock.lastCall![0]).toEqual(expect.objectContaining({ color: drawn, surfaceColor: drawn, dark }))
+    }
+  })
+
+  it("keeps each half's Ready the outline with two people, so a ready one can be told from one that isn't", async () => {
+    const game = standInGame('map', { useLoadout: () => ({ ...recordingLoadout, backdrop: () => <View testID='game-backdrop' /> }) }) as LoadoutGame
+    await renderLoadout({}, 'person', game)
+    expect(mockReady.mock.calls.slice(-2).map(([props]) => props.surfaceColor)).toEqual([undefined, undefined])
+  })
+
   it('draws nothing behind a loadout without one, and no sheet', async () => {
     await renderLoadout()
     expect(screen.queryByTestId('game-backdrop')).toBeNull()
@@ -465,6 +486,16 @@ describe("a game's backdrop", () => {
     expect(StyleSheet.flatten(screen.getByTestId('loadout-sheet').props.style)).toMatchObject({ position: 'absolute', top: 388, bottom: 0, left: 0, right: 0 })
     expect(screen.getByTestId('loadout-sheet').props.pointerEvents).toBe('none')
     expect(backdrop.mock.lastCall![0].sheetHeight).toBe(312)
+  })
+
+  // Jay, 2026-12-22, of light mode's sheet at 0.9 and dark's at 0.15: "somewhere in the middle", then "Use 80 and 45".
+  it.each([
+    ['dark mode', true, false, 0.45],
+    ['dark mode over a dark stage', true, true, 0.45],
+    ['light mode over a dark stage', false, true, 0.8],
+    ['light mode over a light one', false, false, 0.15]
+  ])("washes the sheet's blur in %s", (_name, dark, stageDark, surface) => {
+    expect(sheetSurface(dark, stageDark)).toBe(surface)
   })
 
   // AtlasTastic's globe in space (2026-12-21), black in light mode too.

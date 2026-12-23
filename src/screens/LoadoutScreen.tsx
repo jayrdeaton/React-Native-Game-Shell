@@ -37,6 +37,7 @@ import type { ShellState } from '../redux/shellState'
 import { playHref, profilesHref } from '../routes'
 import type { PackGameDefinition, PlayerCount, TableSeat } from '../types'
 import { seatAt } from './pressRegion'
+import { readyFill } from './readyFill'
 import { fitSideBySide } from './sideBySideFit'
 
 // The player-panel area: whenever the window changes shape (a tablet turning, a browser window
@@ -527,7 +528,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
     <View testID='seat-one' pointerEvents={shared ? undefined : 'box-none'} style={[styles.seatOne, !shared && styles.seatOneAlone, sideBySideTwo && { maxWidth: p1HalfMax }, faceToFaceTwo && { maxWidth: windowWidth - 2 * FACE_TO_FACE_EDGE }, atEdges && nearEdge, seatMenuOpen && !seatsInOptions && styles.raised]}>
       {!seatsInOptions && seatButtons}
       {/* Drawn the same while a menu is open, a press on it closing the menu (see readyPassesThrough) */}
-      {!readyInOptions && <ReadyButton color={p1Drawn} ready={ready[1]} onToggleReady={() => toggleReady(1)} surfaceColor={readySurface} dark={dark} style={readyPassesThrough && styles.readyPassThrough} />}
+      {!readyInOptions && <ReadyButton color={p1Drawn} ready={ready[1]} onToggleReady={() => toggleReady(1)} surfaceColor={readySurface} dark={dark} {...(loadout.backdrop && !shared ? readyFill(p1Drawn) : null)} style={readyPassesThrough && styles.readyPassThrough} />}
     </View>
   )
 
