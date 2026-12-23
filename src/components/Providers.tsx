@@ -3,7 +3,7 @@ import { FeedbackPressProvider, hapticActions, type HapticSettings, soundActions
 import { useAudioPool } from '@rific/feedback-press/audio'
 import { useEdgeGestureGuard } from '@tastic/edge-guard'
 import * as ExpoKeepAwake from 'expo-keep-awake'
-import { ReactNode, useCallback } from 'react'
+import { ReactNode, useCallback, useMemo } from 'react'
 import * as RNPaper from 'react-native-paper'
 import { Provider as ReduxProvider, useDispatch, useSelector } from 'react-redux'
 import type { Persistor } from 'redux-persist'
@@ -42,13 +42,15 @@ const FeedbackBridge = ({ children }: Props) => {
   const onChange = useCallback((next: HapticSettings) => dispatch(hapticActions.initialize(next)), [dispatch])
   const onSoundChange = useCallback((next: SoundSettings) => dispatch(soundActions.initialize(next)), [dispatch])
 
-  const { useFeedbackSounds = useShellFeedbackSounds } = usePack()
+  const { useFeedbackSounds = useShellFeedbackSounds, buttons } = usePack()
   const sounds = useFeedbackSounds()
+  // Paper's components, but for the buttons a pack draws itself (PackDefinition.buttons).
+  const paper = useMemo(() => (buttons ? { ...RNPaper, ...buttons } : RNPaper), [buttons])
 
   const bridgeProps = useFeedbackBridgeProps({ initialValue: haptic, onChange, soundInitialValue: sound, onSoundChange, sound: sounds })
 
   return (
-    <FeedbackPressProvider {...bridgeProps} paper={RNPaper}>
+    <FeedbackPressProvider {...bridgeProps} paper={paper}>
       {children}
     </FeedbackPressProvider>
   )

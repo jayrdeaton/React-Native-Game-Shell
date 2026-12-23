@@ -1259,17 +1259,24 @@ The other, a game's screen flashing back for a moment as it's left, is react-nat
 
 TiltTastic's screens lie on a wooden table, and Material's lilac white and blue black cards looked pasted onto it (Jay, 2026-12-22: "to better match the wood", then "Build A", cream cards and walnut ones). `PackDefinition.surfaces` is handed to auto-paper's Provider (`surfaces`, 0.19.0), as `paletteTone` is; everything the shell and hud draw on the theme's surface follows. Needs auto-paper 0.19.0 (the dependency and the peer floor). Test: `statusBar.test.tsx`. README: `surfaces?`.
 
-## Ready filled over a game's backdrop (2026-12-22, unreleased)
+## Ready filled over a game's backdrop (2026-12-22, released in 0.42.0)
 
 Jay, a yellow player in AtlasTastic in light mode: "The ready button should probably follow that too, because its outlined in the loadout and hardly readable as yellow on light mode". Over a game's own backdrop (`GameLoadout.backdrop`) one person's Ready, and the table's (its second action too), is a pill filled with the seat's color, its label white where that reads on it and black where it doesn't (auto-paper's `getColorRoles`, the theme's `onPrimary` rule; `isDarkColor` alone put white on the default orange, 2.2:1): `screens/readyFill.ts` hands hud's `ReadyButton` the color as its `surfaceColor`, with `dark` picking the label, so hud needed no change. AtlasTastic is the only pack with such a backdrop, so no other game's Ready moves. Two people's halves have no sheet and keep the outline, which is how a ready half is told from one that isn't. Tests: `loadoutOptions.test.tsx` and `tableLoadout.test.tsx`, "a game's backdrop". README: `backdrop`.
 
-## The frosted sheet nearer the middle (2026-12-22, unreleased)
+## The frosted sheet nearer the middle (2026-12-22, released in 0.42.0)
 
 Jay, in AtlasTastic: "Why is dark mode so much easier to see through the blur than light mode?", then "I'd like them to be somewhere in the middle", and "Use 80 and 45" from a set of levels on its own setup screen. `sheetSurface` (`src/components/LoadoutSheet.tsx`) washes the sheet's blur with 0.45 of the theme's surface in dark mode (it was 0.15) and 0.8 in light mode over a dark stage (0.9). A light stage in light mode keeps 0.15; no pack has one. Measured there on the web, small captions against the sheet: dark over the blue globe 5.4:1 (3.5 before), light over black space 5.7:1 (7.3 before), and light at 0.75 5:1 and at 0.6 3.2:1, the whole sheet turning grey, so light mode has little room left. `MatchChips`' buttons are as they were. Test: `loadoutOptions.test.tsx`.
 
-## Achievement toasts: `useUnlockToasts` (2026-12-23, unreleased, a minor)
+## The pack's own dialogs and buttons: `DialogSurface` and `buttons` (2026-12-23, released in 0.43.0, needs @tastic/hud 0.51.0)
+
+Jay, in TiltTastic: "I wonder if we could change the treatment of the dialogs to suit the wooden and natural esthetic better", then "And the icon buttons too". Two options, and a pack without them draws what it always did:
+
+- **`DialogSurface`** goes to hud's `DialogSurfaceProvider`, mounted with the lettering in `DialogLook` (`RootLayout.tsx`, `DialogTitles` until now), above Theme so it reaches the dialogs in auto-paper's portal host and inside the store so it can read the pack's own `reducers` (TiltTastic's picked wood).
+- **`buttons`** are laid over the Paper module `Providers` hands feedback-press, so every wrapper in the shell, hud, @tastic/profile and the pack draws them with no change of its own. They get no hint of where they are but their props: the corner buttons are the ones at size 24 (Home's two, hud's `CornerActionButtons`, the stats and profile screens' back arrows, `MatchChips`), so **a corner button added at another size, or a panel's small one at 24, would look wrong in TiltTastic**.
+- The peer floor and dev dependency are hud 0.51.0, since `RootLayout` mounts its `DialogSurfaceProvider`. Tests: `packRoot.test.tsx`, `feedbackSounds.test.tsx`. README: `DialogSurface?`, `buttons?`.
+
+## Achievement toasts: `useUnlockToasts` (2026-12-23, released in 0.43.0)
 
 Jay, in DragonHoard: "Yes, move it". `src/hooks/useUnlockToasts.ts` is DuelTastic's `src/shared/useUnlockToasts.ts` (PuckTastic's was the same with two seats in `SEAT_TOAST_STACKS` where this has four), with its suite. DragonHoard is on it. `SeatToasters` stayed in the two packs: their copies differ now (PuckTastic splits at the court's line, DuelTastic has quarters).
 
-- **It needs nothing unreleased**, unlike `DialogSurface` above, so it can go out before or with it.
-- **Still to switch, once it's released and they move up from shell 0.32:** PuckTastic and DuelTastic (delete their copy and its suite, but keep the suite's last test, "list no unlocks", which reads the app's own source). AtlasTastic's five play screens and AlphaTastic's `useUnlockToasts` write the same toast by hand.
+- **Still to switch, once they move up from shell 0.32:** PuckTastic and DuelTastic (delete their copy and its suite, but keep the suite's last test, "list no unlocks", which reads the app's own source). AtlasTastic's five play screens and AlphaTastic's `useUnlockToasts` write the same toast by hand.

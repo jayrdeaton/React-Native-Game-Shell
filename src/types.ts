@@ -1,5 +1,6 @@
 import type { PaletteTone, Surfaces, ThemeAppearance, ThemeSettings } from '@rific/auto-paper'
-import type { PopoverHost } from '@tastic/hud/chrome'
+import type { PaperModuleShape } from '@rific/feedback-press'
+import type { DialogSurfaceProps, PopoverHost } from '@tastic/hud/chrome'
 import type { GuideStep, HowToPlayDialogProps } from '@tastic/hud/guide'
 import type { MenuOption } from '@tastic/hud/lobby'
 import type { Profile } from '@tastic/profile'
@@ -552,6 +553,16 @@ export interface PackDefinition {
   // Material's white and near black look pasted on (TiltTastic's wooden table: cream cards, walnut ones in dark). What's
   // drawn straight on the background is `foreground`. Unset is Material's.
   surfaces?: Surfaces
+  // What every dialog and card is made of, in place of the theme's plain surface (hud's DialogSurfaceProvider): TiltTastic's
+  // wooden frame round plain paper. It fills the card behind what's on it, given the card's corner radius, takes no touches and
+  // changes no layout, so a frame goes in the 24pt a card keeps clear round its edge; and it hides whatever is behind the card, so
+  // paint all of it. Drawn inside the store, so it can read `reducers`. Unset is the theme's surface.
+  DialogSurface?: ComponentType<DialogSurfaceProps>
+  // The pack's own buttons, in place of Paper's, wherever anything in the app draws one through @rific/feedback-press (the
+  // shell, hud, the profile screens and the pack's games all do): the same props, taps, sounds and haptics. TiltTastic's painted
+  // tiles and turned knobs. The shell and hud draw a screen's corner buttons (back, Settings, the trophy) at `size` 24 and the
+  // small ones among a panel's rows below that, so an IconButton can tell them apart. A module-level constant. Unset is Paper's.
+  buttons?: Partial<Pick<PaperModuleShape, 'Button' | 'IconButton'>>
   // The lettering of the pack's titles alone (a title font, AlphaTastic's), laid over each title's own
   // type: Home's game cards, the stats screen's title and game headings, and every hud dialog's title
   // (through hud's DialogHeaderStyleProvider, in the standard tone). Unset, titles keep their type.

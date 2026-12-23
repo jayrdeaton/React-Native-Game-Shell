@@ -1,6 +1,7 @@
 import { soundActions } from '@rific/feedback-press'
 import { act, render } from '@testing-library/react-native'
 import type { ReactNode } from 'react'
+import * as RNPaper from 'react-native-paper'
 import type { Persistor } from 'redux-persist'
 
 import { Providers } from '../components/Providers'
@@ -14,6 +15,7 @@ import type { FeedbackSounds, PackDefinition } from '../types'
 // provider passing their children through; feedback-press's bridge records the sounds it's handed.
 
 const mockBridge = jest.fn((_props: { sound?: FeedbackSounds }) => ({}))
+const mockPaper = jest.fn((_paper: object) => {})
 const mockAudioPool = jest.fn((_source: unknown, _options?: { enabled?: boolean }) => () => {})
 
 jest.mock('redux-persist/integration/react', () => ({ PersistGate: ({ children }: { children: ReactNode }) => children }))
@@ -21,7 +23,10 @@ jest.mock('@tastic/edge-guard', () => ({ useEdgeGestureGuard: () => {} }))
 jest.mock('@rific/core', () => ({ ...jest.requireActual('@rific/core'), KeepAwakeProvider: ({ children }: { children: ReactNode }) => children }))
 jest.mock('@rific/feedback-press', () => ({
   ...jest.requireActual('@rific/feedback-press'),
-  FeedbackPressProvider: ({ children }: { children: ReactNode }) => children,
+  FeedbackPressProvider: ({ children, paper }: { children: ReactNode; paper: object }) => {
+    mockPaper(paper)
+    return children
+  },
   useFeedbackBridgeProps: (props: { sound?: FeedbackSounds }) => mockBridge(props)
 }))
 jest.mock('@rific/feedback-press/audio', () => ({ useAudioPool: (source: unknown, options?: { enabled?: boolean }) => mockAudioPool(source, options) }))
@@ -78,5 +83,19 @@ describe("every button's sounds", () => {
 
     expect(sound).toEqual({ selection, notification })
     expect(mockAudioPool).not.toHaveBeenCalled()
+  })
+})
+
+// PackDefinition.buttons: TiltTastic's painted tiles and turned knobs (2026-12-23).
+describe('every button', () => {
+  it("is Paper's by default", async () => {
+    await renderProviders()
+    expect(mockPaper.mock.lastCall![0]).toMatchObject({ Button: RNPaper.Button, IconButton: RNPaper.IconButton, Switch: RNPaper.Switch })
+  })
+
+  it("is the pack's own where it has one, the rest still Paper's", async () => {
+    const IconButton = () => null
+    await renderProviders({ buttons: { IconButton } })
+    expect(mockPaper.mock.lastCall![0]).toMatchObject({ Button: RNPaper.Button, IconButton, Switch: RNPaper.Switch })
   })
 })

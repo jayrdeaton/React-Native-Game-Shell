@@ -1,3 +1,4 @@
+import { useDialogSurface } from '@tastic/hud/chrome'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { type ReactElement, type ReactNode, useLayoutEffect } from 'react'
 import { Dimensions, Platform, StyleSheet, Text, View } from 'react-native'
@@ -592,5 +593,30 @@ describe("the app opening (the pack's Provider mounting HomeIntroProvider)", () 
     mockPathname = '/stats'
     await act(async () => screen.rerender(<RootLayout pack={standInPack([pong, klondike], { Provider })} store={standInStore(standInPack([pong, klondike])) as never} persistor={{} as Persistor} />))
     expect(opening()).toBe('playing')
+  })
+})
+
+// PackDefinition.DialogSurface, TiltTastic's wooden frame (2026-12-23).
+describe("what a pack's dialogs are made of", () => {
+  const surfaceSeen = async (overrides: Partial<PackDefinition>) => {
+    let seen: unknown = 'never drawn'
+    const Provider = ({ children }: { children: ReactNode }) => {
+      const surface = useDialogSurface()
+      useLayoutEffect(() => {
+        seen = surface
+      })
+      return children
+    }
+    await renderRoot({ Provider, ...overrides })
+    return seen
+  }
+
+  it("is the pack's own surface where it has one", async () => {
+    const DialogSurface = () => null
+    expect(await surfaceSeen({ DialogSurface })).toBe(DialogSurface)
+  })
+
+  it("is the theme's without one", async () => {
+    expect(await surfaceSeen({})).toBeUndefined()
   })
 })

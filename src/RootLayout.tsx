@@ -3,7 +3,7 @@ import { Pressable } from '@rific/feedback-press'
 import { Toaster, ToastProvider } from '@rific/toaster'
 import { useThemedRootBackground } from '@tastic/core'
 import { edgeGuardScreenOptions } from '@tastic/edge-guard'
-import { DialogHeaderStyleProvider, LetteringProvider, ScreenFrame } from '@tastic/hud/chrome'
+import { DialogHeaderStyleProvider, DialogSurfaceProvider, LetteringProvider, ScreenFrame } from '@tastic/hud/chrome'
 import { ProfileColorProvider } from '@tastic/profile'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider, usePathname } from 'expo-router'
 import { type ReactElement, ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
@@ -324,14 +324,15 @@ interface RootLayoutProps {
   persistor: Persistor
 }
 
-// The pack's own lettering (PackDefinition.titleStyle and labelStyle): every hud dialog's title, the
-// fleet's big header kept, and hud's and @tastic/profile's titles and labels (LetteringProvider). Above
-// Theme, so it reaches the dialogs in auto-paper's portal host.
-function DialogTitles({ children }: { children: ReactNode }) {
-  const { titleStyle, labelStyle } = usePack()
+// The pack's own dialogs: its lettering (PackDefinition.titleStyle and labelStyle) on every hud dialog's
+// title, the fleet's big header kept, and on hud's and @tastic/profile's titles and labels
+// (LetteringProvider), and what the cards are made of (DialogSurface). Above Theme, so it reaches the
+// dialogs in auto-paper's portal host.
+function DialogLook({ children }: { children: ReactNode }) {
+  const { titleStyle, labelStyle, DialogSurface } = usePack()
   const lettered = (
     <LetteringProvider title={titleStyle} label={labelStyle}>
-      {children}
+      <DialogSurfaceProvider surface={DialogSurface}>{children}</DialogSurfaceProvider>
     </LetteringProvider>
   )
   if (!titleStyle) return lettered
@@ -350,7 +351,7 @@ export function RootLayout({ pack, store, persistor }: RootLayoutProps) {
           <PackProvider pack={pack}>
             <Fonts>
               <Providers store={store} persistor={persistor}>
-                <DialogTitles>
+                <DialogLook>
                   <Theme>
                     <ProfilesProvider>
                       {/* Inside Providers' PersistGate, so the game a cold launch resumes (read once, as
@@ -381,7 +382,7 @@ export function RootLayout({ pack, store, persistor }: RootLayoutProps) {
                       </LastActiveGameProvider>
                     </ProfilesProvider>
                   </Theme>
-                </DialogTitles>
+                </DialogLook>
               </Providers>
             </Fonts>
           </PackProvider>
