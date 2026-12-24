@@ -21,7 +21,7 @@ import { Theme } from './components/Theme'
 import { ToastHeaderProvider, useToastHeaderBottom } from './components/ToastHeader'
 import { UpdateDialog } from './components/UpdateDialog'
 import { WindowControlsInsets } from './components/WindowControlsInsets'
-import { useSkipIntroOffHome } from './homeIntro'
+import { useAwaitIntroPicture, useSkipIntroOffHome } from './homeIntro'
 import { useAppSettings } from './hooks/useAppSettings'
 import { LastActiveGameProvider, useLastActiveGame } from './hooks/useLastActiveGame'
 import { ProfilesProvider, useProfiles } from './hooks/useProfiles'
@@ -134,8 +134,12 @@ const stageScreenLayout = ({ navigation, children }: { navigation: StageScreenNa
 // A launch going back into a game (HomeScreen's resume) holds it until that game's play screen is mounted, or
 // the splash would lift on an empty table first. Mounted, not come in: Android draws nothing under a held
 // splash, so a transition waited for here would never run.
+//
+// Home opening on the splash's picture (homeIntro.tsx) holds it until that picture is drawn too, or the splash would
+// lift on a black screen.
 function useFirstScreenGate() {
   const { resumeState, subscribeResume } = useLastActiveGame()
+  const awaitPicture = useAwaitIntroPicture()
   const marked = useRef(false)
   return useCallback(() => {
     if (marked.current) return
@@ -144,7 +148,7 @@ function useFirstScreenGate() {
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         if (resumeState() !== 'opening') {
-          markSplashReady('screen')
+          if (!awaitPicture(mark)) markSplashReady('screen')
           return
         }
         const unsubscribe = subscribeResume(() => {
@@ -154,7 +158,7 @@ function useFirstScreenGate() {
         })
       })
     )
-  }, [resumeState, subscribeResume])
+  }, [resumeState, subscribeResume, awaitPicture])
 }
 
 // Tells a resume that its game's screen has come in (the end of the play screen's transition), so Home may

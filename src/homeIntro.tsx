@@ -22,6 +22,9 @@ const CONTENT_MS = 500
 const PLACED_AFTER_MS = 150
 // On the web there's no native splash before it, so the picture fades in.
 const FADE_IN_MS = 250
+// The longest the native splash waits for the picture to be drawn (HomeIntroPictureProps.drawn), once the stack is laid
+// out: one that never says so can't hold the app up.
+const PICTURE_WAIT_MS = 1000
 
 export interface HomeIntroState {
   // How much of Home's own content shows, 0 to 1: the games, the corner buttons, seat 1's button. It takes no presses
@@ -40,6 +43,19 @@ export interface HomeIntroState {
 
 const HomeIntroContext = createContext<HomeIntroState | null>(null)
 
+// The native splash held over Home till the picture that takes over from it is drawn (Jay, 2026-12-24, the day after
+// AtlasTastic's first over-the-air update: "a flicker between the splash and the switchover"). iOS has a picture built
+// into the app ready as it's mounted, but loads one that came with an update in the background, and the splash went
+// before it: a moment of black. Between HomeIntroPicture and RootLayout alone. Nothing in it ever changes, so telling
+// them draws neither the stack nor Home again.
+interface PictureHold {
+  // The picture is drawn, or there's none to wait for.
+  shown: () => void
+  // Runs `then` once it is, within `atMost` ms if given, and returns true; false if it already is.
+  onShown: (then: () => void, atMost?: number) => boolean
+}
+const PictureHoldContext = createContext<PictureHold>({ shown: () => {}, onShown: () => false })
+
 export interface HomeIntroProviderProps {
   // How long the picture holds in the splash's place before it rises, `splash` fading over it. 500 when unset.
   holdMs?: number
@@ -54,7 +70,32 @@ export function HomeIntroProvider({ holdMs = HOLD_MS, children }: HomeIntroProvi
   const [playing, setPlaying] = useState(true)
   const begun = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
+  const hold = useRef<{ over: boolean; waiting: (() => void)[]; cap?: ReturnType<typeof setTimeout> }>({ over: false, waiting: [] })
+  useEffect(() => {
+    const held = hold.current
+    return () => {
+      clearTimeout(timer.current)
+      clearTimeout(held.cap)
+    }
+  }, [])
+  const shown = useCallback(() => {
+    const held = hold.current
+    if (held.over) return
+    held.over = true
+    clearTimeout(held.cap)
+    held.waiting.splice(0).forEach((then) => then())
+  }, [])
+  const onShown = useCallback(
+    (then: () => void, atMost?: number) => {
+      const held = hold.current
+      if (held.over) return false
+      held.waiting.push(then)
+      if (atMost !== undefined) held.cap ??= setTimeout(shown, atMost)
+      return true
+    },
+    [shown]
+  )
+  const pictureHold = useMemo(() => ({ shown, onShown }), [shown, onShown])
   const play = useCallback(() => {
     if (begun.current) return
     begun.current = true
@@ -70,9 +111,14 @@ export function HomeIntroProvider({ holdMs = HOLD_MS, children }: HomeIntroProvi
     splash.set(0)
     rise.set(1)
     setPlaying(false)
-  }, [content, splash, rise])
+    shown()
+  }, [content, splash, rise, shown])
   const value = useMemo(() => ({ content, splash, rise, playing, play, skip }), [content, splash, rise, playing, play, skip])
-  return <HomeIntroContext.Provider value={value}>{children}</HomeIntroContext.Provider>
+  return (
+    <HomeIntroContext.Provider value={value}>
+      <PictureHoldContext.Provider value={pictureHold}>{children}</PictureHoldContext.Provider>
+    </HomeIntroContext.Provider>
+  )
 }
 
 const nothing = () => {}
@@ -90,6 +136,13 @@ export function useHomeIntro(): HomeIntroState {
 // What the shell's Home reads: the opening, or undefined in a pack without one, whose Home draws plain views.
 export function useProvidedHomeIntro(): HomeIntroState | undefined {
   return useContext(HomeIntroContext) ?? undefined
+}
+
+// What RootLayout holds the native splash by: runs `then` once the picture is drawn, or in a second, and returns true.
+// False with nothing to wait for: it's drawn, the opening is skipped, or the pack has none.
+export function useAwaitIntroPicture(): (then: () => void) => boolean {
+  const { onShown } = useContext(PictureHoldContext)
+  return useCallback((then: () => void) => onShown(then, PICTURE_WAIT_MS), [onShown])
 }
 
 // Skips the opening where the app opens on another screen than Home (a web link straight to a game, a deep link), so Home,
@@ -121,6 +174,9 @@ export interface HomeIntroPictureProps {
   // Holds the picture in the splash's place while false, for a hero that isn't ready to take over from it (a map that
   // hasn't drawn). The pack says when to stop waiting.
   ready?: boolean
+  // False till the picture is drawn, for one that takes a moment to load: an Image, whose onLoadEnd says when. The native
+  // splash stays up till then, for a second at most. True when unset, for a picture drawn as it's mounted.
+  drawn?: boolean
   style?: StyleProp<ViewStyle>
   testID?: string
   children: ReactNode
@@ -128,7 +184,7 @@ export interface HomeIntroPictureProps {
 
 // The hero's picture, a square, which stands where the native splash drew it as the app opens and rises from there to
 // where it's laid out. It decides whether the opening plays, takes over from the native splash and starts it.
-export function HomeIntroPicture({ active, size, splashWidth, ready = true, style, testID, children }: HomeIntroPictureProps) {
+export function HomeIntroPicture({ active, size, splashWidth, ready = true, drawn = true, style, testID, children }: HomeIntroPictureProps) {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions()
   const reducedMotion = useReducedMotion()
   const { rise, playing, play, skip } = useHomeIntro()
@@ -146,13 +202,25 @@ export function HomeIntroPicture({ active, size, splashWidth, ready = true, styl
     else if (nativeSplash && !isRunningInExpoGo()) SplashScreen.setOptions({ fade: false, duration: 0 })
   }, [active, reducedMotion, playing, skip, nativeSplash])
 
+  // Drawn, the native splash may go.
+  const { shown: sayShown, onShown } = useContext(PictureHoldContext)
+  const [pictured, setPictured] = useState(drawn)
+  useEffect(() => {
+    if (drawn) sayShown()
+  }, [drawn, sayShown])
+  useEffect(() => {
+    onShown(() => setPictured(true))
+  }, [onShown])
+
   // Then it sets off once it's laid out, the native splash has gone and the pack's hero is ready.
+  const [laidOut, setLaidOut] = useState(false)
   const [placed, setPlaced] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
-  const onLayout = useCallback(() => {
-    timer.current ??= setTimeout(() => setPlaced(true), PLACED_AFTER_MS)
-  }, [])
+  const onLayout = useCallback(() => setLaidOut(true), [])
+  useEffect(() => {
+    if (!laidOut || !pictured) return
+    const timer = setTimeout(() => setPlaced(true), PLACED_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [laidOut, pictured])
   useEffect(() => {
     if (placed && ready) play()
   }, [placed, ready, play])

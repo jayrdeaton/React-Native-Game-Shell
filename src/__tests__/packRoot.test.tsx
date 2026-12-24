@@ -1,13 +1,13 @@
 import { type DialFace, type MenuSurface, useDialFace, useDialogSurface, useMenuLook } from '@tastic/hud/chrome'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
-import { type ReactElement, type ReactNode, useLayoutEffect } from 'react'
+import { type ReactElement, type ReactNode, useLayoutEffect, useState } from 'react'
 import { Dimensions, Platform, StyleSheet, Text, View } from 'react-native'
 import * as RNPaper from 'react-native-paper'
 import { Provider as ReduxProvider } from 'react-redux'
 import type { Persistor } from 'redux-persist'
 
 import { SettingsDialog } from '../components/SettingsDialog'
-import { HomeIntroProvider, useHomeIntro } from '../homeIntro'
+import { HomeIntroPicture, HomeIntroProvider, useHomeIntro } from '../homeIntro'
 import { useLastActiveGame } from '../hooks/useLastActiveGame'
 import { PackProvider } from '../PackContext'
 import { appSettingsActions } from '../redux/appSettingsSlice'
@@ -170,6 +170,33 @@ describe("the splash waits for the stack's first screen", () => {
     frame()
     frame()
     expect(mockMarkSplashReady).toHaveBeenCalledTimes(1)
+  })
+
+  // Home opening on the splash's picture (homeIntro.tsx), loaded in the background where it came with an update.
+  it("and two frames after Home's own copy of its picture is drawn, where that takes longer", async () => {
+    let load = () => {}
+    const Provider = ({ children }: { children: ReactNode }) => {
+      const [drawn, setDrawn] = useState(false)
+      load = () => setDrawn(true)
+      return (
+        <HomeIntroProvider>
+          <HomeIntroPicture active size={200} splashWidth={150} drawn={drawn}>
+            {null}
+          </HomeIntroPicture>
+          {children}
+        </HomeIntroProvider>
+      )
+    }
+    await renderRoot({ Provider })
+    await fireEvent(screen.getByTestId('navigation-theme').parent!, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 402, height: 874 } } })
+    for (let i = 0; i < 6; i++) frame()
+    expect(mockMarkSplashReady).not.toHaveBeenCalled()
+
+    await act(async () => load())
+    frame()
+    expect(mockMarkSplashReady).not.toHaveBeenCalled()
+    frame()
+    expect(mockMarkSplashReady.mock.calls).toEqual([['screen']])
   })
 })
 

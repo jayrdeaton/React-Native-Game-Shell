@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { Platform, StyleSheet, Text, View } from 'react-native'
 import { measure, useFrameCallback, useReducedMotion, withTiming } from 'react-native-reanimated'
 
-import { HomeIntroPicture, type HomeIntroPictureProps, HomeIntroProvider, type HomeIntroProviderProps, type HomeIntroState, introTransform, useHomeIntro } from '../homeIntro'
+import { HomeIntroPicture, type HomeIntroPictureProps, HomeIntroProvider, type HomeIntroProviderProps, type HomeIntroState, introTransform, useAwaitIntroPicture, useHomeIntro } from '../homeIntro'
 
 // The app opening: the splash's picture held in its place, then rising to its own on Home. Reanimated's mock animates
 // nothing (a value is at its end at once) and runs no frames: `frame()` runs the picture's measuring once, as the UI
@@ -23,8 +23,10 @@ const mockReducedMotion = useReducedMotion as unknown as jest.Mock
 const PLACE = { x: 0, y: 0, pageX: 100, pageY: 60, width: 200, height: 200 }
 
 let intro: HomeIntroState
+let awaitPicture: ReturnType<typeof useAwaitIntroPicture>
 function Probe() {
   intro = useHomeIntro()
+  awaitPicture = useAwaitIntroPicture()
   return <Text testID='state'>{intro.playing ? 'playing' : 'over'}</Text>
 }
 
@@ -172,6 +174,53 @@ describe('taking over from the native splash', () => {
     Platform.OS = 'web'
     await render(home())
     expect(mockSetOptions).not.toHaveBeenCalled()
+  })
+
+  // A picture that came with an over-the-air update loads in the background, and the native splash went before it: a
+  // moment of black (Jay, 2026-12-24, AtlasTastic: "a flicker between the splash and the switchover").
+  describe('a picture that takes a moment to load', () => {
+    it('holds the native splash till it is drawn, and sets off after that', async () => {
+      await render(home({ drawn: false }))
+      await layOut()
+      const lift = jest.fn()
+      expect(awaitPicture(lift)).toBe(true)
+      await pass(900)
+      expect(lift).not.toHaveBeenCalled()
+      expect(values()).toEqual(HELD)
+
+      await act(async () => screen.rerender(home({ drawn: true })))
+      expect(lift).toHaveBeenCalledTimes(1)
+      await pass(149)
+      expect(values()).toEqual(HELD)
+      await pass(1)
+      expect(values()).toEqual(HOME)
+      await pass(5000)
+      expect(lift).toHaveBeenCalledTimes(1)
+    })
+
+    it("holds it for a second at most, for one that never says it's drawn", async () => {
+      await render(home({ drawn: false }))
+      await layOut()
+      const lift = jest.fn()
+      awaitPicture(lift)
+      await pass(999)
+      expect(lift).not.toHaveBeenCalled()
+      await pass(1)
+      expect(lift).toHaveBeenCalledTimes(1)
+      await pass(150)
+      expect(values()).toEqual(HOME)
+    })
+
+    it.each([
+      ['a picture drawn as it is mounted', () => home()],
+      ['an opening that is skipped', () => home({ drawn: false, active: false })],
+      ['a pack without an opening', () => <Probe />]
+    ])('has nothing to wait for with %s', async (_with, ui) => {
+      await render(ui())
+      const lift = jest.fn()
+      expect(awaitPicture(lift)).toBe(false)
+      expect(lift).not.toHaveBeenCalled()
+    })
   })
 
   // Each draw reads the values as they are then, so a draw after a frame shows what the frame measured.

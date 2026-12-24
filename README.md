@@ -709,7 +709,11 @@ export const pack: PackDefinition = {
   (`HeroTitleProps.active`), `size` its width and height on Home, and `splashWidth` how wide the native splash draws
   it. It measures its place until the opening is over, so it stands on the window's middle wherever that place moves
   to. `ready` (true when unset) holds it in the splash's place while false, for a hero that can't take over from the
-  picture yet (a map that hasn't drawn): the pack says when to stop waiting. `style` and `testID` go on its box.
+  picture yet (a map that hasn't drawn): the pack says when to stop waiting. `drawn` (0.45.0+, true when unset) is false
+  till the picture itself is drawn, and the native splash stays up till then, for a second at most. Give it for an
+  `Image` (`onLoadEnd={() => setDrawn(true)}`, with `fadeDuration={0}`, or Android fades it in): iOS has a picture built
+  into the app ready as it's mounted, but loads one that came with an over-the-air update in the background, and without
+  it the screen goes black for a moment as the splash leaves. `style` and `testID` go on its box.
 - `useHomeIntro()` (`HomeIntroState`), for the hero and a `Stage`: three Reanimated shared values, `content` (how much
   of Home shows, 0 to 1), `splash` (1 to 0 while the picture holds, for what's the splash's alone, such as its colors
   over the player's) and `rise` (0 in the splash's place, 1 home), with `playing`, `play()` and `skip()`. With no
