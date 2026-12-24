@@ -1,4 +1,4 @@
-import { DIAL_LABEL_GAP, DIAL_SIZE, type PopoverHost } from '@tastic/hud/chrome'
+import { DIAL_LABEL_GAP, DIAL_SIZE, DialFaceProvider, type PopoverHost } from '@tastic/hud/chrome'
 import { render } from '@testing-library/react-native'
 
 import { PlayersButton } from '../components/PlayersButton'
@@ -34,6 +34,17 @@ describe("the Players button's gap", () => {
     expect(chipGap - seatRingReach(32, false)).toBe(DIAL_LABEL_GAP - seatRingReach(DIAL_SIZE, true))
     expect(chipGap).toBe(7)
   })
+})
+
+// PackDefinition.dialFace: TiltTastic's turned wooden dial (2026-12-23), brown in both themes.
+it("draws its glyph in the color the pack's own dial wants, and the picker's own without one", async () => {
+  await render(
+    <DialFaceProvider face={{ Face: () => null, iconColor: '#FFF8EC' }}>
+      <PlayersButton host={host} people={1} mostPeople={2} onPeopleChange={jest.fn()} color='#7D5260' dark={false} dial />
+    </DialFaceProvider>
+  )
+  expect(mockSegmentedPicker.mock.lastCall![0]).toMatchObject({ iconColor: '#FFF8EC' })
+  expect(await drawn(true)).toMatchObject({ iconColor: undefined })
 })
 
 // CardTastic's levels have no icons, and each LEVEL row took the chip's people glyph (Jay, 2026-12-12): a level with no

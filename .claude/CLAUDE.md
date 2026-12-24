@@ -1280,3 +1280,12 @@ Jay, in TiltTastic: "I wonder if we could change the treatment of the dialogs to
 Jay, in DragonHoard: "Yes, move it". `src/hooks/useUnlockToasts.ts` is DuelTastic's `src/shared/useUnlockToasts.ts` (PuckTastic's was the same with two seats in `SEAT_TOAST_STACKS` where this has four), with its suite. DragonHoard is on it. `SeatToasters` stayed in the two packs: their copies differ now (PuckTastic splits at the court's line, DuelTastic has quarters).
 
 - **Still to switch, once they move up from shell 0.32:** PuckTastic and DuelTastic (delete their copy and its suite, but keep the suite's last test, "list no unlocks", which reads the app's own source). AtlasTastic's five play screens and AlphaTastic's `useUnlockToasts` write the same toast by hand.
+
+## The pack's own menus and dials: `menuSurface` and `dialFace` (2026-12-23, released in 0.44.0, needs @tastic/hud 0.52.0 and @tastic/profile 0.36.0)
+
+Jay, in TiltTastic, the day after its wooden dialogs: "I think that the popover from hud also needs an update, and the dials for settings, to allow a custom version, would make it look a lot more unified... The current treatment is good for like, my arcade games". Two more options, and a pack without them draws what it always did.
+
+- Both go to hud's providers in `DialogLook` (`RootLayout.tsx`), under `DialogSurfaceProvider`.
+- **The Players button's ring is a dial too**: `SeatRing` draws the pack's `Face` with a mark a seat, at the size its chip is (the dials' beside them, 32 on the table), and `PlayersButton` hands `SegmentedPicker` the face's `iconColor`.
+- The dev dependencies and peer floors are hud 0.52.0 and @tastic/profile 0.36.0.
+- Tests: `packRoot.test.tsx`, `SeatRing.test.tsx`, `PlayersButton.test.tsx`. README: `menuSurface?`, `dialFace?`.

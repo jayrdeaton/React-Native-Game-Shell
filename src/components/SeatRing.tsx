@@ -1,4 +1,4 @@
-import { DIAL_ARC_GAP, DIAL_DASH_GAP, DIAL_LIT_WIDTH, DIAL_UNLIT_OPACITY, DIAL_UNLIT_WIDTH } from '@tastic/hud/chrome'
+import { DIAL_ARC_GAP, DIAL_DASH_GAP, DIAL_LIT_WIDTH, DIAL_UNLIT_OPACITY, DIAL_UNLIT_WIDTH, DialFaceLayer, useDialFace } from '@tastic/hud/chrome'
 import { StyleSheet } from 'react-native'
 import Svg, { Circle, Path } from 'react-native-svg'
 
@@ -12,7 +12,7 @@ import Svg, { Circle, Path } from 'react-native-svg'
 // no room. On the pill's 32pt chip (the table's) it's a thin ring on the chip's edge; beside the options' dials (the
 // two-seat page, `dial`) it's on their arcs' line in their widths (Jay, 2026-12-12: "Yes, match them"), from hud, and
 // spaced as they space their dashes, with round ends, in a box as big as theirs (Jay, the same day: "The segments arent
-// rounded either").
+// rounded either"). In a pack with a dial of its own (PackDefinition.dialFace) it's that dial, a mark per seat.
 const FILLED_WIDTH = 3
 const EMPTY_WIDTH = 1.5
 // The space seen between two seated segments on the chip's ring; along the center line it's that and the round ends'
@@ -53,7 +53,9 @@ export function seatRingReach(size: number, dial: boolean): number {
 }
 
 export function SeatRing({ filled, seats, size, color, mutedColor, dial = false }: SeatRingProps) {
+  const face = useDialFace()
   const count = Math.max(seats, filled, 1)
+  if (face) return <DialFaceLayer segments={count} litIndices={Array.from({ length: filled }, (_, index) => index)} size={size} accentColor={color} mutedColor={mutedColor} />
   const radius = ringRadius(size, dial)
   const [filledWidth, emptyWidth] = ringWidths(dial)
   // A box 2pt past the chip on every side (PickerMenu's ring slot), or the ring's own size where it's bigger (a dial's,

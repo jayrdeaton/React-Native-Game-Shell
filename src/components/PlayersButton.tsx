@@ -1,4 +1,4 @@
-import { DIAL_ICON_SIZE, DIAL_LABEL_GAP, DIAL_SIZE, type PopoverHost } from '@tastic/hud/chrome'
+import { DIAL_ICON_SIZE, DIAL_LABEL_GAP, DIAL_SIZE, type PopoverHost, useDialFace } from '@tastic/hud/chrome'
 import type { MenuOption } from '@tastic/hud/lobby'
 import { SegmentedPicker } from '@tastic/profile'
 import type { StyleProp, ViewStyle } from 'react-native'
@@ -103,6 +103,8 @@ export interface PlayersButtonProps {
 }
 
 export function PlayersButton({ host, people, mostPeople, fitPeople = mostPeople, note, onPeopleChange, cpus, color, dark, mutedColor = dark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)', triggerStyle, align, dial = false }: PlayersButtonProps) {
+  // On the pack's own dial (SeatRing), the glyph is the color its options' icons are.
+  const iconColor = useDialFace()?.iconColor
   const choices = cpus?.choices ?? []
   const riders = cpus?.riders ?? 0
   const levels = cpus?.difficulty?.options ?? []
@@ -145,5 +147,5 @@ export function PlayersButton({ host, people, mostPeople, fitPeople = mostPeople
   // is not the same"): DIAL_LABEL_GAP from the dial's box, less how far its gauge reaches past it, plus how far this
   // ring reaches past the chip. Beside the dials, exactly DIAL_LABEL_GAP; on the table's chip, whose ring hugs it, less.
   const chipGap = DIAL_LABEL_GAP - seatRingReach(DIAL_SIZE, true) + seatRingReach(chipSize, dial)
-  return <SegmentedPicker id={PLAYERS_BUTTON_ID} host={host} caption='Players' label={playersLabel(people, cpuCount)} sizingLabels={sizingLabels} icon={level?.option.icon ?? PLAYERS_ICON} chipSize={dial ? DIAL_SIZE : undefined} iconSize={dial ? DIAL_ICON_SIZE : undefined} chipGap={chipGap} color={color} dark={dark} triggerStyle={triggerStyle} align={align} segments={rows} section={section} relayoutKey={people} ring={ring} accessibilityDetail={level?.plain} />
+  return <SegmentedPicker id={PLAYERS_BUTTON_ID} host={host} caption='Players' label={playersLabel(people, cpuCount)} sizingLabels={sizingLabels} icon={level?.option.icon ?? PLAYERS_ICON} chipSize={dial ? DIAL_SIZE : undefined} iconSize={dial ? DIAL_ICON_SIZE : undefined} iconColor={iconColor} chipGap={chipGap} color={color} dark={dark} triggerStyle={triggerStyle} align={align} segments={rows} section={section} relayoutKey={people} ring={ring} accessibilityDetail={level?.plain} />
 }

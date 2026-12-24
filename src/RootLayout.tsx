@@ -3,7 +3,7 @@ import { Pressable } from '@rific/feedback-press'
 import { Toaster, ToastProvider } from '@rific/toaster'
 import { useThemedRootBackground } from '@tastic/core'
 import { edgeGuardScreenOptions } from '@tastic/edge-guard'
-import { DialogHeaderStyleProvider, DialogSurfaceProvider, LetteringProvider, ScreenFrame } from '@tastic/hud/chrome'
+import { DialFaceProvider, DialogHeaderStyleProvider, DialogSurfaceProvider, LetteringProvider, MenuSurfaceProvider, ScreenFrame } from '@tastic/hud/chrome'
 import { ProfileColorProvider } from '@tastic/profile'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider, usePathname } from 'expo-router'
 import { type ReactElement, ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
@@ -329,10 +329,14 @@ interface RootLayoutProps {
 // (LetteringProvider), and what the cards are made of (DialogSurface). Above Theme, so it reaches the
 // dialogs in auto-paper's portal host.
 function DialogLook({ children }: { children: ReactNode }) {
-  const { titleStyle, labelStyle, DialogSurface } = usePack()
+  const { titleStyle, labelStyle, DialogSurface, menuSurface, dialFace } = usePack()
   const lettered = (
     <LetteringProvider title={titleStyle} label={labelStyle}>
-      <DialogSurfaceProvider surface={DialogSurface}>{children}</DialogSurfaceProvider>
+      <DialogSurfaceProvider surface={DialogSurface}>
+        <MenuSurfaceProvider surface={menuSurface}>
+          <DialFaceProvider face={dialFace}>{children}</DialFaceProvider>
+        </MenuSurfaceProvider>
+      </DialogSurfaceProvider>
     </LetteringProvider>
   )
   if (!titleStyle) return lettered

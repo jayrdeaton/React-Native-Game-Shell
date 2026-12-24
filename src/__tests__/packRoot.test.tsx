@@ -1,4 +1,4 @@
-import { useDialogSurface } from '@tastic/hud/chrome'
+import { type DialFace, type MenuSurface, useDialFace, useDialogSurface, useMenuLook } from '@tastic/hud/chrome'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { type ReactElement, type ReactNode, useLayoutEffect } from 'react'
 import { Dimensions, Platform, StyleSheet, Text, View } from 'react-native'
@@ -618,5 +618,33 @@ describe("what a pack's dialogs are made of", () => {
 
   it("is the theme's without one", async () => {
     expect(await surfaceSeen({})).toBeUndefined()
+  })
+})
+
+// PackDefinition.menuSurface and dialFace, TiltTastic's framed menus and turned dials (2026-12-23).
+describe("what a pack's menus and dials are made of", () => {
+  const seen = async (overrides: Partial<PackDefinition>) => {
+    let look: { background: string; face: DialFace | undefined } | undefined
+    const Provider = ({ children }: { children: ReactNode }) => {
+      const { background } = useMenuLook({ color: '#123456', dark: false, borderWidth: 2 })
+      const face = useDialFace()
+      useLayoutEffect(() => {
+        look = { background, face }
+      })
+      return children
+    }
+    await renderRoot({ Provider, ...overrides })
+    return look
+  }
+
+  it("are the pack's own where it has them", async () => {
+    const colors = { background: '#F4E8D3', text: '#332214', muted: '#664E38', edge: '#96693F' }
+    const menuSurface: MenuSurface = { Surface: () => null, edgeWidth: 5, light: colors, dark: colors }
+    const dialFace: DialFace = { Face: () => null }
+    expect(await seen({ menuSurface, dialFace })).toEqual({ background: '#F4E8D3', face: dialFace })
+  })
+
+  it("are hud's without them", async () => {
+    expect(await seen({})).toEqual({ background: '#FFFFFF', face: undefined })
   })
 })

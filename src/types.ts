@@ -1,6 +1,6 @@
 import type { PaletteTone, Surfaces, ThemeAppearance, ThemeSettings } from '@rific/auto-paper'
 import type { PaperModuleShape } from '@rific/feedback-press'
-import type { DialogSurfaceProps, PopoverHost } from '@tastic/hud/chrome'
+import type { DialFace, DialogSurfaceProps, MenuSurface, PopoverHost } from '@tastic/hud/chrome'
 import type { GuideStep, HowToPlayDialogProps } from '@tastic/hud/guide'
 import type { MenuOption } from '@tastic/hud/lobby'
 import type { Profile } from '@tastic/profile'
@@ -558,6 +558,16 @@ export interface PackDefinition {
   // changes no layout, so a frame goes in the 24pt a card keeps clear round its edge; and it hides whatever is behind the card, so
   // paint all of it. Drawn inside the store, so it can read `reducers`. Unset is the theme's surface.
   DialogSurface?: ComponentType<DialogSurfaceProps>
+  // What every popover menu is made of, in place of black or white with a border in its color (hud's MenuSurfaceProvider): the
+  // options' dials', the seat buttons' and the Players button's. Its `Surface` draws the box behind the rows, `edgeWidth` keeps
+  // them clear of its edge, and it says what colors read on it, light and dark. TiltTastic's paper in a thin wooden frame. A
+  // module-level constant, drawn inside the store like DialogSurface. Unset is hud's own.
+  menuSurface?: MenuSurface
+  // What the options' dials are, in place of the gauge ring round a bare icon (hud's DialFaceProvider): beside each other, at the
+  // front of a list row, and the Players button's ring, whose segments are then the seats. Its `Face` draws a mark per option with
+  // the picked ones lit, under an icon in `iconColor`. TiltTastic's turned wooden dial. A module-level constant. Unset is hud's
+  // ring.
+  dialFace?: DialFace
   // The pack's own buttons, in place of Paper's, wherever anything in the app draws one through @rific/feedback-press (the
   // shell, hud, the profile screens and the pack's games all do): the same props, taps, sounds and haptics. TiltTastic's painted
   // tiles and turned knobs. The shell and hud draw a screen's corner buttons (back, Settings, the trophy) at `size` 24 and the

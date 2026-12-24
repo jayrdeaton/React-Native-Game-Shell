@@ -1,4 +1,4 @@
-import { DIAL_ARC_GAP, DIAL_DASH_GAP, DIAL_LIT_WIDTH, DIAL_SIZE, DIAL_UNLIT_WIDTH } from '@tastic/hud/chrome'
+import { DIAL_ARC_GAP, DIAL_DASH_GAP, DIAL_LIT_WIDTH, DIAL_SIZE, DIAL_UNLIT_WIDTH, type DialFaceProps, DialFaceProvider } from '@tastic/hud/chrome'
 import { render } from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
 import Svg, { Circle, Path } from 'react-native-svg'
@@ -98,6 +98,19 @@ describe('SeatRing', () => {
     const angle = (px: number, py: number) => (Math.atan2(px - width / 2, height / 2 - py) * 180) / Math.PI
     const [, x1, y1, , , , , , , x2, y2] = paths[0]!.d!.split(' ').map(Number)
     expect(((angle(x2!, y2!) - angle(x1!, y1!)) * Math.PI * radius) / 180).toBeCloseTo((2 * Math.PI * radius) / 4 - DIAL_DASH_GAP)
+  })
+
+  // PackDefinition.dialFace: TiltTastic's turned wooden dial (2026-12-23).
+  it("is the pack's own dial where it has one, a mark per seat with the taken ones lit", async () => {
+    const Face = jest.fn((_props: DialFaceProps) => null)
+    mockSvg.mockClear()
+    await render(
+      <DialFaceProvider face={{ Face }}>
+        <SeatRing filled={2} seats={4} size={DIAL_SIZE} dial color='#6750A4' mutedColor='#000000' />
+      </DialFaceProvider>
+    )
+    expect(Face.mock.lastCall![0]).toEqual({ segments: 4, litIndices: [0, 1], size: DIAL_SIZE, accentColor: '#6750A4', mutedColor: '#000000' })
+    expect(mockSvg).not.toHaveBeenCalled()
   })
 
   it("reaches as far past a dial's chip as the dials' gauge, and just past the table's chip", () => {
