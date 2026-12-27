@@ -40,6 +40,9 @@ export const HOME_MIN_TILE_WIDTH = 140
 export const HOME_MAX_COLUMNS = 3
 // Padding inside a wide-layout tile around its preview and text.
 export const HOME_TILE_PADDING = 10
+// What a wide-layout tile stacks besides its preview, at its tallest: its padding, a title and three lines of
+// blurb, and the gaps between them. Only for telling whether a grid fits its pane (roomierGrid).
+export const HOME_TILE_TEXT_HEIGHT = 2 * HOME_TILE_PADDING + 24 + 3 * 16 + 2 * 6
 // Vertical band the corner buttons occupy at the top of a pane (8pt margin + 40pt button + 8pt air).
 export const HOME_TOP_BAND = 56
 // The grid's padding past the top and bottom insets: the cog sits in the grid's gutter, not over it, so
@@ -96,6 +99,8 @@ export interface HomeLayout {
   leftPaneWidth: number
   rightPaneWidth: number
   columns: number
+  // The grid's own width: the pane's, or less where its tiles are kept narrow enough to fit the window's height.
+  gridWidth: number
   // Outer width of one wide-layout tile, and of the preview inside it.
   tileWidth: number
   previewWidth: number
@@ -103,11 +108,29 @@ export interface HomeLayout {
   heroFit: { width: number; height: number } | undefined
 }
 
-// Pure form of useHomeLayout, for tests.
-export function computeHomeLayout(windowWidth: number, windowHeight: number, insets: EdgeInsets, withPicker = true): HomeLayout {
+// A grid whose last row would be one tile alone (four games in three columns) on fewer columns that leave none
+// (two and two), its tiles bigger, as wide as the pane and the window's height allow. Undefined where no tile is
+// alone, or where it would take scrolling or smaller tiles to avoid it: a grid long enough to scroll keeps its columns.
+function roomierGrid(games: number, columns: number, tileWidth: number, paneWidth: number, paneHeight: number): { columns: number; tileWidth: number } | undefined {
+  const leavesOneAlone = (across: number) => games > across && games % across === 1
+  if (!leavesOneAlone(columns)) return undefined
+  for (let across = columns - 1; across > 1; across--) {
+    if (leavesOneAlone(across)) continue
+    const rows = Math.ceil(games / across)
+    const tallest = (paneHeight - (rows - 1) * HOME_GRID_GAP) / rows
+    const widest = Math.floor((tallest - HOME_TILE_TEXT_HEIGHT) * PREVIEW_ASPECT) + 2 * HOME_TILE_PADDING
+    const width = Math.min(Math.floor((paneWidth - (across - 1) * HOME_GRID_GAP) / across), widest)
+    if (width >= tileWidth) return { columns: across, tileWidth: width }
+  }
+  return undefined
+}
+
+// Pure form of useHomeLayout, for tests. `games` is how many the grid shows, left out in a pack with tabs, whose
+// grids share one size of tile.
+export function computeHomeLayout(windowWidth: number, windowHeight: number, insets: EdgeInsets, withPicker = true, games = 0): HomeLayout {
   const isWide = windowWidth > windowHeight
   if (!isWide) {
-    return { isWide, windowWidth, windowHeight, insets, paddingLeft: 0, paddingRight: 0, leftPaneWidth: 0, rightPaneWidth: 0, columns: 1, tileWidth: 0, previewWidth: 0, heroFit: undefined }
+    return { isWide, windowWidth, windowHeight, insets, paddingLeft: 0, paddingRight: 0, leftPaneWidth: 0, rightPaneWidth: 0, columns: 1, gridWidth: 0, tileWidth: 0, previewWidth: 0, heroFit: undefined }
   }
 
   const usable = windowWidth - insets.left - insets.right
@@ -120,8 +143,11 @@ export function computeHomeLayout(windowWidth: number, windowHeight: number, ins
   // never a negative width.
   const leftPaneWidth = Math.min(clamp(Math.round(HOME_LEFT_PANE_FRACTION * content), HOME_LEFT_PANE_MIN, HOME_LEFT_PANE_MAX), Math.max(0, content - HOME_WIDE_PANE_GAP - HOME_MIN_TILE_WIDTH))
   const rightPaneWidth = Math.max(0, content - HOME_WIDE_PANE_GAP - leftPaneWidth)
-  const columns = clamp(Math.floor((rightPaneWidth + HOME_GRID_GAP) / (HOME_MIN_TILE_WIDTH + HOME_GRID_GAP)), 1, HOME_MAX_COLUMNS)
-  const tileWidth = Math.max(0, Math.floor((rightPaneWidth - (columns - 1) * HOME_GRID_GAP) / columns))
+  const mostColumns = clamp(Math.floor((rightPaneWidth + HOME_GRID_GAP) / (HOME_MIN_TILE_WIDTH + HOME_GRID_GAP)), 1, HOME_MAX_COLUMNS)
+  const fullTileWidth = Math.max(0, Math.floor((rightPaneWidth - (mostColumns - 1) * HOME_GRID_GAP) / mostColumns))
+  const roomier = roomierGrid(games, mostColumns, fullTileWidth, rightPaneWidth, windowHeight - insets.top - insets.bottom - 2 * HOME_WIDE_GRID_PADDING)
+  const { columns, tileWidth } = roomier ?? { columns: mostColumns, tileWidth: fullTileWidth }
+  const gridWidth = roomier ? columns * tileWidth + (columns - 1) * HOME_GRID_GAP : rightPaneWidth
   const previewWidth = Math.max(0, tileWidth - 2 * HOME_TILE_PADDING)
 
   // The hero gets the pane's width and whatever height the pane has left once the corner buttons'
@@ -141,6 +167,7 @@ export function computeHomeLayout(windowWidth: number, windowHeight: number, ins
     leftPaneWidth,
     rightPaneWidth,
     columns,
+    gridWidth,
     tileWidth,
     previewWidth,
     heroFit
@@ -148,8 +175,8 @@ export function computeHomeLayout(windowWidth: number, windowHeight: number, ins
 }
 
 // The live layout for the current window.
-export function useHomeLayout(withPicker = true): HomeLayout {
+export function useHomeLayout(withPicker = true, games = 0): HomeLayout {
   const { width, height } = useWindowDimensions()
   const insets = useSafeAreaInsets()
-  return computeHomeLayout(width, height, insets, withPicker)
+  return computeHomeLayout(width, height, insets, withPicker, games)
 }

@@ -1,4 +1,4 @@
-import { computeHomeLayout, computeHomeScale, HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_LEFT_PANE_PICKER_HEIGHT, HOME_LIST_WIDTH, HOME_LIST_WIDTH_FRACTION, HOME_MAX_COLUMNS, HOME_MIN_TILE_WIDTH, HOME_SCALE_MAX, HOME_TILE_PADDING, HOME_TOP_BAND, HOME_WIDE_EDGE_PADDING, HOME_WIDE_PANE_GAP, HOME_WIDE_RIGHT_GUTTER } from '../screens/homeLayout'
+import { computeHomeLayout, computeHomeScale, HOME_GRID_GAP, HOME_LEFT_PANE_PICKER_GAP, HOME_LEFT_PANE_PICKER_HEIGHT, HOME_LIST_WIDTH, HOME_LIST_WIDTH_FRACTION, HOME_MAX_COLUMNS, HOME_MIN_TILE_WIDTH, HOME_SCALE_MAX, HOME_TILE_PADDING, HOME_TILE_TEXT_HEIGHT, HOME_TOP_BAND, HOME_WIDE_EDGE_PADDING, HOME_WIDE_GRID_PADDING, HOME_WIDE_PANE_GAP, HOME_WIDE_RIGHT_GUTTER, PREVIEW_ASPECT } from '../screens/homeLayout'
 
 // Home's geometry for a pack with previews: the pane math is Solitaire's (its homeLayout.test.ts, the
 // same numbers), and the hero gets a box to fit in rather than a scale.
@@ -17,7 +17,7 @@ describe('computeHomeLayout, upright', () => {
   it('is the one column: no panes, no paddings, and the hero at its own size', () => {
     const insets = { top: 59, right: 0, bottom: 34, left: 0 }
     const layout = computeHomeLayout(402, 874, insets)
-    expect(layout).toEqual({ isWide: false, windowWidth: 402, windowHeight: 874, insets, paddingLeft: 0, paddingRight: 0, leftPaneWidth: 0, rightPaneWidth: 0, columns: 1, tileWidth: 0, previewWidth: 0, heroFit: undefined })
+    expect(layout).toEqual({ isWide: false, windowWidth: 402, windowHeight: 874, insets, paddingLeft: 0, paddingRight: 0, leftPaneWidth: 0, rightPaneWidth: 0, columns: 1, gridWidth: 0, tileWidth: 0, previewWidth: 0, heroFit: undefined })
   })
 
   it('treats a square window as upright (wide needs width strictly greater than height)', () => {
@@ -94,6 +94,50 @@ describe('computeHomeLayout, across devices', () => {
     const without = computeHomeLayout(874, 402, NO_INSETS, false).heroFit!
     expect(without.height).toBe(withPicker.height + HOME_LEFT_PANE_PICKER_GAP + HOME_LEFT_PANE_PICKER_HEIGHT)
     expect(without.width).toBe(withPicker.width)
+  })
+})
+
+describe('computeHomeLayout, a last tile that would sit alone', () => {
+  const at = (width: number, height: number, games: number) => computeHomeLayout(width, height, NO_INSETS, false, games)
+  const gridHeight = (l: ReturnType<typeof computeHomeLayout>, games: number) => {
+    const rows = Math.ceil(games / l.columns)
+    return rows * (l.previewWidth / PREVIEW_ASPECT + HOME_TILE_TEXT_HEIGHT) + (rows - 1) * HOME_GRID_GAP
+  }
+
+  it('lays four games out two by two, filling the pane, on a laptop', () => {
+    expect(at(1512, 860, 4)).toEqual(expect.objectContaining({ columns: 2, tileWidth: 366, gridWidth: 744, rightPaneWidth: 744 }))
+  })
+
+  it('keeps the tiles narrow enough for both rows to fit a short window', () => {
+    const layout = at(1512, 600, 4)
+    expect(layout.columns).toBe(2)
+    expect(layout.tileWidth).toBeLessThan(366)
+    expect(layout.tileWidth).toBeGreaterThanOrEqual(at(1512, 600, 3).tileWidth)
+    expect(layout.gridWidth).toBe(2 * layout.tileWidth + HOME_GRID_GAP)
+  })
+
+  it('leaves three columns where no tile is alone, or with no count (a pack with tabs)', () => {
+    for (const games of [0, 1, 2, 3, 5, 6, 8, 9, 11]) expect(at(1512, 860, games)).toEqual(expect.objectContaining({ columns: 3, tileWidth: 240, gridWidth: 744 }))
+  })
+
+  it('leaves a grid that would have to scroll, or that fewer columns do not help', () => {
+    expect(at(1512, 860, 10).columns).toBe(3)
+    expect(at(1512, 860, 7).columns).toBe(3)
+    expect(at(1194, 420, 4).columns).toBe(3)
+  })
+
+  it('never makes a tile smaller, nor a grid taller than its pane, to do it', () => {
+    for (let width = 601; width <= 2600; width += 37)
+      for (let height = 320; height < width; height += 60)
+        for (const games of [4, 7, 10]) {
+          const layout = at(width, height, games)
+          const usual = at(width, height, 0)
+          if (layout.columns === usual.columns) continue
+          expect(games % layout.columns).not.toBe(1)
+          expect(layout.tileWidth).toBeGreaterThanOrEqual(usual.tileWidth)
+          expect(layout.gridWidth).toBeLessThanOrEqual(layout.rightPaneWidth)
+          expect(gridHeight(layout, games)).toBeLessThanOrEqual(height - 2 * HOME_WIDE_GRID_PADDING + 1)
+        }
   })
 })
 

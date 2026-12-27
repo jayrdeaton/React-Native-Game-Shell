@@ -135,7 +135,8 @@ function IntroFaded({ intro, style, boxNone, children }: { intro: HomeIntroState
 function HomeMenu() {
   const pack = usePack()
   const showPicker = pack.homePlayerPicker !== false
-  const layout = useHomeLayout(showPicker)
+  const tabs = pack.homeTabs && pack.homeTabs.length > 1 ? pack.homeTabs : null
+  const layout = useHomeLayout(showPicker, tabs ? 0 : pack.games.length)
   const { insets } = layout
   const { dark, colors } = useAutoPaperTheme()
   const { openFirstTime, openFor, openPack } = useGameGuide()
@@ -200,7 +201,6 @@ function HomeMenu() {
   // The pack's tabs (PackDefinition.homeTabs): one tab's games at a time, the same switch as the stats
   // screen's tabs (on the theme's surface over a backdrop), each in its own pane (TabPane). The tab is
   // Home's own state, kept while Home is covered, since Home stays mounted under every screen it opens.
-  const tabs = pack.homeTabs && pack.homeTabs.length > 1 ? pack.homeTabs : null
   const [tabLabel, setTabLabel] = useState(() => tabs?.[0].label ?? null)
   const tab = tabs ? (tabs.find((t) => t.label === tabLabel) ?? tabs[0]) : null
   const tabButtons = useMemo(() => tabs?.map(({ label }) => ({ value: label, label, labelStyle: pack.labelStyle })) ?? [], [tabs, pack.labelStyle])
@@ -267,15 +267,17 @@ function HomeMenu() {
                 {/* Right pane: the game grid, scrolling on its own beside the left pane. The scroller runs
             to the frame's right edge and the cog's gutter is its content's padding, so a web scrollbar
             sits at the window's edge. Neither of Home's scrollers fades at its edges: see HOME_SCROLLER.
-            A grid shorter than the pane sits in its middle, beside the hero (see wideGridBand). */}
-                <ScrollView {...HOME_SCROLLER} {...(tab && gridClamp)} style={[styles.wideRightPane, { left: layout.paddingLeft + layout.leftPaneWidth + HOME_WIDE_PANE_GAP }]} contentContainerStyle={[styles.wideGridContent, { paddingTop: HOME_WIDE_GRID_PADDING + insets.top, paddingBottom: HOME_WIDE_GRID_PADDING + insets.bottom, paddingRight: layout.paddingRight }]}>
+            A grid shorter than the pane sits in its middle, beside the hero (see wideGridBand). It starts
+            at the left pane's edge, the gap between them its content's padding too: a scroller clips at its
+            own edge, which cut the first column's shadow and corners off (Jay, 2026-12-27). */}
+                <ScrollView {...HOME_SCROLLER} {...(tab && gridClamp)} style={[styles.wideRightPane, { left: layout.paddingLeft + layout.leftPaneWidth }]} contentContainerStyle={[styles.wideGridContent, { paddingTop: HOME_WIDE_GRID_PADDING + insets.top, paddingBottom: HOME_WIDE_GRID_PADDING + insets.bottom, paddingLeft: HOME_WIDE_PANE_GAP, paddingRight: layout.paddingRight }]}>
                   <View testID='home-grid-band' style={styles.wideGridBand} />
                   {tabBar && (
                     <IntroHeld intro={intro} style={[styles.wideTabs, { width: layout.rightPaneWidth }]}>
                       {tabBar}
                     </IntroHeld>
                   )}
-                  <IntroHeld intro={intro} style={{ width: layout.rightPaneWidth }}>
+                  <IntroHeld intro={intro} style={{ marginLeft: (layout.rightPaneWidth - layout.gridWidth) / 2, width: layout.gridWidth }}>
                     <TabPanes panes={panes} shown={shownPane} buildOthers={isFocused} settling={motion.settling} style={styles.grid}>
                       {(games, built) => <GameGrid games={games} built={built} width={layout.tileWidth} previewWidth={layout.previewWidth} dark={dark} p1Color={p1Color} p2Color={p2Color} onOpen={openGame} onRules={openRules} />}
                     </TabPanes>
@@ -774,10 +776,11 @@ const styles = StyleSheet.create({
   tabs: {
     borderRadius: SEGMENT_RADIUS
   },
-  // The same well as a row, turned on its side.
+  // The same well as a row, turned on its side, as tall as the tallest in its row of the grid (a blurb that wraps).
   tile: {
     borderRadius: 12,
     boxShadow: WELL_SHADOW,
+    flexGrow: 1,
     gap: 6,
     padding: HOME_TILE_PADDING
   },

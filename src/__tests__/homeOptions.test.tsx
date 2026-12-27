@@ -3,6 +3,7 @@ import { router } from 'expo-router'
 import { Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 
 import { HomeIntroProvider, useHomeIntro } from '../homeIntro'
+import { computeHomeLayout, HOME_WIDE_PANE_GAP } from '../screens/homeLayout'
 import { HomeScreen } from '../screens/HomeScreen'
 import { shellWrapper, standInGame, standInPack, standInStore } from '../testUtils/pack'
 import type { GameRulesProps, PackDefinition } from '../types'
@@ -316,6 +317,19 @@ describe("Home's scrollers", () => {
     expect(bandStyle.height).toBeUndefined()
     // First in the content, over the tabs and the grid.
     expect(within(scroller).getAllByTestId(/.*/)[0]).toBe(band)
+  })
+
+  // A scroller clips at its own edge, so the gap between the panes is inside it, or the first column's rounded
+  // corners and shadow are cut off.
+  it('starts the grid clear of its own edge, so the first column is not clipped', async () => {
+    mockWindow = PHONE_SIDEWAYS
+    mockInsets = { top: 0, right: 0, bottom: 0, left: 0 }
+    await renderHome({ games: [standInGame('klondike', { Preview: () => <View /> })] })
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+    const scroller = screen.getByTestId('home-scroller')
+    const layout = computeHomeLayout(PHONE_SIDEWAYS.width, PHONE_SIDEWAYS.height, mockInsets)
+    expect(StyleSheet.flatten(scroller.props.style).left).toBe(layout.paddingLeft + layout.leftPaneWidth)
+    expect(StyleSheet.flatten(scroller.props.contentContainerStyle).paddingLeft).toBe(HOME_WIDE_PANE_GAP)
   })
 })
 

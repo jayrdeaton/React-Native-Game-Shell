@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { router } from 'expo-router'
 import { useEffect } from 'react'
-import { AppState, type AppStateStatus, View } from 'react-native'
+import { AppState, type AppStateStatus, StyleSheet, View } from 'react-native'
 
 import { useLastActiveGame } from '../hooks/useLastActiveGame'
 import { LoadoutRoute, PlayRoute } from '../screens/GameRoute'
@@ -378,6 +378,33 @@ describe('previews', () => {
     expect(lastHeroProps().fit).toEqual(layout.heroFit)
     // A game without a preview still gets a tile, its icon where the preview would be.
     expect(screen.getByTestId('icon-pong')).toBeTruthy()
+  })
+
+  it('draws every tile as tall as the tallest in its row', async () => {
+    mockWindow = PHONE_SIDEWAYS
+    await renderHome(pack)
+    expect(StyleSheet.flatten(screen.getByRole('button', { name: 'Game klondike' }).props.style).flexGrow).toBe(1)
+  })
+
+  it('lays four games out two by two rather than leave the fourth alone, but not in a pack with tabs', async () => {
+    mockWindow = { width: 1512, height: 860 }
+    const four = ['a', 'b', 'c', 'd'].map((id) => standInGame(id, { Preview: Preview(id) }))
+    const view = await renderHome(standInPack(four, { HeroTitle: mockHero, homePlayerPicker: false }))
+    await nextFrame()
+    expect(previewProps).toHaveBeenLastCalledWith('d', expect.objectContaining({ width: 346 }))
+    await view.unmount()
+    await renderHome(
+      standInPack(four, {
+        HeroTitle: mockHero,
+        homePlayerPicker: false,
+        homeTabs: [
+          { label: 'All', includes: () => true },
+          { label: 'None', includes: () => false }
+        ]
+      })
+    )
+    await nextFrame()
+    expect(previewProps).toHaveBeenLastCalledWith('d', expect.objectContaining({ width: 220 }))
   })
 
   it('holds its layout while a screen covers it, and catches up when it shows again', async () => {

@@ -1290,3 +1290,12 @@ Jay, in TiltTastic, the day after its wooden dialogs: "I think that the popover 
 - **The Players button's ring is a dial too**: `SeatRing` draws the pack's `Face` with a mark a seat, at the size its chip is (the dials' beside them, 32 on the table), and `PlayersButton` hands `SegmentedPicker` the face's `iconColor`.
 - The dev dependencies and peer floors are hud 0.52.0 and @tastic/profile 0.36.0.
 - Tests: `packRoot.test.tsx`, `SeatRing.test.tsx`, `PlayersButton.test.tsx`. README: `menuSurface?`, `dialFace?`.
+
+## Home's grid on a wide screen: no lone card, whole corners, even rows (2026-12-27, 0.45.1)
+
+Jay, on AlphaTastic's live site in a wide browser window: "This looks terrible". Part of it was already fixed and not yet live (1.3.0 is on shell 0.32: the grid at the top and the rules buttons, gone in 0.35). What was left, in `homeLayout.ts` and `HomeScreen.tsx`:
+
+- **A lone last card** (`roomierGrid`): four games in three columns left the fourth alone. Where the last row would be one tile, the grid takes fewer columns that leave none, its tiles bigger: as wide as the pane allows, or narrower so every row fits the window's height (then centred in the pane, `gridWidth`). Never by scrolling or with smaller tiles, so seven or ten games keep three columns. Not in a pack with tabs, whose grids share one size of tile (CardTastic's have eleven and nine games).
+- **The first column's clipped edge:** the grid's scroller started right at the first tile, and a scroller clips at its own edge, so the tile's rounded corners and shadow were cut off. It starts at the left pane's edge now, and the 16pt between the panes is its content's `paddingLeft`. Nothing moved.
+- **Even rows:** a tile grows to the tallest in its row (`flexGrow: 1`), which showed once the tiles were big and one blurb of two wrapped.
+- **Tests:** `homeLayout` ("a last tile that would sit alone"), `homeOptions` ("starts the grid clear of its own edge"), `homeScreen` (two by two, not with tabs; as tall as the tallest).
