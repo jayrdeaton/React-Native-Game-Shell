@@ -216,8 +216,16 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
 
   // Each person readies up in their own part of the screen; alone, player 1's Ready is everyone's.
   const readySeats = shared ? humanSeats : SEAT_ONE
+  // Once each time they're all Ready: they still are under the match, where a window crossing the party size (an iPad's
+  // Split View, a foldable) makes the seating anew, and that isn't anyone starting another.
+  const launched = useRef(false)
   useEffect(() => {
-    if (!readySeats.every((s) => ready[s])) return
+    if (!readySeats.every((s) => ready[s])) {
+      launched.current = false
+      return
+    }
+    if (launched.current) return
+    launched.current = true
     dispatch(liveplayActions.setActiveRound({ game: game.id, mode, settings: roundSettingsRef.current, ...(partySeats && { seats: partySeats }), ...(cpuSeats.length > 0 && { cpuSeats }) }))
     router.push(playHref(game.id))
   }, [ready, readySeats, partySeats, cpuSeats, game.id, mode, dispatch])

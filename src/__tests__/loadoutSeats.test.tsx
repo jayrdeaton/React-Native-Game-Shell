@@ -391,6 +391,32 @@ describe("the loadout's seats", () => {
     expect(new Set([1, 2, 3, 4].map(colorOf)).size).toBe(4)
   })
 
+  // The loadout stays mounted, everyone still Ready, under the match it started. A window crossing the party size makes
+  // the seating anew with the same seats, which pushed a second match over the one being played (found in Mancala, 2026-12-27).
+  it('starts one match, whatever the window does under it, and another once everyone is Ready again', async () => {
+    const push = jest.requireMock('expo-router').router.push as jest.Mock
+    push.mockClear()
+    await renderLoadout(faceToFaceGame, 'person', PORTRAIT)
+    const bothPress = async () => {
+      await act(async () => readyButtons(2)[0].onToggleReady())
+      await act(async () => readyButtons(2)[1].onToggleReady())
+    }
+    await bothPress()
+    expect(push).toHaveBeenCalledTimes(1)
+
+    for (const window of [LANDSCAPE, PORTRAIT]) {
+      mockWindow = window
+      await screen.rerender(<LoadoutScreen game={faceToFaceGame} />)
+    }
+    expect(push).toHaveBeenCalledTimes(1)
+
+    // Both take it back, as coming back from the match does for them, and press it again
+    await bothPress()
+    expect(push).toHaveBeenCalledTimes(1)
+    await bothPress()
+    expect(push).toHaveBeenCalledTimes(2)
+  })
+
   it('does not start a round for two when the window takes the room away from a party with both of them ready', async () => {
     const store = await partyLoadoutFor({ width: 900, height: 900 }, 4)
     await act(async () => {
