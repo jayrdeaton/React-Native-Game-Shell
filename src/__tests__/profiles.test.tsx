@@ -9,10 +9,10 @@ import { onProfileRemoved } from '../redux/onProfileRemoved'
 import profileSelection, { type ProfileSelectionState } from '../redux/profileSelectionSlice'
 import { emitAppState } from '../testUtils/appState'
 // The shared App Group roster sibling @tastic apps write to: @tastic/profile's native TasticProfile
-// module, faked over one in-memory JSON blob so the package's real resolveInitialProfiles and
+// module, faked over an in-memory JSON blob for the roster and one for the deleted ids so the package's real resolveInitialProfiles and
 // useSharedProfilesSync run end to end. `failRead` makes a read throw, which the package reports as
 // an empty roster.
-const mockSharedStore: { json: string | null; failRead: boolean } = { json: null, failRead: false }
+const mockSharedStore: { json: string | null; deleted: string | null; failRead: boolean } = { json: null, deleted: null, failRead: false }
 
 jest.mock('expo-modules-core', () => {
   const actual = jest.requireActual('expo-modules-core')
@@ -21,12 +21,12 @@ jest.mock('expo-modules-core', () => {
     requireOptionalNativeModule: (name: string) =>
       name === 'TasticProfile'
         ? {
-            getSharedJSON: async () => {
+            getSharedJSON: async (_groupId: string, key: string) => {
               if (mockSharedStore.failRead) throw new Error('read failed')
-              return mockSharedStore.json
+              return key === 'deletedProfiles' ? mockSharedStore.deleted : mockSharedStore.json
             },
-            setSharedJSON: async (_groupId: string, _key: string, value: string) => {
-              mockSharedStore.json = value
+            setSharedJSON: async (_groupId: string, key: string, value: string) => {
+              mockSharedStore[key === 'deletedProfiles' ? 'deleted' : 'json'] = value
             }
           }
         : actual.requireOptionalNativeModule(name)
@@ -54,6 +54,7 @@ function writeShared(roster: BaseProfile[]) {
 
 beforeEach(() => {
   mockSharedStore.json = null
+  mockSharedStore.deleted = null
   mockSharedStore.failRead = false
   jest.mocked(AppState.addEventListener).mockClear()
 })
@@ -69,6 +70,7 @@ async function mountProfiles(local: BaseProfile[], selection: ProfileSelectionSt
     <Provider store={store}>
       <ProfilesProvider>
         <StarBo />
+        <DeleteBo />
       </ProfilesProvider>
     </Provider>
   )
@@ -80,6 +82,12 @@ async function mountProfiles(local: BaseProfile[], selection: ProfileSelectionSt
 function StarBo() {
   const { updateProfile } = useProfiles()
   return <Pressable testID='star' onPress={() => updateProfile(bo.id, { favorite: true })} />
+}
+
+// Deletes Bo, as Edit Profile does, and says who is known to be deleted.
+function DeleteBo() {
+  const { deleteProfile, deletedProfileIds } = useProfiles()
+  return <Pressable testID='delete' accessibilityLabel={deletedProfileIds.join()} onPress={() => deleteProfile(bo.id)} />
 }
 
 // Returning to the foreground is when useSharedProfilesSync rereads the shared roster.
@@ -125,6 +133,51 @@ describe('ProfilesProvider seat selection', () => {
     expect(store.getState().profiles).toEqual([ada, bo])
     expect(store.getState().profileSelection).toEqual({ 1: ada.id, 2: bo.id })
     expect(store.getState().gameControls).toEqual({ [bo.id]: 'keys' })
+  })
+})
+
+describe('a deleted profile', () => {
+  const kept = { [bo.id]: 'keys' }
+
+  it('deleted here takes what its games keep with it, and is recorded for the other apps', async () => {
+    writeShared([ada, bo])
+    const store = await mountProfiles([ada, bo], { 1: ada.id, 2: bo.id })
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('delete'))
+    })
+    expect(store.getState()).toEqual({ profiles: [ada], gameControls: {}, profileSelection: { 1: ada.id, 2: null } })
+    expect(JSON.parse(mockSharedStore.json!)).toEqual([ada])
+    expect(JSON.parse(mockSharedStore.deleted!)).toEqual([bo.id])
+    expect(screen.getByTestId('delete').props.accessibilityLabel).toBe(bo.id)
+  })
+
+  it('deleted in another app before this launch is forgotten here too', async () => {
+    writeShared([ada])
+    mockSharedStore.deleted = JSON.stringify([bo.id])
+    const store = await mountProfiles([ada, bo], { 1: ada.id, 2: bo.id })
+    expect(store.getState()).toEqual({ profiles: [ada], gameControls: {}, profileSelection: { 1: ada.id, 2: null } })
+  })
+
+  it('deleted in another app while this one was in the background is forgotten on coming back, once', async () => {
+    writeShared([ada, bo])
+    const store = await mountProfiles([ada, bo], { 1: ada.id, 2: null })
+    expect(store.getState().gameControls).toEqual(kept)
+    writeShared([ada])
+    mockSharedStore.deleted = JSON.stringify([bo.id])
+    await returnToForeground()
+    await returnToForeground()
+    expect(store.getState().gameControls).toEqual({})
+    expect(screen.getByTestId('delete').props.accessibilityLabel).toBe(bo.id)
+  })
+
+  it('only missing from the roster, or from an empty one, keeps what its games keep', async () => {
+    writeShared([ada])
+    const store = await mountProfiles([ada, bo], { 1: ada.id, 2: bo.id })
+    expect(store.getState().gameControls).toEqual(kept)
+    writeShared([])
+    await returnToForeground()
+    expect(store.getState().profiles).toEqual([])
+    expect(store.getState().gameControls).toEqual(kept)
   })
 })
 

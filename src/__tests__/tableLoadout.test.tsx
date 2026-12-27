@@ -1,4 +1,5 @@
 import { FeedbackPressProvider } from '@rific/feedback-press'
+import { WELL_SHADOW } from '@tastic/hud/chrome'
 import { type Profile, profilesActions } from '@tastic/profile'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { router } from 'expo-router'
@@ -61,7 +62,7 @@ jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: mockP
 const mockUseSeatColors = jest.fn((_p2IsHuman: boolean) => ({ p1Color: '#2196f3', p2Color: '#f44336', handleP1ColorChange: jest.fn(), handleP2ColorChange: jest.fn() }))
 jest.mock('../hooks/useSeatColors', () => ({ useSeatColors: (p2IsHuman: boolean) => mockUseSeatColors(p2IsHuman) }))
 // How Ready is drawn: its color, and what it's filled with.
-const mockReadyLook = jest.fn((_look: { color: string; surfaceColor?: string; dark?: boolean }): void => undefined)
+const mockReadyLook = jest.fn((_look: { color: string; surfaceColor?: string; dark?: boolean; style?: unknown }): void => undefined)
 // Remove, standing in for the row at the end of the seat's own menu (hud's PlayerSetupPanel hands `onRemove` and
 // `removeLabel` to @tastic/profile's picker, whose tests press the row itself).
 jest.mock('@tastic/hud/lobby', () => {
@@ -173,6 +174,18 @@ describe("a game's backdrop on the table", () => {
     await screen.unmount()
     await renderTable(tableGame({}))
     expect(mockReadyLook.mock.lastCall![0].surfaceColor).toBeUndefined()
+  })
+
+  // White on near white in AlphaTastic's light mode without it.
+  it("raises the pills off a pack's Backdrop with the wells' shadow, and leaves them flat without one", async () => {
+    const shadowed = (style: unknown) => (StyleSheet.flatten(style as ViewStyle) ?? {}).boxShadow
+    await renderTable(tableGame({}), 1, { Backdrop: () => null })
+    expect(shadowed(mockReadyLook.mock.lastCall![0].style)).toBe(WELL_SHADOW)
+    expect(shadowed((mockPanels.mock.lastCall![0] as { triggerStyle?: unknown }).triggerStyle)).toBe(WELL_SHADOW)
+    await screen.unmount()
+    await renderTable(tableGame({}))
+    expect(shadowed(mockReadyLook.mock.lastCall![0].style)).toBeUndefined()
+    expect((mockPanels.mock.lastCall![0] as { triggerStyle?: unknown }).triggerStyle).toBeUndefined()
   })
 
   it('rests the options and seats at the bottom on a frosted sheet, and hands the backdrop its height', async () => {

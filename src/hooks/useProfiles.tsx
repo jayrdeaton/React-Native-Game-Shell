@@ -1,5 +1,5 @@
-import { type CreateProfileInput, createProfileRecord, Profile, profilesActions, resolveInitialProfiles, useSharedProfilesSync } from '@tastic/profile'
-import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react'
+import { type CreateProfileInput, createProfileRecord, Profile, profilesActions, readDeletedProfiles, resolveInitialProfiles, useSharedProfilesSync } from '@tastic/profile'
+import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import type { Action, Dispatch } from 'redux'
 
@@ -21,6 +21,10 @@ interface ProfilesContextValue {
   // RootLayout's GatedApp reads this to hold its children back (see splashGate.ts's
   // 'profiles' gate) until real profile data exists, rather than the empty starting state.
   loaded: boolean
+  // Every profile known to be deleted, here or in another app: for a pack that keeps something per profile outside
+  // the store's reducers (onProfileRemoved covers those). A profile missing from `profiles` and not in here hasn't
+  // been deleted, so what's kept for it stays.
+  deletedProfileIds: readonly string[]
   createProfile: (input: CreateProfileInput) => Profile
   updateProfile: (id: string, patch: Partial<CreateProfileInput>) => void
   // Also clears lastSelected for any seat currently pointing at this id, so /loadout immediately
@@ -52,6 +56,24 @@ export function ProfilesProvider({ children }: Props) {
   const lastSelected = useSelector((state: ShellState) => state.profileSelection)
   const dispatch = useDispatch<Dispatch<Action>>()
   const [loaded, setLoaded] = useState(false)
+  const [deletedProfileIds, setDeletedProfileIds] = useState<readonly string[]>([])
+  const forgottenRef = useRef(new Set<string>())
+
+  // Forgets profiles deleted here or in another app, each once a launch: the same action either way, so every
+  // reducer in onProfileRemoved answers it.
+  const forgetDeleted = useCallback(
+    (ids: readonly string[]) => {
+      const fresh = ids.filter((id) => !forgottenRef.current.has(id))
+      if (fresh.length === 0) return
+      for (const id of fresh) {
+        forgottenRef.current.add(id)
+        dispatch(profilesActions.remove(id))
+        dispatch(profileSelectionActions.clearProfile(id))
+      }
+      setDeletedProfileIds((known) => [...known, ...fresh])
+    },
+    [dispatch]
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -63,11 +85,12 @@ export function ProfilesProvider({ children }: Props) {
     // mount-time snapshot, deliberately not a resync whenever `profiles` changes afterward (the
     // empty deps array below is intentional, not a missed dependency - resolveInitialProfiles' own
     // setAll dispatch would otherwise re-trigger this effect).
-    resolveInitialProfiles(SHARED_GROUP_ID, profiles).then((resolved) => {
+    Promise.all([resolveInitialProfiles(SHARED_GROUP_ID, profiles), readDeletedProfiles(SHARED_GROUP_ID)]).then(([resolved, deleted]) => {
       if (cancelled) return
       dispatch(profilesActions.setAll(resolved))
       // A seat can still point at a profile a sibling app deleted since this device last ran.
       dispatch(profileSelectionActions.pruneToRoster(resolved.map((p) => p.id)))
+      forgetDeleted(deleted)
       setLoaded(true)
     })
     return () => {
@@ -81,10 +104,11 @@ export function ProfilesProvider({ children }: Props) {
   // (onRemoteChange) - see @tastic/profile's own doc for both.
   const { syncToShared } = useSharedProfilesSync({
     groupId: SHARED_GROUP_ID,
+    onDeleted: forgetDeleted,
     onRemoteChange: useCallback(
       (remote: Profile[]) => {
         dispatch(profilesActions.setAll(remote))
-        // Same job as deleteProfile's clearProfile below, for profiles a sibling app deleted while this one was backgrounded.
+        // A seat can't hold a profile that's no longer here, deleted or only missing.
         dispatch(profileSelectionActions.pruneToRoster(remote.map((p) => p.id)))
       },
       [dispatch]
@@ -111,11 +135,14 @@ export function ProfilesProvider({ children }: Props) {
 
   const deleteProfile = useCallback(
     (id: string) => {
-      dispatch(profilesActions.remove(id))
-      syncToShared(profiles.filter((p) => p.id !== id))
-      dispatch(profileSelectionActions.clearProfile(id))
+      forgetDeleted([id])
+      // With its id, so the group's other apps forget it too.
+      syncToShared(
+        profiles.filter((p) => p.id !== id),
+        id
+      )
     },
-    [profiles, dispatch, syncToShared]
+    [profiles, forgetDeleted, syncToShared]
   )
 
   const selectProfile = useCallback(
@@ -125,7 +152,7 @@ export function ProfilesProvider({ children }: Props) {
     [dispatch]
   )
 
-  return <ProfilesContext.Provider value={{ profiles, lastSelected, loaded, createProfile, updateProfile, deleteProfile, selectProfile }}>{children}</ProfilesContext.Provider>
+  return <ProfilesContext.Provider value={{ profiles, lastSelected, loaded, deletedProfileIds, createProfile, updateProfile, deleteProfile, selectProfile }}>{children}</ProfilesContext.Provider>
 }
 
 export function useProfiles() {

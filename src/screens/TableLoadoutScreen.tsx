@@ -1,5 +1,5 @@
 import { FadingScrollView, getRgb, useAutoPaperTheme } from '@rific/auto-paper'
-import { ConfirmDialog, CornerActionButtons, PopoverBoundsProvider, PressAwayOverlay, useLettering, usePopoverHost, type ViewInstance } from '@tastic/hud/chrome'
+import { ConfirmDialog, CornerActionButtons, PopoverBoundsProvider, PressAwayOverlay, useLettering, usePopoverHost, type ViewInstance, WELL_SHADOW } from '@tastic/hud/chrome'
 import { ReadyButton } from '@tastic/hud/lobby'
 import { router, useFocusEffect, useIsFocused } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -288,7 +288,7 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
   // Each seat's color, as Ready draws the first's.
   const readyColor = seatPreview ? seatPreview(seats[0]?.color ?? themeColors.primary) : (seats[0]?.color ?? themeColors.primary)
   // Filled with it over a game's backdrop, as on the two-seat loadout (readyFill).
-  const readyLook = loadout.backdrop ? readyFill(readyColor) : { surfaceColor: readySurface, dark }
+  const readyLook = loadout.backdrop ? readyFill(readyColor) : { surfaceColor: readySurface, dark, style: readySurface ? styles.shadow : undefined }
   const confirmTitle = confirm?.kind === 'session' ? 'New Session?' : (confirm?.title ?? '')
   const confirmLabel = confirm?.kind === 'remove' ? 'Remove' : confirm?.kind === 'switch' ? 'Switch' : 'New Session'
 
@@ -391,12 +391,14 @@ const styles = StyleSheet.create({
   optionsList: { alignSelf: 'stretch', flexGrow: 1, justifyContent: 'center' },
   // Ready and a second pill beside it share one width, so CONTINUE and NEW read as a pair.
   paired: { width: PAIRED_WIDTH },
-  pill: { borderRadius: 999 },
+  // Over a Backdrop the pills are the theme's surface, white on near white in light mode without the wells' shadow.
+  pill: { borderRadius: 999, boxShadow: WELL_SHADOW },
   // Over everything in its parent but a raised group.
   pressAway: { zIndex: 1 },
   raised: { zIndex: 100 },
   readyRow: { flexDirection: 'row', gap: 12, justifyContent: 'center' },
   // As far under the options as when the seats sat in a footer under the list (its 16 and the footer's 12).
   seats: { alignSelf: 'stretch', marginTop: 28 },
+  shadow: { boxShadow: WELL_SHADOW },
   title: { fontWeight: 'bold' }
 })

@@ -2,10 +2,12 @@ import { removeProfileUnlocks, type UnlockedAchievementsState } from '@tastic/ac
 import { profilesActions } from '@tastic/profile'
 import type { Reducer, UnknownAction } from 'redux'
 
-// Wraps one of a game's reducers so it forgets a profile the moment the Profiles screen deletes it
-// (the shell's deleteProfile dispatches @tastic/profile's profilesActions.remove), with no need for
-// the shell to know which games keep what per profile. A profile a sibling app deleted (a roster
-// sync) is deliberately not cleaned up this way: a failed shared-store read reports an empty roster,
+// Wraps one of a game's reducers so it forgets a profile once it's deleted, with no need for the shell
+// to know which games keep what per profile: the shell dispatches @tastic/profile's
+// profilesActions.remove when the Profiles screen deletes one, and for one deleted in another app, at
+// launch or on coming back (useProfiles.tsx). That action can come again for the same id on a later
+// launch, so `forget` hands back the same state when it holds nothing of the profile's. A profile only
+// missing from the shared roster is never forgotten: a missing or empty roster reads as no profiles,
 // which would erase real players' data for good.
 export function onProfileRemoved<S>(reducer: Reducer<S>, forget: (state: S, profileId: string) => S): Reducer<S> {
   return (state: S | undefined, action: UnknownAction) => {

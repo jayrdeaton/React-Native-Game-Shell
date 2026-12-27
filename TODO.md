@@ -1,0 +1,20 @@
+# TODO
+
+## Code review of the apps (2026-12-24)
+
+This file is new. From the 2026-12-24 review of the eleven released apps: this is the share of it that lands in this package. Each app's TODO.md has its own half under "Code review (2026-12-24)". Found by reading the apps' code and checked against this repo's `src` the same day. Nothing was run on a device. DuelTastic's TODO.md holds the plan for moving pack code into this package, and this section doesn't repeat it.
+
+- **Deleted-profile rule.** Done 2026-12-27, not released (`.claude/CLAUDE.md`, "Deleted profiles are forgotten in every app"). HexFleet has its own roster provider and still keeps a deleted profile's stats.
+- **Pack routes.** `src/app/index.tsx`, `profiles.tsx`, `stats.tsx`, `profile/[id].tsx`, `loadout/[game].tsx` and `play/[game].tsx` are identical in AtlasTastic, DuelTastic and PuckTastic once comments are stripped.
+- **`PassCover`.** AtlasTastic (`src/shared/turns/PassCover.tsx`) and CardTastic (`src/games/table/PassCover.tsx`) share 27 of their 36 to 39 code lines. It belongs here or in `@tastic/hud`.
+- **`seatTheme`.** AtlasTastic keeps a private one (`src/theme.ts:33-40` there), where `createSeatTheme` is exported here. Nothing to change here.
+- **SEO.** DuelTastic's and PuckTastic's `src/seo.tsx` differ in two description constants, and AtlasTastic's has a shorter description and a stale comment. One component here, with the description passed in, would replace all three.
+- **Shared by DuelTastic and PuckTastic.** Match pause plumbing (`useMatchControls` in DuelTastic's `src/shared/match/useMatchFlow.ts:46-78` is the copy to lift), the live play effect (written 11 times in DuelTastic, where one `useLivePlay` would do), and control scheme helpers, guide slice boilerplate and player rankings (those three reported).
+- **`toastStackFrame`.** Exported, and used by `RootLayout` (`src/RootLayout.tsx:32`). CardTastic still has its own, with the older placement inside the title band (`src/components/ThemedToaster.tsx:8-37` there). See the decision below.
+- **`useFrozenWhileHidden` isn't exported.** `src/hooks/useFrozenWhileHidden.ts` is not in `src/index.ts`, and CardTastic carries a copy. Export it, with the README updated in the same change.
+- **`useUnlockToasts`.** In the shell since 2026-12-23. DuelTastic's and PuckTastic's TODO.md record the move, and that `SeatToasters` stays in each app.
+
+### Decided by Jay (2026-12-27)
+
+- **A deleted profile takes its stats and unlocks with it, in every app.** One rule here that the packs share. For a profile deleted in another game, forget it only on an explicit record of the deletion, never because it is missing from the roster: a missing or empty shared roster reads as `[]`, and entries a version can't read are dropped one at a time. Done here and in `@tastic/profile`, not released.
+- **CardTastic's toasts move below the header.** It drops its own `toastStackFrame` for the one here.

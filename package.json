@@ -136,7 +136,7 @@
     "@rific/core": ">=0.5.0",
     "@rific/feedback-press": ">=0.15.0",
     "@rific/gestures": ">=0.1.5",
-    "@rific/splash-gate": ">=0.2.3",
+    "@rific/splash-gate": ">=0.3.0",
     "@rific/toaster": ">=0.10.1",
     "@tastic/achievements": ">=0.6.0",
     "@tastic/core": ">=0.16.0",

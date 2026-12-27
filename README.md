@@ -406,11 +406,15 @@ actions and defaults are exported for a pack's own code and its tests.
 
 - `usePack()`: the `PackDefinition`. `usePackGame(id)`: one of its games, or undefined for an id the
   pack doesn't have. `PackProvider` (`pack`, `children`) provides them.
-- `useProfiles()`: `profiles`, `lastSelected` (each seat's profile id, or null), `loaded`,
+- `useProfiles()`: `profiles`, `lastSelected` (each seat's profile id, or null), `loaded`, `deletedProfileIds`,
   `createProfile(input)`, `updateProfile(id, patch)`, `deleteProfile(id)` (which also clears it from
   any seat) and `selectProfile(seat, profileId)`. Its `ProfilesProvider` reconciles the saved roster
   with `@tastic/profile`'s shared one in the App Group `group.com.infinitetoken.tastic` once at launch
-  (`loaded` turns true then, and the splash screen waits for it) and keeps the two in step.
+  (`loaded` turns true then, and the splash screen waits for it) and keeps the two in step. A profile
+  deleted here or in another app of the group is forgotten in both: each dispatches `profilesActions.remove`,
+  which every reducer in `onProfileRemoved` answers (more than once for the same id over later launches). For
+  what a pack keeps outside its reducers, `deletedProfileIds` lists every profile known to be deleted. One
+  that's missing from `profiles` and not listed there wasn't deleted: keep its data.
 - `useSeatColors(p2IsHuman)`: both seats' live colors and their pickers' handlers (`p1Color`,
   `p2Color`, `handleP1ColorChange`, `handleP2ColorChange`), with the theme following them (see
   `seatTheme`). A pick of the other seat's current color swaps the two. In a pack with `partyCpus` the
@@ -760,7 +764,7 @@ what the shell started using (noted in the table).
 | `react`, `react-native` | >=19.3.0, >=0.88.0 | everything |
 | `expo-router` | >=58.0.23 | the stack, the routes, `safeBack`, focus effects, the web tab title |
 | `expo-font`, `@expo/vector-icons` | >=58.0.8, >=15.1.1 | the icon font and the pack's `fonts`, behind the splash screen |
-| `expo-splash-screen`, `@rific/splash-gate` | >=58.0.10, >=0.2.3 | holding the splash screen until the theme, fonts and profiles are ready and the first screen is drawn |
+| `expo-splash-screen`, `@rific/splash-gate` | >=58.0.10, >=0.3.0 | holding the splash screen until the theme, fonts and profiles are ready and the first screen is drawn |
 | `expo` | >=58.0.0 | `isRunningInExpoGo`, so the splash screen's fade is set only where it can be |
 | `expo-constants` | >=58.0.12 | the web tab title |
 | `expo-blur`, `@react-native-masked-view/masked-view` | >=58.0.4, >=0.3.2 | auto-paper's blur and its scroll fade, Home's fading scrollers |
