@@ -27,9 +27,8 @@ Done in all 15 packs on 2026-12-29, each on hud 0.54.0 and shell 0.47.0. Still t
 
 ## Take the packs' own `useKeepAwake` out (2026-12-29)
 
-`PlayRoute` keeps the screen on over every board (`.claude/notes/match.md`, "Keep Awake over every board"), so a pack's own `useKeepAwake` calls do nothing more. Out of 14 packs on 2026-12-29, each on 0.48.0. Still to do, both skipped because another session was working in them:
+`PlayRoute` keeps the screen on over every board (`.claude/notes/match.md`, "Keep Awake over every board"), so a pack's own `useKeepAwake` calls do nothing more. Out of 15 packs on 2026-12-29, each on 0.48.0. Still to do, skipped because another session was working in it:
 
-- **AtlasTastic** (on 0.48.0): `PlayScreen.tsx` in `compare`, `find`, `place`, `puzzle` and `shape`, and the line about it in `.claude/notes/puzzle.md`
 - **SolSeed** (on 0.47.0): `games/solseed/PlayScreen.tsx`
 
 What to keep:
