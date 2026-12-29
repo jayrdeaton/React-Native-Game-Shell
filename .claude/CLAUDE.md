@@ -1317,3 +1317,12 @@ Jay asked whether his apps should link to each other or the website, and said ye
 - **The status bar** (`src/settingsPage.ts`, `AppStack`): the page is on the theme's surface, so while it's up the stack's bar is the theme's, over the pack's `useScreenOptions` and a dark Stage's screens. Through the stack's options rather than the screen's own `setOptions`, which would need putting back to a value only the stack knows. A pack that sets the bar in a route's own options isn't covered.
 - Tests: `packSections.test.tsx` ("Settings' links and page"), `packRoot.test.tsx` ("the status bar over Settings' page").
 - **To release:** hud 0.54.0 first; then `npm install` here (the ranges in `package.json` are already on it, the lockfile isn't), and this checkout doesn't typecheck until then.
+
+## The packs' web pages and `useRecordGame` (2026-12-29, unreleased: 0.47.0)
+
+Two pieces every game had a copy of. Jay: shared logic goes in a package, never copied per app.
+
+- **`src/seo.tsx`** was `src/seo.tsx` in 15 packs, the same code but for their copy, which is now `PackDefinition.seo` (`PackSeo`). The functions take `pack`, since `generateMetadata` runs outside React; `PageTitle` and `GamePageTitle` read it from `usePack`. Expo inlines `EXPO_BASE_URL` in packages too, so the canonical links keep the build's path.
+- **A pack with no `seo`** throws when a route asks for metadata, so its export fails rather than putting pages up with no description. A pack that doesn't ask (AlphaTastic, one page with its own) needs none.
+- **`useProfileId`** reads the store, not `useProfiles`: TurtleMaze's Settings rows call it, and Settings draws through a Portal outside `ProfilesProvider`, where `useProfiles` throws.
+- **Tests:** `seo.test.tsx`, `useRecordGame.test.tsx`. Checked on the games too: the old and new code gave the same metadata for all 15 packs' copy, and the static exports of Rampant Rats and PuckTastic were the same page for page.

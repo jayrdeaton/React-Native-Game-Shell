@@ -503,6 +503,24 @@ export interface PackStatsReset {
   labels: (name: string | null) => { label: string; title: string; body: string }
 }
 
+// What a pack's web pages say in search results, link previews and the browser's tab (seo.tsx).
+export interface PackSeo {
+  // What the pack is, in a sentence or two: its games by name, which is what people search for. Home's description, and every other
+  // page's but a game's.
+  description: string
+  // A line added after the blurb on each game's page ("One of five tabletop puck games in PuckTastic, free in your browser with no
+  // ads."). Unset, a game's page has its blurb alone.
+  gameDescription?: string
+  // The pack's name in its home page's title, where it's longer than `name` (CardTastic's App Store name, "CardTastic: Solitaire &
+  // More", which keeps the word people search for).
+  homeName?: string
+  // A game's name in its page's title, where people search for it by more than its own (CardTastic's "Klondike Solitaire"). Unset is
+  // its title. A game named the same as the pack is named once.
+  gameName?: (game: PackGameDefinition) => string
+  // Its App Store listing's id, once it's released: Safari on an iPhone or iPad then offers the app in a banner over every page.
+  appStoreId?: string
+}
+
 export interface PackDefinition {
   name: string
   // The Home wordmark's two lines.
@@ -583,6 +601,8 @@ export interface PackDefinition {
   labelStyle?: TextStyle
   // The version label in Settings: src/constants/release.ts's otaVersion, which the OTA tooling bumps.
   otaVersion: number
+  // Its web pages' descriptions and titles (PackSeo), for a pack whose routes export the shell's metadata (homeMetadata and the rest).
+  seo?: PackSeo
   // The pack's own Settings sections (how cards look, how play is helped along), in every Settings
   // dialog under the shell's own rows and any a play screen adds. Their values live in `reducers`.
   SettingsSections?: ComponentType

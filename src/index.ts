@@ -2,7 +2,7 @@
 // and store, and every screen, game and shared piece reads the pack through usePack().
 export { PackProvider, usePack, usePackGame } from './PackContext'
 export { RootLayout } from './RootLayout'
-export { type CpuSeat, type FeedbackSounds, type GameDefinition, type GameGuide, type GameGuideContext, type GameIconProps, type GameLoadout, type GamePreviewProps, type GameRulesProps, GUEST_PLAYER_ID, type GuidelessGameDefinition, type HeroTitleProps, type HomeTab, humanSeatsFor, type LoadoutBackdropProps, type LoadoutOptionsProps, type PackDefinition, type PackGameDefinition, type PackGuide, type PackStatsReset, type PackStatsSectionsProps, type PackStatsTab, type PartySeat, partySeatsFor, type PlayerCount, type RoundMode, roundModeFor, type Seat, type SeatControlLook, type SeatTwo, seatTwoChoices, seatTwoFor, type StackScreenOptions, type TableLoadout, type TableRoundSeat, type TableSeat, type TableSeatEntry, type TableSecondAction, type TableSource, type TwoSeatRoundMode } from './types'
+export { type CpuSeat, type FeedbackSounds, type GameDefinition, type GameGuide, type GameGuideContext, type GameIconProps, type GameLoadout, type GamePreviewProps, type GameRulesProps, GUEST_PLAYER_ID, type GuidelessGameDefinition, type HeroTitleProps, type HomeTab, humanSeatsFor, type LoadoutBackdropProps, type LoadoutOptionsProps, type PackDefinition, type PackGameDefinition, type PackGuide, type PackSeo, type PackStatsReset, type PackStatsSectionsProps, type PackStatsTab, type PartySeat, partySeatsFor, type PlayerCount, type RoundMode, roundModeFor, type Seat, type SeatControlLook, type SeatTwo, seatTwoChoices, seatTwoFor, type StackScreenOptions, type TableLoadout, type TableRoundSeat, type TableSeat, type TableSeatEntry, type TableSecondAction, type TableSource, type TwoSeatRoundMode } from './types'
 
 // The screens behind an app's routes (src/app/ stays in the app: expo-router only reads routes there).
 export { EditProfileRoute } from './screens/EditProfileRoute'
@@ -12,6 +12,8 @@ export { HomeScreen } from './screens/HomeScreen'
 export { PREVIEW_ASPECT } from './screens/homeLayout'
 export { ProfilesRoute } from './screens/ProfilesRoute'
 export { StatsScreen } from './screens/StatsScreen'
+// The web pages those routes export: each one's metadata, for its generateMetadata, and its title in the tab (PackDefinition.seo).
+export { gameMetadata, GamePageTitle, homeMetadata, PageTitle, screenMetadata } from './seo'
 
 // What a game's own screens use.
 export { GuideHost, useGameGuide } from './components/GuideHost'
@@ -28,7 +30,9 @@ export { useBackBlock } from './hooks/useBackBlock'
 export { useOpponent } from './hooks/useOpponent'
 export { useParty } from './hooks/useParty'
 export { usePartySeatColors } from './hooks/usePartySeatColors'
+export { useProfileId } from './hooks/useProfileId'
 export { ProfilesProvider, useProfiles } from './hooks/useProfiles'
+export { useRecordGame } from './hooks/useRecordGame'
 export { PARTY_MIN_WINDOW, useRoomForParty } from './hooks/useRoomForParty'
 export { useSeatColors } from './hooks/useSeatColors'
 export { type Seating, useSeating } from './hooks/useSeating'

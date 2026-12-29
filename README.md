@@ -126,6 +126,8 @@ package ecosystem, on [`@tastic/hud`](https://github.com/jayrdeaton/react-native
   grid of preview tiles on a wide screen, split into tabs where the pack has them), `LoadoutRoute` and `PlayRoute` (`loadout/[game]`,
   `play/[game]`), `ProfilesRoute`, `EditProfileRoute` (`profile/[id]`, one profile's Edit Profile
   screen, which Profiles pushes with the profile's id or `new`; a profile made there is picked for the seat whose Manage opened Profiles) and `StatsScreen`.
+- **The web pages** those routes export: `homeMetadata`, `gameMetadata` and `screenMetadata` for each route's
+  `generateMetadata`, and `PageTitle` and `GamePageTitle` for the tab (see [The web pages](#the-web-pages-seo-0470)).
 - **The store**: `createPackStore(pack, { keyPrefix, migrate, blacklist, serializableIgnoredPaths,
   middleware })` builds one persisted store from the shell's keys (theme, haptics, sound, Keep Awake,
   profiles, seat selection, seat colors, app settings, seat 2, the never-saved `liveplay`, `party` in a
@@ -139,7 +141,7 @@ package ecosystem, on [`@tastic/hud`](https://github.com/jayrdeaton/react-native
   `usePack` and `usePackGame`, `useActiveRound`, `useProfiles`, `useSeatColors`, `useOpponent`,
   `useAppSettings`, `useGameGuide`, `useGuideCovering`, `useAtComputer`, `roundModeFor`, `humanSeatsFor`, `seatTwoFor`, `seatTwoChoices`,
   `useParty`, `useSeating`, `useRoomForParty`, `usePartySeatColors`, `partySeatsFor`, `colorDistance`, `createSeatTheme`,
-  `useUnlockToasts` (a toast per achievement unlocked), `HomeIntroProvider`, `HomeIntroPicture` and `useHomeIntro` (the app opening on the splash's picture),
+  `useUnlockToasts` (a toast per achievement unlocked), `useProfileId` and `useRecordGame` (who's playing a game for one person, and recording it), `HomeIntroProvider`, `HomeIntroPicture` and `useHomeIntro` (the app opening on the splash's picture),
   `MatchChips`, `SettingsDialog`, `safeBack`, `useBackBlock` (Android's and the browser's back
   mid-match open Quit Match?), `Staged` (a long page a few parts at a time) and `imageGameIcon` (see [Hooks and helpers](#hooks-and-helpers)).
 
@@ -196,6 +198,8 @@ export function generateStaticParams() {
 export default LoadoutRoute
 ```
 
+For the web build, each route also exports its page's metadata: see [The web pages](#the-web-pages-seo-0470).
+
 The game id comes second in a route, never first: expo-router strips the web build's base path off
 the front of an in-app link, so a route starting with a game id equal to the base path
 (`boxhockey/loadout` under `/boxhockey`) would lose that segment.
@@ -215,6 +219,7 @@ the front of an in-app link, so a route starting with a game id equal to the bas
 | `titleStyle?` | The lettering of the pack's titles alone (a title font, AlphaTastic's), laid over each title's own type: Home's game cards, each loadout's header, the stats screen's title and game headings, every hud dialog's title (the shell mounts hud's `DialogHeaderStyleProvider` in the standard tone, so the big icon and accent color stay), each How to Play card's title (`@tastic/hud` 0.38.0+) and the Profiles and Edit Profile titles (`@tastic/profile` 0.27.0+). Needs `@tastic/hud` with `titleStyle` in the standard tone and on `BaseStatsScreen`. |
 | `labelStyle?` | The lettering of the pack's small labels alone, laid over each one's own type: the stats screen's and Home's tabs, the stats screen's section headings (the Achievements tab's too, `@tastic/hud` 0.38.0+), the Settings sheet's sections, every `@tastic/profile` picker pill, a loadout's READY? (`@tastic/hud` 0.38.0+) and Edit Profile's headings (`@tastic/profile` 0.28.0+). The shell mounts hud's `LetteringProvider` with it and `titleStyle`. Needs `@tastic/hud` with `LetteringProvider` and `@tastic/profile` reading it. |
 | `otaVersion` | The version label in Settings. |
+| `seo?` | (0.47.0+) What its web pages say in search results, link previews and the browser's tab (`PackSeo`). See [The web pages](#the-web-pages-seo-0470). |
 | `useSettingsRules?` | A hook returning what goes first in every Settings dialog, above the shell's rows: the rules of the game it's opened in. Null where there's nothing (Home). |
 | `SettingsSections?` | The pack's own Settings sections, in every Settings dialog, under the shell's rows and any a play screen adds. Settings is a full page in every pack (0.47.0+, hud's `presentation='page'`), and the status bar follows it while it's up, over a `Backdrop` or a dark `Stage` too. A test that closes Settings presses its Back, not Done. |
 | `links?` | (0.47.0+) The web pages Settings' ABOUT section opens, hud's `SettingsLinks` (`moreGames`, `support`, `privacy`). Unset is the games hub's (games.infinitetoken.com, its support page and its privacy policy), which every Tastic game shares. A pack's own replace all three, and one left out has no row. |
@@ -401,6 +406,51 @@ actions and defaults are exported for a pack's own code and its tests.
   `forgetProfileAchievements(dropStats)` is a `forget` for a `createAchievementsSlice` state: it drops
   the profile's unlocks, and its stats through `dropStats(stats, profileId)`.
 
+### The web pages (`seo`, 0.47.0+)
+
+What each page of a pack's web build says in search results, link previews and the browser's tab. The pack gives its
+copy once, in `PackDefinition.seo` (`PackSeo`):
+
+| Field | |
+| --- | --- |
+| `description` | What the pack is, naming its games, which is what people search for: Home's description, and every other page's but a game's. |
+| `gameDescription?` | A line added after the blurb on each game's page. Unset, it has its blurb alone. |
+| `homeName?` | The pack's name in Home's title, where it's longer than `name` (`'CardTastic: Solitaire & More'`). |
+| `gameName?` | `(game) => string`, a game's name in its page's title. Unset is its `title`. A game with the pack's own name isn't named twice. |
+| `appStoreId?` | Its App Store listing's id: Safari on an iPhone or iPad offers the app in a banner over every page. |
+
+Expo Router reads `generateMetadata` only from the app's own routes, so each route exports the shell's and draws the
+title that stays in the tab once the app has loaded:
+
+```tsx
+// index.tsx
+export const generateMetadata: GenerateMetadataFunction = () => homeMetadata(pack)
+
+export default function Home() {
+  return (
+    <>
+      <PageTitle />
+      <HomeScreen />
+    </>
+  )
+}
+
+// stats.tsx, profiles.tsx and any page of the pack's own, by its name and path, with <PageTitle name='Stats' />
+export const generateMetadata: GenerateMetadataFunction = () => screenMetadata(pack, 'Stats', '/stats')
+
+// loadout/[game].tsx and play/[game].tsx, with <GamePageTitle />
+export const generateMetadata: GenerateMetadataFunction = (_request, { game }) => gameMetadata(pack, game)
+```
+
+- `homeMetadata(pack)`, `gameMetadata(pack, id)` and `screenMetadata(pack, name, path)` return Expo Router's `Metadata`:
+  the title ("Air Hockey | PuckTastic | Infinite Token Games"), the description, the canonical link and the link
+  previews. They throw for a pack with no `seo`.
+- A game's loadout and play pages both name the one Home opens as their canonical, so search engines count them as one.
+  An id the pack doesn't have gets Home's.
+- `screenMetadata`'s pages are kept out of search results (`noindex`): they're this device's own records.
+- Every address is on games.infinitetoken.com, under the path the build is served from (Expo's `experiments.baseUrl`).
+- `PageTitle` (`name` for a screen, none for Home) and `GamePageTitle` draw nothing in the native apps.
+
 ### Hooks and helpers
 
 `RootLayout` mounts every provider these read.
@@ -416,6 +466,18 @@ actions and defaults are exported for a pack's own code and its tests.
   which every reducer in `onProfileRemoved` answers (more than once for the same id over later launches). For
   what a pack keeps outside its reducers, `deletedProfileIds` lists every profile known to be deleted. One
   that's missing from `profiles` and not listed there wasn't deleted: keep its data.
+- `useProfileId()` (0.47.0+): seat 1's profile id, or null for the guest. It reads the store alone, so it also works in the
+  pack's `SettingsSections`, where `useProfiles` throws: Settings draws outside `ProfilesProvider`.
+- `useRecordGame(record)` (0.47.0+): for a game one person plays, a function that records a finished game with the game's own
+  `record` (`createGameStats`' `useStats().record`) for whoever is in seat 1, and shows a toast for each achievement it
+  unlocks (`useUnlockToasts`), named for the profile that played.
+
+  ```ts
+  const profileId = useProfileId()
+  const recordGame = useRecordGame(sprintStats.useStats().record)
+  // When the game ends:
+  recordGame((stats) => applySprint(stats, result, profileId))
+  ```
 - `useSeatColors(p2IsHuman)`: both seats' live colors and their pickers' handlers (`p1Color`,
   `p2Color`, `handleP1ColorChange`, `handleP2ColorChange`), with the theme following them (see
   `seatTheme`). A pick of the other seat's current color swaps the two. In a pack with `partyCpus` the
@@ -633,6 +695,8 @@ profile or "Achievement unlocked" for a guest. `useUnlockToasts()` returns a sta
 - `stacks`: seat to the `@rific/toaster` stack its toasts go to, for a pack that draws a `Toaster` per seat.
   `SEAT_TOAST_STACKS` names one for each of seats 1 to 4. Without it they show on the shell's own.
 
+A game for one person gets this and its recording together from `useRecordGame` ([Hooks and helpers](#hooks-and-helpers)).
+
 The same achievement for two guests on one stack is one toast. The types are `UnlockedAchievement`, `SeatOwnerNames`,
 `SeatStacks` and `ShowUnlockToasts`.
 
@@ -763,7 +827,7 @@ what the shell started using (noted in the table).
 | Peer | Floor | Used for |
 | --- | --- | --- |
 | `react`, `react-native` | >=19.3.0, >=0.88.0 | everything |
-| `expo-router` | >=58.0.23 | the stack, the routes, `safeBack`, focus effects, the web tab title |
+| `expo-router` | >=58.0.23 | the stack, the routes, `safeBack`, focus effects, the web tab title and each web page's metadata |
 | `expo-font`, `@expo/vector-icons` | >=58.0.8, >=15.1.1 | the icon font and the pack's `fonts`, behind the splash screen |
 | `expo-splash-screen`, `@rific/splash-gate` | >=58.0.10, >=0.3.0 | holding the splash screen until the theme, fonts and profiles are ready and the first screen is drawn |
 | `expo` | >=58.0.0 | `isRunningInExpoGo`, so the splash screen's fade is set only where it can be |
