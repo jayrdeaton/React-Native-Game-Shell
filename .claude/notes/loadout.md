@@ -108,3 +108,10 @@ Jay, a yellow player in AtlasTastic in light mode: "The ready button should prob
 ## The frosted sheet nearer the middle (2026-12-22, released in 0.42.0)
 
 Jay, in AtlasTastic: "Why is dark mode so much easier to see through the blur than light mode?", then "I'd like them to be somewhere in the middle", and "Use 80 and 45" from a set of levels on its own setup screen. `sheetSurface` (`src/components/LoadoutSheet.tsx`) washes the sheet's blur with 0.45 of the theme's surface in dark mode (it was 0.15) and 0.8 in light mode over a dark stage (0.9). A light stage in light mode keeps 0.15; no pack has one. Measured there on the web, small captions against the sheet: dark over the blue globe 5.4:1 (3.5 before), light over black space 5.7:1 (7.3 before), and light at 0.75 5:1 and at 0.6 3.2:1, the whole sheet turning grey, so light mode has little room left. `MatchChips`' buttons are as they were. Test: `loadoutOptions.test.tsx`.
+
+## The controls held back over a solid sheet (2026-12-29, released in 0.48.0)
+
+Jay, on AtlasTastic's Android build: "going back from puzzle blacks for instance out part of the globe for a second". Android has no blur target, so auto-paper's `BlurView` draws the sheet as the theme's solid surface there, near black in dark mode, and it came up over the globe while the globe was still where the game had it, waiting for the screen to be built before it flew up (recorded on an emulator: the lower half of the globe under the sheet for 0.3 seconds, longer on a slow phone). The map itself never drew a gap. On iOS the sheet is frosted and shows the globe through.
+
+- **`LoadoutBackdropProps.controlsShown`**, a shared value the backdrop may set: 0 as the loadout is come back to, and up to 1 as what it draws gets clear of the sheet. It fades `loadout-column` (the sheet, the options, the seats and Ready), not the header. `useControlsShown` (`src/components/LoadoutSheet.tsx`) gives it only where the sheet is solid (Android, or the player's Blur off), so iOS is as it was, and puts it back to 1 if the sheet goes or turns frosted.
+- Tests: `loadoutOptions.test.tsx` and `tableLoadout.test.tsx`, "a game's backdrop".

@@ -5,14 +5,14 @@ import { router, useFocusEffect, useIsFocused } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, BackHandler, StyleSheet, View } from 'react-native'
 import { Text } from 'react-native-paper'
-import { useReducedMotion } from 'react-native-reanimated'
+import Animated, { useReducedMotion } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useDispatch } from 'react-redux'
 import type { Action, Dispatch } from 'redux'
 
 import { replaySubject } from '../components/GuideCards'
 import { useGameGuide } from '../components/GuideHost'
-import { LoadoutSheet, useLoadoutSheet } from '../components/LoadoutSheet'
+import { LoadoutSheet, useControlsShown, useLoadoutSheet } from '../components/LoadoutSheet'
 import { PLAYERS_BUTTON_ID, PlayersButton } from '../components/PlayersButton'
 import { useRulesSheet } from '../components/RulesSheet'
 import { SettingsDialog } from '../components/SettingsDialog'
@@ -251,6 +251,7 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
   // Over a game's backdrop the options and seats rest at the bottom on a frosted sheet, the room above it the backdrop's.
   const sheetOn = !!loadout.backdrop
   const sheet = useLoadoutSheet(sheetOn)
+  const controls = useControlsShown(sheetOn)
   const seatsRef = useRef<ViewInstance>(null)
   // The room the seats' and the Players button's menus open into: the list as it shows, down to the seats' top. So
   // every one opens up, over the options (or the seats before its own), never down over the seats after it (which
@@ -297,7 +298,7 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
       {/* The game's backdrop, behind everything, every touch passing through it (GameLoadout.backdrop) */}
       {loadout.backdrop && (
         <View style={StyleSheet.absoluteFill} pointerEvents='none'>
-          {loadout.backdrop({ insets, headerHeight: HEADER_TOP + HEADER_ROW_HEIGHT + insets.top, sheetHeight: sheet.height, dark, covered, focused })}
+          {loadout.backdrop({ insets, headerHeight: HEADER_TOP + HEADER_ROW_HEIGHT + insets.top, sheetHeight: sheet.height, controlsShown: controls.shown, dark, covered, focused })}
         </View>
       )}
       {pack.useTable ? null : <SeatOneTheme />}
@@ -321,7 +322,7 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
           </Text>
         </View>
 
-        <View testID='loadout-column' style={styles.alone} onLayout={sheetOn ? sheet.onColumnLayout : undefined}>
+        <Animated.View testID='loadout-column' style={[styles.alone, controls.style]} onLayout={sheetOn ? sheet.onColumnLayout : undefined}>
           {/* Over a game's backdrop, the options and seats rest at the bottom on one frosted sheet with Ready */}
           <LoadoutSheet top={sheet.top} />
           <View ref={listBounds} testID='loadout-list-bounds' collapsable={false} style={styles.listBounds}>
@@ -356,7 +357,7 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
               ) : null}
             </View>
           </View>
-        </View>
+        </Animated.View>
       </View>
 
       <SettingsDialog visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} onShowHowToPlay={showHowToPlay} onShowRules={rules.open} showProfile />

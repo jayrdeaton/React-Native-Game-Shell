@@ -5,7 +5,7 @@ import { useOptionsCompact } from '@tastic/hud/lobby'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { router } from 'expo-router'
 import { type ReactNode } from 'react'
-import { BackHandler, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
+import { BackHandler, Platform, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import * as RNPaper from 'react-native-paper'
 
 import { sheetSurface } from '../components/LoadoutSheet'
@@ -486,6 +486,23 @@ describe("a game's backdrop", () => {
     expect(StyleSheet.flatten(screen.getByTestId('loadout-sheet').props.style)).toMatchObject({ position: 'absolute', top: 388, bottom: 0, left: 0, right: 0 })
     expect(screen.getByTestId('loadout-sheet').props.pointerEvents).toBe('none')
     expect(backdrop.mock.lastCall![0].sheetHeight).toBe(312)
+  })
+
+  // Jay, 2026-12-29, of AtlasTastic on Android: "going back from puzzle blacks for instance out part of the globe".
+  it('lets the backdrop hold the controls back where the sheet is solid, on Android, and nowhere it shows through', async () => {
+    const backdrop = jest.fn((_props: LoadoutBackdropProps) => <View testID='game-backdrop' />)
+    const game = standInGame('map', { seatTwo: undefined, useLoadout: () => ({ ...recordingLoadout, backdrop }) }) as LoadoutGame
+    const column = () => StyleSheet.flatten(screen.getByTestId('loadout-column').props.style)
+    const view = await renderLoadout({}, 'cpu', game)
+    expect(backdrop.mock.lastCall![0].controlsShown).toBeUndefined()
+    expect(column().opacity).toBeUndefined()
+    await view.unmount()
+
+    const android = jest.replaceProperty(Platform, 'OS', 'android')
+    await renderLoadout({}, 'cpu', game)
+    expect(backdrop.mock.lastCall![0].controlsShown?.get()).toBe(1)
+    expect(column()).toMatchObject({ flex: 1, opacity: 1 })
+    android.restore()
   })
 
   // Jay, 2026-12-22, of light mode's sheet at 0.9 and dark's at 0.15: "somewhere in the middle", then "Use 80 and 45".

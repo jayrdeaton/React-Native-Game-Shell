@@ -12,7 +12,7 @@ On npm since 2026-10-29. It began as the `src/shell/` folder PuckTastic and Duel
 
 - **This file is the rules as they stand.** The README documents what each option, hook and component does. The reasons, measurements and history are in `.claude/notes/`, one file per topic, and each section below names its own. Read the one you need before you change that part.
 - **Keep it short.** When a rule changes, rewrite it here. Put the story (what Jay said, what was measured, what was tried) in the notes file, dated. Don't add a dated section here for each change.
-- **When two notes disagree, the later date wins.** Many old entries say "unreleased": everything up to 0.47.0 is out.
+- **When two notes disagree, the later date wins.** Many old entries say "unreleased": everything up to 0.48.0 is out.
 - The index at the end lists every section title this file used to have. Code comments and other repos cite those titles.
 
 ## Commands
@@ -127,7 +127,7 @@ Notes: `notes/loadout.md`, and `notes/shared-screen.md` for two or more people.
 - **A match starts once each time everyone is Ready.** A window changing the number of people starts Ready over.
 - **A layout change for a new number of people is drawn at once.** Only a window changing shape fades, so `useDualZoneLayout` is handed the window's shape alone.
 - **Narrow windows:** `fitSideBySide` brings the halves closer, then cuts labels short. Below about 360pt two seat menus side by side overlap, which Jay accepted. Don't reopen it.
-- **A game can** place the seat buttons (`placesSeats`), draw its own start (`drawsReady`), or draw a `backdrop` behind it all. Over a backdrop the options rest on one frosted sheet (`LoadoutSheet`), and Ready is filled with the seat's color.
+- **A game can** place the seat buttons (`placesSeats`), draw its own start (`drawsReady`), or draw a `backdrop` behind it all. Over a backdrop the options rest on one frosted sheet (`LoadoutSheet`), and Ready is filled with the seat's color. **The sheet is solid on Android** and with Blur off, so there a backdrop can hold the controls back (`controlsShown`) until what it draws is clear of them.
 
 ### Menus
 
@@ -254,7 +254,7 @@ Every section title this file had before 2026-12-29, by the file in `.claude/not
 - **`home.md`:** Home's tabs; Home's row blurbs wrap to three lines; Home grows on a big screen; Home's trophy and cog scroll away with the games; Home's scrollers don't fade; Home builds nothing while it scrolls; Home's grid in the middle of its pane; A drag on Home opens nothing; Home's grid on a wide screen: no lone card, whole corners, even rows
 - **`how-to-play.md`:** How to Play over the board; How to Play from Settings, in the loadout and in a match; Home's rules buttons off by default, and a Rules row in Settings
 - **`launch-and-speed.md`:** Home's launch and tab switch on a slow phone; A resume showed Home first (0.21.0), and the fix; The stats screen on a slow phone: `Staged`; One icon set, not the whole barrel
-- **`loadout.md`:** The loadout on a felt; The loadout's header, and Ready a game's own; Every seat button names its seat; The options as a list with one person; Ready stays put while a menu is open; CONTINUE and NEW beside each other; A game's backdrop behind its loadout; Ready filled over a game's backdrop; The frosted sheet nearer the middle
+- **`loadout.md`:** The loadout on a felt; The loadout's header, and Ready a game's own; Every seat button names its seat; The options as a list with one person; Ready stays put while a menu is open; CONTINUE and NEW beside each other; A game's backdrop behind its loadout; Ready filled over a game's backdrop; The frosted sheet nearer the middle; The controls held back over a solid sheet
 - **`look-and-stage.md`:** A Stage behind the whole stack; A theme from the player's color alone: `createSeatTheme`; A stage dark whatever the theme: `stageDark`; The pack's palette tone: `paletteTone`; The app opening: `HomeIntroProvider` and `HomeIntroPicture`; The pack's own surfaces: `surfaces`; The pack's own dialogs and buttons: `DialogSurface` and `buttons`; The pack's own menus and dials: `menuSurface` and `dialFace`
 - **`match.md`:** The chips over a match; Back mid-match; Edge Guard on Android; Edge Guard on by default for a pack that asks; Keep Awake over every board
 - **`pack-options.md`:** What a pack can leave out or add; What CardTastic needs; A pack whose every game opens a loadout

@@ -15,7 +15,7 @@ import type { Action, Dispatch } from 'redux'
 
 import { replaySubject } from '../components/GuideCards'
 import { useGameGuide } from '../components/GuideHost'
-import { LoadoutSheet, useLoadoutSheet } from '../components/LoadoutSheet'
+import { LoadoutSheet, useControlsShown, useLoadoutSheet } from '../components/LoadoutSheet'
 import { hasPlayersButton, PLAYERS_BUTTON_ID, PlayersButton } from '../components/PlayersButton'
 import { useRulesSheet } from '../components/RulesSheet'
 import { SettingsDialog } from '../components/SettingsDialog'
@@ -642,6 +642,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   // One person's controls rest at the bottom on a frosted sheet over a game's backdrop, the room above it the backdrop's.
   const sheetOn = !!loadout.backdrop && !shared
   const sheet = useLoadoutSheet(sheetOn)
+  const controls = useControlsShown(sheetOn)
   const zoneOrder = useOpenOrder([optionsPopoverOpen ? sharedHost.openId : null, shared ? controlsHost.openId : null, p2Host.openId, p3Host.openId, p4Host.openId])
   const elevated = { sharedElevated: zoneOrder[0], p1Elevated: zoneOrder[1], p2Elevated: zoneOrder[2] }
   // Quarters with three or four people in any window; two face to face in a tall one, side by side otherwise.
@@ -654,7 +655,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
       {/* The game's backdrop, behind everything, every touch passing through it (GameLoadout.backdrop) */}
       {loadout.backdrop && (
         <View style={StyleSheet.absoluteFill} pointerEvents='none'>
-          {loadout.backdrop({ insets, headerHeight: HEADER_TOP + HEADER_ROW_HEIGHT + insets.top, sheetHeight: sheet.height, dark, covered, focused })}
+          {loadout.backdrop({ insets, headerHeight: HEADER_TOP + HEADER_ROW_HEIGHT + insets.top, sheetHeight: sheet.height, controlsShown: controls.shown, dark, covered, focused })}
         </View>
       )}
       {/* The Settings dialog stays outside this frame: it renders through a Portal. */}
@@ -697,7 +698,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
           // 2026-12-05: Ready rested under it, and nothing said the list scrolled). Every menu in the list
           // keeps within the scroll view, which cuts off what hangs past it, and a tap on its empty space
           // closes one, as the frame's own press-away does above it; the footer's menus open over the list.
-          <View testID='loadout-column' style={styles.alone} onLayout={sheetOn ? sheet.onColumnLayout : undefined}>
+          <Animated.View testID='loadout-column' style={[styles.alone, controls.style]} onLayout={sheetOn ? sheet.onColumnLayout : undefined}>
             {/* Over a game's backdrop, the options rest at the bottom of the list on one frosted sheet with the footer */}
             <LoadoutSheet top={sheet.top} />
             <View ref={listBounds} collapsable={false} style={styles.listBounds}>
@@ -732,7 +733,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
                 {seatOne}
               </View>
             )}
-          </View>
+          </Animated.View>
         )}
       </View>
 

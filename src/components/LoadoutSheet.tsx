@@ -1,6 +1,7 @@
 import { BlurView, useAutoPaperTheme, useBlur } from '@rific/auto-paper'
-import { useCallback, useState } from 'react'
-import { type LayoutChangeEvent, StyleSheet } from 'react-native'
+import { useCallback, useEffect, useState } from 'react'
+import { type LayoutChangeEvent, Platform, StyleSheet } from 'react-native'
+import { type SharedValue, useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
 
 import { useStageDark } from '../hooks/useStageDark'
 
@@ -34,6 +35,30 @@ export function useLoadoutSheet(on: boolean) {
   const top = on && optionsTop !== undefined ? Math.max(0, optionsTop - SHEET_GAP) : undefined
   const height = top !== undefined && column !== undefined ? Math.max(0, column - top) : 0
   return { top, height, onColumnLayout, onOptionsLayout }
+}
+
+// How much of the controls on the sheet shows (LoadoutBackdropProps.controlsShown), for a backdrop to hold them back until
+// it's clear of them. Only over a solid sheet, which blacks out what's still behind it: come back to from a game on
+// Android, AtlasTastic's globe was cut off by it until it had flown up out of its way (Jay, 2026-12-29: "going back from
+// puzzle blacks for instance out part of the globe for a second"). A frosted one shows it through. `shown` is undefined
+// where there's nothing to hold, and `style` nothing to draw.
+export function useControlsShown(on: boolean) {
+  const solid = useSheetSolid()
+  const holds = on && solid
+  const value = useSharedValue(1)
+  // Whatever was held back is there again once the sheet can't be held (a second person sits down, Blur turned on).
+  useEffect(() => {
+    if (!holds) value.set(1)
+  }, [holds, value])
+  const fade = useAnimatedStyle(() => ({ opacity: value.value }))
+  return { shown: holds ? (value as SharedValue<number>) : undefined, style: holds ? fade : undefined }
+}
+
+// Whether the sheet is the theme's surface, with no blur to see through: with the player's Blur off, and always on Android,
+// where auto-paper's BlurView blurs only what's handed to it as a target.
+function useSheetSolid(): boolean {
+  const blur = useBlur()
+  return !blur || Platform.OS === 'android'
 }
 
 // The frosted sheet a loadout's controls rest on over a game's backdrop (GameLoadout.backdrop; Jay, 2026-12-18: "one

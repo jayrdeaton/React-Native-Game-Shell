@@ -8,6 +8,7 @@ import type { FontSource } from 'expo-font'
 import type { Href, Stack } from 'expo-router'
 import type { ComponentProps, ComponentType, ReactNode } from 'react'
 import type { TextStyle } from 'react-native'
+import type { SharedValue } from 'react-native-reanimated'
 import type { Action, Reducer } from 'redux'
 
 import type { ShellState } from './redux/shellState'
@@ -185,6 +186,11 @@ export interface LoadoutBackdropProps {
   // backdrop: the room between headerHeight and it is the backdrop's to show what matters in. 0 until it's measured,
   // and where the controls aren't on a sheet (two or more people's halves and quarters).
   sheetHeight: number
+  // How much of the controls on that sheet shows, 1 unless the backdrop sets it. Given only where the sheet is solid
+  // (Android, or with Blur off), which cuts off whatever of the backdrop is behind it: one that moves out from under the
+  // sheet as the loadout is come back to can set 0 as `focused` turns true, and bring it to 1 as it gets clear. Always bring
+  // it back: a loadout left at 0 has no Ready to see. The header isn't held.
+  controlsShown?: SharedValue<number>
   dark: boolean
   // Whether the loadout is out of sight or under its Settings sheet: nothing on it should move while it is.
   covered: boolean

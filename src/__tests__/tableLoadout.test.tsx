@@ -4,7 +4,7 @@ import { type Profile, profilesActions } from '@tastic/profile'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { router } from 'expo-router'
 import { type ReactNode, useSyncExternalStore } from 'react'
-import { BackHandler, Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
+import { BackHandler, Platform, Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import * as RNPaper from 'react-native-paper'
 import type { UnknownAction } from 'redux'
 
@@ -13,7 +13,7 @@ import { tableActions } from '../redux/tableSlice'
 import type { LoadoutGame } from '../screens/LoadoutScreen'
 import { TableLoadoutScreen } from '../screens/TableLoadoutScreen'
 import { shellWrapper, STAND_IN_LOADOUT, standInGame, standInPack, standInStore } from '../testUtils/pack'
-import type { GameLoadout, GameRulesProps, PackDefinition, TableLoadout, TableSeatEntry, TableSource } from '../types'
+import type { GameLoadout, GameRulesProps, LoadoutBackdropProps, PackDefinition, TableLoadout, TableSeatEntry, TableSource } from '../types'
 
 // A pass and play game's table (screens/TableLoadoutScreen.tsx): the shell's own table, and a pack's own where each
 // player has their own things on the page. hud's seat button is a stand-in recording what it's handed.
@@ -197,6 +197,15 @@ describe("a game's backdrop on the table", () => {
     await fireEvent(screen.getByTestId('table-options'), 'layout', { nativeEvent: { layout: { x: 0, y: 300, width: 400, height: 200 } } })
     expect(StyleSheet.flatten(screen.getByTestId('loadout-sheet').props.style).top).toBe(288)
     expect(backdrop.mock.lastCall![0].sheetHeight).toBe(412)
+  })
+
+  it('lets the backdrop hold the controls back where the sheet is solid, on Android', async () => {
+    const backdrop = jest.fn((_props: LoadoutBackdropProps) => <View testID='game-backdrop' />)
+    const android = jest.replaceProperty(Platform, 'OS', 'android')
+    await renderTable(tableGame({ backdrop }))
+    expect(backdrop.mock.lastCall![0].controlsShown?.get()).toBe(1)
+    expect(StyleSheet.flatten(screen.getByTestId('loadout-column').props.style).opacity).toBe(1)
+    android.restore()
   })
 })
 

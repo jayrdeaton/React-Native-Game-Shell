@@ -58,7 +58,7 @@ Jay, from PuckTastic: on a phone with gesture navigation the pocket behind a pla
 - **A saved setting stays as it was** (the slice's merge mode): an existing install's saved `false` stays off. Switching existing players on would take a migration of their saved `appSettings`; not done.
 - Tests: `appSettingsSlice.test.ts` (a pack's defaults, a saved choice kept) and `createPackStore.test.ts` (on with `edgeGuardDefault`, off without it or with `edgeGuard: false`, a saved `false` kept).
 
-## Keep Awake over every board (2026-12-29, unreleased)
+## Keep Awake over every board (2026-12-29, released in 0.48.0)
 
 Every game's play screen called core's `useKeepAwake('game')` itself: 35 calls in 16 apps. AlphaTastic's Word Search, Jumble and Cryptogram never got one, so a phone locked in the middle of a long think with Keep Awake on. Jay: "whouldnt all of alphatastic just use the same keepawake code?", then "I wonder if any games should NOT have keep awake... I cant think of any, so maybe it should be upstream. It'd be nice to have it be optional though, just in case".
 
