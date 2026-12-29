@@ -27,23 +27,15 @@ Done in all 15 packs on 2026-12-29, each on hud 0.54.0 and shell 0.47.0. Still t
 
 ## Take the packs' own `useKeepAwake` out (2026-12-29)
 
-`PlayRoute` keeps the screen on over every board (`.claude/notes/match.md`, "Keep Awake over every board"), so once a pack is on the release that has it, its play screens' own `useKeepAwake` calls do nothing more and can go, with their tests' mocks and `@rific/core` where nothing else uses it. Nothing breaks until then. By app:
+`PlayRoute` keeps the screen on over every board (`.claude/notes/match.md`, "Keep Awake over every board"), so a pack's own `useKeepAwake` calls do nothing more. Out of 14 packs on 2026-12-29, each on 0.48.0. Still to do, both skipped because another session was working in them:
 
-- **AlphaTastic:** `games/hangman.tsx`, `games/puzzleGames.tsx`
-- **ArcheryDuel:** `games/shared/useDuelScreen.tsx`
-- **AtlasTastic:** `PlayScreen.tsx` in `compare`, `find`, `place`, `puzzle` and `shape`
-- **CardTastic:** `components/GameChrome.tsx`, and the screens of `crazyeights`, `fourcrowns`, `ginrummy`, `ratslap`, `sixcardgolf`, `speed`, `trash` and `war`
-- **DragonHoard:** `games/dragonhoard/PlayScreen.tsx`
-- **DuelTastic:** `games/snake/PlayScreen.tsx`, `shared/match/useMatchFlow.ts`
-- **HellFleet:** `games/hellfleet/PlayScreen.tsx`
-- **KeyTastic:** `shared/TypingGame.tsx`
-- **MathTastic:** `games/math/PlayScreen.tsx`
-- **PuckTastic:** `PlayScreen.tsx` in `airhockey`, `boxhockey` and `dischockey`, `shared/paddleGame/PlayScreen.tsx`
-- **RampantRats:** `shared/components/RatGame.tsx`
-- **SolSeed:** `games/solseed/PlayScreen.tsx`
-- **SpellTastic:** `games/spell/PlayScreen.tsx`
-- **TableTastic:** `shared/match/useHold.tsx`
-- **TiltTastic:** `games/labyrinth/PlayScreen.tsx`, `shared/toy/useToyGo.ts` (and `shared/turn/dev/TurnTest.tsx`, a dev screen: check whether it opens through `PlayRoute` first)
-- **TurtleMaze:** `shared/components/LevelPlayer.tsx`
+- **AtlasTastic** (on 0.48.0): `PlayScreen.tsx` in `compare`, `find`, `place`, `puzzle` and `shape`, and the line about it in `.claude/notes/puzzle.md`
+- **SolSeed** (on 0.47.0): `games/solseed/PlayScreen.tsx`
+
+What to keep:
+
+- **`@rific/core` stays in every pack's `dependencies`,** used there or not: it's a peer of this package, and npm installs no peers under `legacy-peer-deps`.
+- **TiltTastic's `shared/turn/dev/TurnTest.tsx` keeps its call.** It opens at its own `/turn-test` route, not through `PlayRoute`.
+- **A pack's Reanimated stand-in needs `set` on its shared values** where its tests render a loadout: `useControlsShown` (0.48.0) calls it. AlphaTastic's had none and has it now. DragonHoard's and HellFleet's have none, and no test there needs it yet.
 
 HexFleet and FreeRide aren't on the shell and keep their own.
