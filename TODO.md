@@ -21,9 +21,8 @@ This file is new. From the 2026-12-24 review of the eleven released apps: this i
 
 ## Move the games onto the shell's web pages and `useRecordGame` (2026-12-29)
 
-Done in 14 packs on 2026-12-29, each on hud 0.54.0 and shell 0.47.0. Still to do:
+Done in all 15 packs on 2026-12-29, each on hud 0.54.0 and shell 0.47.0. Still to do:
 
-- **HellFleet:** on shell 0.11 and SDK 58.0, so its bump is a job of its own.
 - **Could follow:** AtlasTastic's `BestLine.tsx` and TiltTastic's Labyrinth read `lastSelected[1]` themselves, and DragonHoard's `useRunRecord` records the way `useRecordGame` does.
 
 ## Take the packs' own `useKeepAwake` out (2026-12-29)
