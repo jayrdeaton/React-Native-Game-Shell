@@ -25,3 +25,26 @@ Done in 14 packs on 2026-12-29, each on hud 0.54.0 and shell 0.47.0. Still to do
 
 - **HellFleet:** on shell 0.11 and SDK 58.0, so its bump is a job of its own.
 - **Could follow:** AtlasTastic's `BestLine.tsx` and TiltTastic's Labyrinth read `lastSelected[1]` themselves, and DragonHoard's `useRunRecord` records the way `useRecordGame` does.
+
+## Take the packs' own `useKeepAwake` out (2026-12-29)
+
+`PlayRoute` keeps the screen on over every board (`.claude/notes/match.md`, "Keep Awake over every board"), so once a pack is on the release that has it, its play screens' own `useKeepAwake` calls do nothing more and can go, with their tests' mocks and `@rific/core` where nothing else uses it. Nothing breaks until then. By app:
+
+- **AlphaTastic:** `games/hangman.tsx`, `games/puzzleGames.tsx`
+- **ArcheryDuel:** `games/shared/useDuelScreen.tsx`
+- **AtlasTastic:** `PlayScreen.tsx` in `compare`, `find`, `place`, `puzzle` and `shape`
+- **CardTastic:** `components/GameChrome.tsx`, and the screens of `crazyeights`, `fourcrowns`, `ginrummy`, `ratslap`, `sixcardgolf`, `speed`, `trash` and `war`
+- **DragonHoard:** `games/dragonhoard/PlayScreen.tsx`
+- **DuelTastic:** `games/snake/PlayScreen.tsx`, `shared/match/useMatchFlow.ts`
+- **HellFleet:** `games/hellfleet/PlayScreen.tsx`
+- **KeyTastic:** `shared/TypingGame.tsx`
+- **MathTastic:** `games/math/PlayScreen.tsx`
+- **PuckTastic:** `PlayScreen.tsx` in `airhockey`, `boxhockey` and `dischockey`, `shared/paddleGame/PlayScreen.tsx`
+- **RampantRats:** `shared/components/RatGame.tsx`
+- **SolSeed:** `games/solseed/PlayScreen.tsx`
+- **SpellTastic:** `games/spell/PlayScreen.tsx`
+- **TableTastic:** `shared/match/useHold.tsx`
+- **TiltTastic:** `games/labyrinth/PlayScreen.tsx`, `shared/toy/useToyGo.ts` (and `shared/turn/dev/TurnTest.tsx`, a dev screen: check whether it opens through `PlayRoute` first)
+- **TurtleMaze:** `shared/components/LevelPlayer.tsx`
+
+HexFleet and FreeRide aren't on the shell and keep their own.

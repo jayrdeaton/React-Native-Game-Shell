@@ -57,3 +57,13 @@ Jay, from PuckTastic: on a phone with gesture navigation the pocket behind a pla
 - **`PackDefinition.edgeGuardDefault?: boolean`:** Edge Guard on in a fresh install. Off when absent, so every other pack is unchanged, and ignored with `edgeGuard: false`. `createShellReducers` builds `appSettings` from it (`createAppSettingsReducer` in `appSettingsSlice.ts`, the pack's defaults over `DEFAULT_APP_SETTINGS`; its actions are `appSettingsActions`, the slice's name being the same), as it builds the theme and seat colors from the pack. `PackStoreSource` takes `edgeGuard` and `edgeGuardDefault`.
 - **A saved setting stays as it was** (the slice's merge mode): an existing install's saved `false` stays off. Switching existing players on would take a migration of their saved `appSettings`; not done.
 - Tests: `appSettingsSlice.test.ts` (a pack's defaults, a saved choice kept) and `createPackStore.test.ts` (on with `edgeGuardDefault`, off without it or with `edgeGuard: false`, a saved `false` kept).
+
+## Keep Awake over every board (2026-12-29, unreleased)
+
+Every game's play screen called core's `useKeepAwake('game')` itself: 35 calls in 16 apps. AlphaTastic's Word Search, Jumble and Cryptogram never got one, so a phone locked in the middle of a long think with Keep Awake on. Jay: "whouldnt all of alphatastic just use the same keepawake code?", then "I wonder if any games should NOT have keep awake... I cant think of any, so maybe it should be upstream. It'd be nice to have it be optional though, just in case".
+
+- **`PlayRoute` calls it**, for every game the pack has, on for as long as its board is up. Every one of the 16 packs plays only through `PlayRoute`. The player's Keep Awake setting still decides (core's hook reads it).
+- **`GameDefinition.keepAwake: false`** opts a game out (Jay, on the name: "Name is OK"). No game does.
+- **No tag.** With none, core's hook makes one of its own for each play. A shared `'game'` tag is let go of by whoever leaves first: a board replacing another (CardTastic's Daily Deal over its regular game) is up before the old one goes, and the old one's release took the new one's hold with it. On the web a tag asked for twice also loses the first lock, which then stays held until the page is hidden. So a pack that still has its own `useKeepAwake('game')` beside this one does no harm.
+- **Tests:** `keepAwake.test.tsx` (the real route and core's real hook over a stand-in expo-keep-awake: held and let go, the setting off, a game opted out, an id the pack doesn't have, one board replacing another).
+- Not checked on a device. The packs' own calls come out as each takes the release (`TODO.md`).

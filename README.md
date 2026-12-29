@@ -297,6 +297,7 @@ What a game can leave out or add, each optional, so a two-seat game sets none of
 | no `AchievementList`, no `resetStats` | A game whose achievements are in the pack's one list, and whose stats the pack resets (`PackDefinition.AchievementList`, `resetStats`). |
 | no `guide` (`GuidelessGameDefinition`) | A game the pack's own `guide` teaches: its tile opens without cards, and the pack's open over its board the first time any such game is started. A `GameDefinition` keeps `guide` required, so a pack's code that reads its games' cards keeps compiling; `PackDefinition.games` takes either (`PackGameDefinition`). |
 | `Rules` | Its full rules (`GameRulesProps`: `visible`, `onDismiss`), beside its How to Play. A Rules row in its Settings opens them, in its loadout and over a match, where the game is held while they're up (`useGuideCovering()`, 0.35.0+). In a pack with `homeRules`, its tile's rules button opens them too, in place of its How to Play, portalled into a host inside Home's frame so they're laid out against Home's safe area. |
+| `keepAwake: false` | Unreleased. The device can lock over its board. Every other game's board keeps the screen on while it's up (`PlayRoute`), with the player's Keep Awake on in Settings, so a play screen never calls `useKeepAwake` itself. |
 | `keepStatusBar` | Its play screen keeps the status bar. Unset, every play screen hides it for the whole round. |
 
 A game never imports another game, and the shell never imports a game: games reach the shell only

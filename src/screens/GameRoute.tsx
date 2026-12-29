@@ -1,3 +1,4 @@
+import { useKeepAwake } from '@rific/core'
 import { Redirect, useLocalSearchParams } from 'expo-router'
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
@@ -39,6 +40,10 @@ export function PlayRoute({ guide = true }: { guide?: boolean } = {}) {
   const game = usePackGame(id)
   useResumePoint(game?.resumable ? game.id : null)
   useResumeUp()
+  // Every game's board keeps the screen on, with the player's Keep Awake on: a long think touches nothing, so the
+  // device would lock on it. Each game used to ask for itself, and AlphaTastic's puzzle games never did. No tag, so
+  // each play has its own: a board replacing another (useResumePoint, below) isn't let go of by the one it replaced.
+  useKeepAwake(undefined, { active: !!game && game.keepAwake !== false })
   if (!game) return <Redirect href='/' />
   const { PlayScreen } = game
   return (

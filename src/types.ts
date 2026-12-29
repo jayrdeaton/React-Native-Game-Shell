@@ -406,6 +406,9 @@ export interface GameDefinition {
   // board: the shell only remembers which game it was (redux/lastActiveGameSlice.ts). A match that
   // isn't saved (liveplay) shouldn't opt in, or a relaunch would open a fresh one.
   resumable?: boolean
+  // False lets the device lock over the game's board. Every other game's keeps the screen on while it's up, with
+  // the player's Keep Awake on (PlayRoute), so a play screen never calls useKeepAwake itself.
+  keepAwake?: boolean
   // The play screen keeps the status bar. Unset, the bar is hidden on every play screen for the whole
   // round; set, it shows as on every other screen.
   keepStatusBar?: boolean

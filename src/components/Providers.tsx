@@ -68,7 +68,7 @@ const EdgeGuardBridge = ({ children }: Props) => {
 }
 
 // @rific/core's Keep Awake setting (Settings dialog), persisted as the store's `keepAwake` slice.
-// Handing it expo-keep-awake is what turns the feature on: each play screen's useKeepAwake('game') and hud's
+// Handing it expo-keep-awake is what turns the feature on: PlayRoute's useKeepAwake and hud's
 // Keep Awake row both read the module from here.
 const KeepAwakeBridge = ({ children }: Props) => {
   const keepAwake = useSelector((state: ShellState) => state.keepAwake)
