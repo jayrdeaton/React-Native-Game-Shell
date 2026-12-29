@@ -28,6 +28,7 @@ import { ProfilesProvider, useProfiles } from './hooks/useProfiles'
 import { useStageDark } from './hooks/useStageDark'
 import { PackProvider, usePack } from './PackContext'
 import type { PackStore } from './redux/createPackStore'
+import { useSettingsPageOpen } from './settingsPage'
 import { markSplashReady, SplashGate } from './splashGate'
 import { toastStackFrame } from './toastFrame'
 import type { PackDefinition, PackGameDefinition } from './types'
@@ -204,7 +205,9 @@ function AppStack() {
   // Over a Stage that's dark whatever the theme (PackDefinition.stageDark) it's light on the screens that show it:
   // the loadouts, and Home with stageBehindHome.
   const stageDark = useStageDark()
-  const overStage = stageDark ? LIGHT_STATUS_BAR : undefined
+  // While Settings, a full page, is up the bar is over it, on the theme's surface, whatever the pack or a Stage has it as.
+  const pageStatusBar = useSettingsPageOpen() ? { statusBarStyle: dark ? ('light' as const) : ('dark' as const) } : undefined
+  const overStage = pageStatusBar ?? (stageDark ? LIGHT_STATUS_BAR : undefined)
   const packOptions = (pack.useScreenOptions ?? noScreenOptions)()
   // Over a backdrop every screen is transparent, and Android crossfades: its default push and pop hold
   // the outgoing screen opaque for ~450ms while the new one slides over it, which would show Home
@@ -234,7 +237,7 @@ function AppStack() {
       {Backdrop && <Backdrop />}
       {Stage && <Stage />}
       <NavigationThemeProvider value={navigationTheme}>
-        <Stack screenListeners={screenListeners} screenLayout={Stage ? stageScreenLayout : undefined} screenOptions={{ ...rootBackground, statusBarStyle, ...REPLACE_AS_BACK, ...backdropOptions, ...packOptions }}>
+        <Stack screenListeners={screenListeners} screenLayout={Stage ? stageScreenLayout : undefined} screenOptions={{ ...rootBackground, statusBarStyle, ...REPLACE_AS_BACK, ...backdropOptions, ...packOptions, ...pageStatusBar }}>
           <Stack.Screen name='index' options={pack.stageBehindHome ? overStage : undefined} />
           <Stack.Screen name={PLAY_ROUTE} options={playOptions} />
           {stageDark && <Stack.Screen name={LOADOUT_ROUTE} options={overStage} />}

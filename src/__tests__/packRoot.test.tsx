@@ -12,7 +12,7 @@ import { useLastActiveGame } from '../hooks/useLastActiveGame'
 import { PackProvider } from '../PackContext'
 import { appSettingsActions } from '../redux/appSettingsSlice'
 import { RootLayout } from '../RootLayout'
-import { standInGame, standInPack, standInStore } from '../testUtils/pack'
+import { shellWrapper, standInGame, standInPack, standInStore } from '../testUtils/pack'
 import { toastStackFrame } from '../toastFrame'
 import type { PackDefinition, StackScreenOptions } from '../types'
 
@@ -288,6 +288,54 @@ describe("the root follows the app's theme", () => {
   it("lets the pack's own screen options set the status bar's style over the shell's", async () => {
     await renderRoot({ useScreenOptions: () => ({ statusBarStyle: 'light' }) })
 
+    expect(lastScreenOptions().statusBarStyle).toBe('light')
+  })
+})
+
+// Settings as a full page is on the theme's surface and runs under the status bar, whatever the pack styles the bar for under it.
+describe("the status bar over Settings' page", () => {
+  const Backdrop = () => <View testID='backdrop' />
+  const optionsOf = (name: string) => mockScreen.mock.calls.map(([props]) => props).findLast((props) => props.name === name)?.options as StackScreenOptions | undefined
+  const settings = (visible: boolean) => <SettingsDialog visible={visible} onDismiss={() => {}} />
+
+  // Settings beside the root, as a screen in the stack would have it
+  async function renderWith(overrides: Partial<PackDefinition>, visible: boolean) {
+    const pack = standInPack([pong], overrides)
+    const store = standInStore(pack)
+    const Settings = shellWrapper(pack, store)
+    const tree = (shown: boolean) => (
+      <>
+        <RootLayout pack={pack} store={store as never} persistor={{} as Persistor} />
+        <Settings>{settings(shown)}</Settings>
+      </>
+    )
+    const { rerender } = await render(tree(visible))
+    return (shown: boolean) => rerender(tree(shown))
+  }
+
+  afterEach(() => {
+    mockDark = false
+  })
+
+  it("is dark on a light page over a pack's felt, and the pack's again once it closes", async () => {
+    const show = await renderWith({ Backdrop, useScreenOptions: () => ({ statusBarStyle: 'light' }) }, true)
+    expect(lastScreenOptions().statusBarStyle).toBe('dark')
+
+    await show(false)
+    expect(lastScreenOptions().statusBarStyle).toBe('light')
+  })
+
+  it('is dark on a light page over a dark Stage, on Home and the loadouts too', async () => {
+    const show = await renderWith({ Stage: Backdrop, stageDark: true, stageBehindHome: true }, true)
+    expect([optionsOf('index'), optionsOf('loadout/[game]')]).toEqual([{ statusBarStyle: 'dark' }, { statusBarStyle: 'dark' }])
+
+    await show(false)
+    expect([optionsOf('index'), optionsOf('loadout/[game]')]).toEqual([{ statusBarStyle: 'light' }, { statusBarStyle: 'light' }])
+  })
+
+  it('is light on a dark page', async () => {
+    mockDark = true
+    await renderWith({}, true)
     expect(lastScreenOptions().statusBarStyle).toBe('light')
   })
 })

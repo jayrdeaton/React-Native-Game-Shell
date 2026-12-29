@@ -219,3 +219,23 @@ describe("Settings' Profile row", () => {
     expect(settingsProps().onShowProfiles).toBeUndefined()
   })
 })
+
+// Jay, 2026-12-29: the games link to the hub, which links to every one of them, and a pack with a lot of settings can have them on a
+// page of their own.
+describe("Settings' links and page", () => {
+  const settingsProps = () => mockSettingsProps.mock.lastCall![0] as { links?: object; presentation?: string }
+
+  it("is a full page with the games hub's links, with nothing asked of the pack", async () => {
+    await renderIn(standInPack([standInGame('pong')]), <SettingsDialog visible onDismiss={() => {}} />)
+
+    expect(settingsProps().links).toEqual({ moreGames: 'https://games.infinitetoken.com', support: 'https://games.infinitetoken.com/support', privacy: 'https://games.infinitetoken.com/privacy' })
+    expect(settingsProps().presentation).toBe('page')
+  })
+
+  it("opens a pack's own pages in their place (PackDefinition.links)", async () => {
+    const links = { privacy: 'https://example.com/privacy' }
+    await renderIn(standInPack([standInGame('pong')], { links }), <SettingsDialog visible onDismiss={() => {}} />)
+
+    expect(settingsProps().links).toEqual(links)
+  })
+})

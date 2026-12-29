@@ -1,6 +1,6 @@
 import type { PaletteTone, Surfaces, ThemeAppearance, ThemeSettings } from '@rific/auto-paper'
 import type { PaperModuleShape } from '@rific/feedback-press'
-import type { DialFace, DialogSurfaceProps, MenuSurface, PopoverHost } from '@tastic/hud/chrome'
+import type { DialFace, DialogSurfaceProps, MenuSurface, PopoverHost, SettingsLinks } from '@tastic/hud/chrome'
 import type { GuideStep, HowToPlayDialogProps } from '@tastic/hud/guide'
 import type { MenuOption } from '@tastic/hud/lobby'
 import type { Profile } from '@tastic/profile'
@@ -586,6 +586,9 @@ export interface PackDefinition {
   // The pack's own Settings sections (how cards look, how play is helped along), in every Settings
   // dialog under the shell's own rows and any a play screen adds. Their values live in `reducers`.
   SettingsSections?: ComponentType
+  // The web pages Settings' About section opens (hud's SettingsLinks): More Games, Support and Privacy Policy. Unset is the games
+  // hub's (HUB_LINKS), which every Tastic game shares. A pack's own replace all three, so give every row it should have.
+  links?: SettingsLinks
   // What goes FIRST in every Settings dialog the pack opens, above the shell's own rows: the rules of
   // the game the dialog is opened in (Solitaire finds it from the route), which someone opening
   // Settings from a game is most likely there for. Null where there is nothing to put first (Home), and
