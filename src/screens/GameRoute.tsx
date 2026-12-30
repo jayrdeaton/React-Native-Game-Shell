@@ -3,6 +3,7 @@ import { Redirect, useLocalSearchParams } from 'expo-router'
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
 
+import { useBoardShown } from '../boardUp'
 import { StartGuide } from '../components/StartGuide'
 import { useLastActiveGame } from '../hooks/useLastActiveGame'
 import { usePackGame } from '../PackContext'
@@ -44,6 +45,8 @@ export function PlayRoute({ guide = true }: { guide?: boolean } = {}) {
   // device would lock on it. Each game used to ask for itself, and AlphaTastic's puzzle games never did. No tag, so
   // each play has its own: a board replacing another (useResumePoint, below) isn't let go of by the one it replaced.
   useKeepAwake(undefined, { active: !!game && game.keepAwake !== false })
+  // The update toast waits for the player to leave (components/UpdateToast.tsx).
+  useBoardShown(!!game)
   if (!game) return <Redirect href='/' />
   const { PlayScreen } = game
   return (

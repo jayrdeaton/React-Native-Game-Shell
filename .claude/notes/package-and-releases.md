@@ -94,7 +94,7 @@ turns the `react-native` condition on) and so does its Jest (jest-expo resolves 
 `src/index.ts`, the one entry (`"."`). Served as source under the `react-native` and `browser`
 conditions (Metro, Expo's web build, and an app's `tsc`, whose preset turns the `react-native`
 condition on, so an app type-checks this source with its own settings), and as `dist/` for the rest.
-Internal pieces (`Providers`, `Theme`, `Fonts`, `GuideHost`, `UpdateDialog`, `PlayersButton`,
+Internal pieces (`Providers`, `Theme`, `Fonts`, `GuideHost`, `UpdateToast`, `PlayersButton`,
 `LoadoutScreen`, the splash gates, `LastActiveGameProvider`/`useLastActiveGame`, `homeLayout`'s
 geometry but `PREVIEW_ASPECT`) aren't exported: `RootLayout` and the routes mount them. The slices'
 default-exported reducers are exported by name (`appSettingsReducer`, `liveplayReducer`,

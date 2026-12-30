@@ -177,6 +177,7 @@ Notes: `notes/match.md`, `notes/how-to-play.md`.
 - `<PlayRoute guide={false} />` opens none, for a Daily Deal whose clock can't stop.
 - hud's own `useGuide()` always reads closed under the shell, since hud's `GuideProvider` isn't mounted.
 - **Keep Awake is `PlayRoute`'s:** it keeps the screen on over every game's board, and `keepAwake: false` on a game opts it out. A play screen never calls `useKeepAwake` itself, and the call here has no tag on purpose (`notes/match.md`, "Keep Awake over every board").
+- **The update toast waits for the board to go** (`boardUp.ts`, set by `PlayRoute`): its tap restarts the app. Never hold it on `activelyPlaying`, which goes false on pause and which half the games don't set.
 - **Edge Guard:** iOS follows the live round. Android hides both bars for the whole play screen, since a bar coming and going would resize the board.
 
 ## Screens and navigation
@@ -256,7 +257,7 @@ Every section title this file had before 2026-12-29, by the file in `.claude/not
 - **`launch-and-speed.md`:** Home's launch and tab switch on a slow phone; A resume showed Home first (0.21.0), and the fix; The stats screen on a slow phone: `Staged`; One icon set, not the whole barrel
 - **`loadout.md`:** The loadout on a felt; The loadout's header, and Ready a game's own; Every seat button names its seat; The options as a list with one person; Ready stays put while a menu is open; CONTINUE and NEW beside each other; A game's backdrop behind its loadout; Ready filled over a game's backdrop; The frosted sheet nearer the middle; The controls held back over a solid sheet
 - **`look-and-stage.md`:** A Stage behind the whole stack; A theme from the player's color alone: `createSeatTheme`; A stage dark whatever the theme: `stageDark`; The pack's palette tone: `paletteTone`; The app opening: `HomeIntroProvider` and `HomeIntroPicture`; The pack's own surfaces: `surfaces`; The pack's own dialogs and buttons: `DialogSurface` and `buttons`; The pack's own menus and dials: `menuSurface` and `dialFace`
-- **`match.md`:** The chips over a match; Back mid-match; Edge Guard on Android; Edge Guard on by default for a pack that asks; Keep Awake over every board
+- **`match.md`:** The chips over a match; Back mid-match; Edge Guard on Android; Edge Guard on by default for a pack that asks; Keep Awake over every board; The update toast waits for the board
 - **`pack-options.md`:** What a pack can leave out or add; What CardTastic needs; A pack whose every game opens a loadout
 - **`package-and-releases.md`:** Overview as it stood; Commands; Release; Public API; Peer Dependencies; Released as 0.32.0; Local development: a packed tarball, never yalc (in Release)
 - **`parties-and-table.md`:** Parties: three and four people; Pass and play: up to eight on one device; One table page for AlphaTastic and AtlasTastic; A game passed around keeps one page; The seats at the bottom on every table; The Players button above the seats; A press on another seat only shows it; One scroll on the table

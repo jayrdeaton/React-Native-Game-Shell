@@ -19,7 +19,7 @@ import { GuideHost } from './components/GuideHost'
 import { Providers } from './components/Providers'
 import { Theme } from './components/Theme'
 import { ToastHeaderProvider, useToastHeaderBottom } from './components/ToastHeader'
-import { UpdateDialog } from './components/UpdateDialog'
+import { UpdateToast } from './components/UpdateToast'
 import { WindowControlsInsets } from './components/WindowControlsInsets'
 import { useAwaitIntroPicture, useSkipIntroOffHome } from './homeIntro'
 import { useAppSettings } from './hooks/useAppSettings'
@@ -375,7 +375,7 @@ export function RootLayout({ pack, store, persistor }: RootLayoutProps) {
                                 {/* Around the stack and the toaster: a screen's header (useToastHeader) sets
                               where the toasts sit. */}
                                 <ToastHeaderProvider>
-                                  {/* Wraps the stack (rather than sitting beside it like UpdateDialog)
+                                  {/* Wraps the stack (rather than sitting beside it like UpdateToast)
                               because Home's tiles and the loadout's How to Play row reach it through
                               context (see GuideHost). Inside the toast provider because the card renders
                               through a Portal, and inside the gate so it mounts together with Home rather
@@ -385,7 +385,7 @@ export function RootLayout({ pack, store, persistor }: RootLayoutProps) {
                                   </GuideHost>
                                   {pack.Toaster ? <PackToaster Toaster={pack.Toaster} /> : <FramedToaster />}
                                 </ToastHeaderProvider>
-                                <UpdateDialog />
+                                <UpdateToast />
                               </FeedbackToastProvider>
                             </GatedApp>
                           </PackRoot>

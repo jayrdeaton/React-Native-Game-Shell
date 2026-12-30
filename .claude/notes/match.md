@@ -67,3 +67,12 @@ Every game's play screen called core's `useKeepAwake('game')` itself: 35 calls i
 - **No tag.** With none, core's hook makes one of its own for each play. A shared `'game'` tag is let go of by whoever leaves first: a board replacing another (CardTastic's Daily Deal over its regular game) is up before the old one goes, and the old one's release took the new one's hold with it. On the web a tag asked for twice also loses the first lock, which then stays held until the page is hidden. So a pack that still has its own `useKeepAwake('game')` beside this one does no harm.
 - **Tests:** `keepAwake.test.tsx` (the real route and core's real hook over a stand-in expo-keep-awake: held and let go, the setting off, a game opted out, an id the pack doesn't have, one board replacing another).
 - Not checked on a device. The packs' own calls come out as each takes the release (`TODO.md`).
+
+## The update toast waits for the board (2026-12-29, unreleased)
+
+Jay: an over-the-air update's Restart/Later dialog was "blocking and annoying if youre in a game". hud 0.55.0 replaces it with a toast, "Update Ready", whose tap restarts the app (hud's `notes/dialogs.md`, "The update prompt is a toast"). A tap that lands on it mid-match would end the match, so hud's `hold` keeps it quiet.
+
+- **`src/boardUp.ts`:** `PlayRoute` counts its board as up for as long as it's mounted (`useBoardShown`), and `components/UpdateToast.tsx` reads it (`useBoardUp`). A store of its own like `settingsPage.ts`, since the toast sits beside the stack. Counted, because CardTastic's Daily Deal is up before the game it replaces goes.
+- **Not `liveplay.activelyPlaying`:** AlphaTastic, ArcheryDuel, CardTastic, HellFleet and TableTastic never set it, and it goes false on pause.
+- **So a result and a rematch are held too:** someone who plays round after round hears of it when they leave the board. Not taken by then, the update loads on the next fresh launch by itself.
+- No game does anything for it. Tests: `updateToast.test.tsx` (the real play route, hud's toast and the toaster, over a stand-in updater).

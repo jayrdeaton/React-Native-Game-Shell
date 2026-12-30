@@ -71,7 +71,7 @@ jest.mock('../components/Providers', () => {
 })
 jest.mock('../components/Theme', () => ({ Theme: ({ children }: { children: ReactNode }) => children }))
 jest.mock('../components/GuideHost', () => ({ GuideHost: ({ children }: { children: ReactNode }) => children }))
-jest.mock('../components/UpdateDialog', () => ({ UpdateDialog: () => null }))
+jest.mock('../components/UpdateToast', () => ({ UpdateToast: () => null }))
 const mockMarkSplashReady = jest.fn()
 jest.mock('../splashGate', () => ({ markSplashReady: (gate: string) => mockMarkSplashReady(gate), SplashGate: ({ children }: { children: ReactNode }) => children }))
 jest.mock('../hooks/useProfiles', () => ({ ProfilesProvider: ({ children }: { children: ReactNode }) => children, useProfiles: () => ({ loaded: true, profiles: [], lastSelected: { 1: null, 2: null } }) }))
