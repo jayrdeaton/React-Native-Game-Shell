@@ -3,8 +3,8 @@ import { IconButton, Pressable, SegmentedButtons } from '@rific/feedback-press'
 import { PressAwayOverlay, usePopoverHost, useWellColors, WELL_SHADOW } from '@tastic/hud/chrome'
 import { type Profile, ProfilePicker, type ProfilePickerColorSection } from '@tastic/profile'
 import { router, useFocusEffect, useIsFocused } from 'expo-router'
-import { createContext, memo, type ReactNode, startTransition, useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { AppState, type AppStateStatus, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Platform, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
+import { type ComponentRef, createContext, memo, type ReactNode, startTransition, useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { AppState, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Platform, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Icon, Portal, Text } from 'react-native-paper'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 
@@ -146,7 +146,7 @@ function HomeMenu() {
   // The app opening, in a pack whose Provider mounts HomeIntroProvider.
   const intro = useProvidedHomeIntro()
   const isFocused = useIsFocused()
-  const [appState, setAppState] = useState<AppStateStatus>(AppState.currentState)
+  const [appState, setAppState] = useState<string | null | undefined>(AppState.currentState)
   useEffect(() => {
     const subscription = AppState.addEventListener('change', setAppState)
     return () => subscription.remove()
@@ -465,6 +465,8 @@ function TabPane({ shown, style, children }: { shown: boolean; style: StyleProp<
 const PreviewsRevealedContext = createContext(false)
 const PreviewsRevealed = PreviewsRevealedContext.Provider
 
+type ScrollerRef = ComponentRef<typeof ScrollView>
+
 // iOS leaves a scroller's offset past the end when its content shrinks (React Native's own TODO, T190695447
 // in RCTScrollViewComponentView.mm), so a switch to a shorter tab while scrolled down would leave blank space
 // under the last game until the next drag. This pulls it back in, as Android and the web do by themselves.
@@ -473,11 +475,11 @@ const PreviewsRevealed = PreviewsRevealedContext.Provider
 // starts from its real offset, 0, not the last one's. Its events also tell `motion` when the scroller moves,
 // which holds back the other tabs' building (useBuiltGames): only a pack with tabs has other tabs.
 function useClampOnShrink(motion: ScrollMotion) {
-  const view = useRef<ScrollView | null>(null)
+  const view = useRef<ScrollerRef | null>(null)
   const sizes = useRef({ viewport: 0, offset: 0 })
   return useMemo(
     () => ({
-      ref: (instance: ScrollView | null) => {
+      ref: (instance: ScrollerRef | null) => {
         view.current = instance
         sizes.current.offset = 0
       },

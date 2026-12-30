@@ -334,7 +334,7 @@ describe("Home's scrollers", () => {
 })
 
 describe("a pack's Backdrop and foreground", () => {
-  const rootBackground = () => StyleSheet.flatten((screen.toJSON() as unknown as { props: { style: StyleProp<ViewStyle> } }).props.style).backgroundColor
+  const rootBackground = () => StyleSheet.flatten((screen.toJSON() as unknown as { props: { style: StyleProp<ViewStyle> } }).props.style)?.backgroundColor
   const iconColor = (label: string) => mockIconColors[label]
 
   it('leave Home opaque, in black or white, with a plain button, by default', async () => {

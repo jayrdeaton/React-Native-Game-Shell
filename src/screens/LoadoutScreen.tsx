@@ -348,8 +348,8 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   // A press nothing on the page takes (the frame's claim, or the Dismiss under everything) closes the band's menus
   // wherever it lands, and those of the player whose part of the screen it lands in (seatAt), nobody else's. With one
   // person it closes them all, as it does with no position to go by (a screen reader's Dismiss).
-  const frameRef = useRef<View>(null)
-  const bandRef = useRef<View>(null)
+  const frameRef = useRef<ViewInstance>(null)
+  const bandRef = useRef<ViewInstance>(null)
   const pressLayout = useRef({ shared, faceToFace: true, people, p1OnRight: false })
   const closeForPress = useCallback(
     (event?: GestureResponderEvent) => {

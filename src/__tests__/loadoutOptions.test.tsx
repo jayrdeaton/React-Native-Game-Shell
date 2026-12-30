@@ -305,7 +305,7 @@ describe('who sits in seat 2', () => {
   describe('a press away, with two people', () => {
     // The frame and the band as measured on a 400x800 window, face to face: player 2's half above the band, player 1's below.
     const measure = () =>
-      jest.spyOn(View.prototype, 'measureInWindow').mockImplementation(function (this: { props: { testID?: string } }, callback) {
+      jest.spyOn(View.prototype as unknown as { measureInWindow: (callback: (x: number, y: number, width: number, height: number) => void) => void }, 'measureInWindow').mockImplementation(function (this: { props: { testID?: string } }, callback) {
         if (this.props.testID === 'loadout-frame') callback(0, 0, 400, 800)
         if (this.props.testID === 'loadout-band') callback(0, 350, 400, 100)
       })
@@ -532,7 +532,7 @@ describe("a pack's Backdrop and foreground", () => {
   const rootBackground = () => {
     let node = [screen.toJSON()].flat()[0] as unknown as Node | undefined
     while (node && !('backgroundColor' in (StyleSheet.flatten(node.props.style) ?? {}))) node = node.children?.[0]
-    return node && StyleSheet.flatten(node.props.style).backgroundColor
+    return node && StyleSheet.flatten(node.props.style)?.backgroundColor
   }
 
   it('leave the loadout opaque, in black or white, with plain seat buttons, by default', async () => {

@@ -262,7 +262,7 @@ describe("the shell's table", () => {
   // scroll, a seat's menu has the list as it shows down to the seats' top, so no room below: it opens up.
   it("opens every seat's menu up over the list, later seats drawn over earlier ones", async () => {
     let seatsTop = 300
-    jest.spyOn(View.prototype, 'measureInWindow').mockImplementation(function (this: { props: { testID?: string } }, callback) {
+    jest.spyOn(View.prototype as unknown as { measureInWindow: (callback: (x: number, y: number, width: number, height: number) => void) => void }, 'measureInWindow').mockImplementation(function (this: { props: { testID?: string } }, callback) {
       if (this.props.testID === 'loadout-list-bounds') callback(0, 60, 375, 500)
       if (this.props.testID === 'table-seats-block') callback(16, seatsTop, 343, 320)
     })
