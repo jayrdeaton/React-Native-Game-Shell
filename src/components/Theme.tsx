@@ -1,5 +1,6 @@
 import MaskedView from '@react-native-masked-view/masked-view'
 import { Provider as AutoPaperProvider, themeActions, ThemeSettings, useThemeBridgeProps } from '@rific/auto-paper'
+import { Button, Chip, FAB, IconButton, SegmentedButtons, TouchableOpacity, TouchableRipple } from '@rific/feedback-press'
 import { FadingScrollConfigProvider } from '@rific/scroll-view/fading'
 import { isRunningInExpoGo } from 'expo'
 import * as ExpoBlur from 'expo-blur'
@@ -22,6 +23,8 @@ if (!isRunningInExpoGo()) SplashScreen.setOptions({ fade: true, duration: 400 })
 interface Props {
   children: ReactNode
 }
+
+const pressables = { Button, Chip, FAB, IconButton, SegmentedButtons, TouchableOpacity, TouchableRipple }
 
 export function Theme({ children }: Props) {
   const { fontFamily, paletteTone, surfaces } = usePack()
@@ -73,8 +76,10 @@ export function Theme({ children }: Props) {
   // auto-paper reads it. fontFamily is the pack's (PackDefinition.fontFamily): set, it goes on every
   // Paper typography variant; unset, Paper keeps its own. paletteTone and surfaces are
   // the pack's too (PackDefinition's of the same names).
+  // pressables gives auto-paper's own controls (a palette or harmony picker, scroll-view's jump-to-top chip) the
+  // press sound and haptic. FeedbackPressProvider is above this one (Providers.tsx), as they need.
   return (
-    <AutoPaperProvider {...bridgeProps} expoBlur={ExpoBlur} statusBar={false} reanimated={Reanimated} fontFamily={fontFamily} paletteTone={paletteTone} surfaces={surfaces}>
+    <AutoPaperProvider {...bridgeProps} expoBlur={ExpoBlur} statusBar={false} reanimated={Reanimated} fontFamily={fontFamily} paletteTone={paletteTone} surfaces={surfaces} pressables={pressables}>
       <FadingScrollConfigProvider maskedView={MaskedView}>{children}</FadingScrollConfigProvider>
     </AutoPaperProvider>
   )

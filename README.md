@@ -903,11 +903,11 @@ what the shell started using (noted in the table).
 | `react-native-gesture-handler`, `react-native-reanimated`, `react-native-safe-area-context` | >=3.3.0, >=4.7.1, >=5.11.0 | the gesture root, auto-paper's dialogs and the loadout's fades, insets (with room for iPadOS's window controls) |
 | `react-native-paper` | >=5.15.3 | text, icons, the toaster and feedback-press |
 | `@reduxjs/toolkit`, `redux`, `react-redux`, `redux-persist`, `@react-native-async-storage/async-storage` | >=2.13.0, >=5.0.1, >=9.3.0, >=6.0.0, >=2.2.0 | the store and where it's saved |
-| `@rific/auto-paper` | >=0.19.0 | the theme (0.19.0's `surfaces`) |
+| `@rific/auto-paper` | >=0.21.0 | the theme, its color and harmony pickers pressing with the game's sound and haptic (0.21.0's `pressables`) |
 | `@rific/core` | >=0.6.0 | settings slices, Keep Awake, `safeBack`, and the test for a computer behind `useAtComputer` (0.6.0's `useIsTouchPrimaryDevice`) |
 | `@rific/dialogs` | >=0.1.0 | every confirmation, the stats screen's `Page`, `ScreenFrame` around the stats screen, Profiles, Edit Profile and the toaster, and a pack's own dialog surface, titles and labels |
 | `@rific/updater` | >=0.10.0 | the update toast and a failed update's (its `./toast` entry) |
-| `@rific/feedback-press` | >=0.16.0 | haptic and sound settings, the UI sounds |
+| `@rific/feedback-press` | >=0.16.2 | haptic and sound settings, the UI sounds, and the controls auto-paper presses through |
 | `@rific/toaster` | >=0.13.0 | toasts, the update toast's own time among them (0.13.0's `duration`) |
 | `@tastic/core` | >=0.16.0 | the seat mode from the window's shape |
 | `expo-system-ui` | >=58.0.7 | the window's own background, kept with the theme's |

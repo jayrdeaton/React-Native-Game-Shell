@@ -1,9 +1,10 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit'
+import { FeedbackPressProvider } from '@rific/feedback-press'
 import { ToastProvider } from '@rific/toaster'
 import { type AchievementDefinition, unlockedKey } from '@tastic/achievements'
 import { type Profile, profilesReducer } from '@tastic/profile'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
-import { PaperProvider } from 'react-native-paper'
+import * as RNPaper from 'react-native-paper'
 import { Provider } from 'react-redux'
 
 import { createGameStats } from '../gameStats'
@@ -90,15 +91,18 @@ async function launch({ gameCenter, roster }: { gameCenter?: boolean; roster: Pr
   await render(
     <Provider store={store}>
       <PackProvider pack={standInPack([standInGame('rally')], { gameCenter })}>
-        <PaperProvider>
-          <ProfilesProvider>
-            <games.Provider>
-              <ToastProvider>
-                <EditProfileRoute />
-              </ToastProvider>
-            </games.Provider>
-          </ProfilesProvider>
-        </PaperProvider>
+        {/* With Paper, as Providers.tsx has it: feedback-press's plain stand-ins drop a button's label. */}
+        <FeedbackPressProvider paper={RNPaper}>
+          <RNPaper.PaperProvider>
+            <ProfilesProvider>
+              <games.Provider>
+                <ToastProvider>
+                  <EditProfileRoute />
+                </ToastProvider>
+              </games.Provider>
+            </ProfilesProvider>
+          </RNPaper.PaperProvider>
+        </FeedbackPressProvider>
       </PackProvider>
     </Provider>
   )
@@ -127,7 +131,7 @@ describe('a pack with Game Center on', () => {
     expect(native.signIn).not.toHaveBeenCalled()
 
     await act(async () => void fireEvent.press(screen.getByText(OWNER_CAPTION)))
-    await act(async () => void fireEvent.press(screen.getByText('Done')))
+    await act(async () => void fireEvent.press(screen.getByLabelText('Done')))
 
     expect(store.getState().profiles.map(({ id, owner }) => [id, owner === true])).toEqual([
       ['ada', false],
@@ -161,7 +165,7 @@ describe('a pack with Game Center on', () => {
 
   it('has no Owner switch in a build without the native module (Android, the web, an older build)', async () => {
     await launch({ gameCenter: true, roster: [{ ...ada, owner: true }, bo] })
-    expect(screen.getByText('Done')).toBeTruthy()
+    expect(screen.getByLabelText('Done')).toBeTruthy()
     expect(screen.queryByText(OWNER_CAPTION)).toBeNull()
   })
 })
@@ -170,7 +174,7 @@ describe('a pack without it', () => {
   it('signs nobody in, reports nothing and has no Owner switch, even with an owner marked in another app', async () => {
     const native = installGameCenter()
     await launch({ roster: [{ ...ada, owner: true }, bo] })
-    expect(screen.getByText('Done')).toBeTruthy()
+    expect(screen.getByLabelText('Done')).toBeTruthy()
     expect(screen.queryByText(OWNER_CAPTION)).toBeNull()
     expect(native.signIn).not.toHaveBeenCalled()
     expect(native.reportAchievements).not.toHaveBeenCalled()
