@@ -34,8 +34,8 @@ export interface MatchChipsProps {
 /** The back and settings chips over a match, in every game of every pack: one rule for where they sit
  * and when they show. The window's top corners (the same spot as hud's CornerActionButtons on every
  * other screen), except 2 Player face to face, which puts them on the side edges at the line between
- * the players; faded out while play is on, except at a computer (useAtComputer: the web without a
- * touch-first screen), where they stay up in the page's corners. */
+ * the players; faded out while play is on, except at a computer (useAtComputer: the web on
+ * one, or the iOS app on a Mac), where they stay up in the page's corners. */
 export function MatchChips({ playing, faceToFace, centerLineY, onBack, onSettings }: MatchChipsProps) {
   const { height } = useWindowDimensions()
   const insets = useSafeAreaInsets()

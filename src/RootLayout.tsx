@@ -23,7 +23,7 @@ import { UpdateToast } from './components/UpdateToast'
 import { WindowControlsInsets } from './components/WindowControlsInsets'
 import { useAwaitIntroPicture, useSkipIntroOffHome } from './homeIntro'
 import { useAppSettings } from './hooks/useAppSettings'
-import { LastActiveGameProvider, useLastActiveGame } from './hooks/useLastActiveGame'
+import { LastActiveGameProvider, useDropResumeOffHome, useLastActiveGame } from './hooks/useLastActiveGame'
 import { ProfilesProvider, useProfiles } from './hooks/useProfiles'
 import { useStageDark } from './hooks/useStageDark'
 import { PackProvider, usePack } from './PackContext'
@@ -180,10 +180,12 @@ const PLAY_ROUTE = 'play/[game]'
 const LOADOUT_ROUTE = 'loadout/[game]'
 const LIGHT_STATUS_BAR = { statusBarStyle: 'light' as const }
 
-// The app opening is Home's (homeIntro.tsx): over at once where the app opens on another screen. Its own component, so
-// the router's path changing never renders the stack again.
-function IntroOffHome() {
-  useSkipIntroOffHome(usePathname())
+// The app opening (homeIntro.tsx) and the resume (useLastActiveGame.tsx) are Home's: both over at once where the app opens
+// on another screen. Its own component, so the router's path changing never renders the stack again.
+function OpensOffHome() {
+  const pathname = usePathname()
+  useSkipIntroOffHome(pathname)
+  useDropResumeOffHome(pathname)
   return null
 }
 
@@ -233,7 +235,7 @@ function AppStack() {
   }, [darkRoot, navigationBackground])
   return (
     <View style={styles.root} onLayout={onFirstLayout}>
-      <IntroOffHome />
+      <OpensOffHome />
       {Backdrop && <Backdrop />}
       {Stage && <Stage />}
       <NavigationThemeProvider value={navigationTheme}>

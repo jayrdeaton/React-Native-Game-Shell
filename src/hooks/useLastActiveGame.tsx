@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useMemo, useRef, useState } from 'react'
+import { createContext, ReactNode, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useStore } from 'react-redux'
 
 import { lastActiveGameActions } from '../redux/lastActiveGameSlice'
@@ -99,4 +99,16 @@ export function useLastActiveGame(): LastActiveGameContextValue {
   const ctx = useContext(LastActiveGameContext)
   if (!ctx) throw new Error('useLastActiveGame must be used within a LastActiveGameProvider')
   return ctx
+}
+
+// Drops the resume where the app opens on another screen than Home (a web link straight to a game's setup screen, a deep
+// link), or Back from that screen to Home went on into whichever game was left unfinished. That game stays the one a
+// later launch on Home goes back to. `pathname` is the router's as the stack first renders. A layout effect, so it's
+// done before any Home gone to later mounts and reads it.
+export function useDropResumeOffHome(pathname: string) {
+  const { consumeResumeGame } = useLastActiveGame()
+  const [opensOnHome] = useState(pathname === '/')
+  useLayoutEffect(() => {
+    if (!opensOnHome) consumeResumeGame()
+  }, [opensOnHome, consumeResumeGame])
 }

@@ -163,6 +163,7 @@ Notes: `notes/home.md`, `notes/launch-and-speed.md`.
 
 - **Four splash gates** (`splashGate.ts`): theme, fonts, profiles, and the first screen drawn. After 10 s (`SPLASH_CEILING_MS`) the splash goes anyway. It isn't 2 s because a resumed game can need about 5 s on a slow phone.
 - **The resume pushes** the loadout and then the play screen, so every back is a pop. Never a `Redirect`. Home draws nothing until the game's screen has come in.
+- **Only a launch on Home resumes.** One on another screen (a web link to a game's setup) drops it (`useDropResumeOffHome`), so Back from there is Home, not another game.
 - **The splash waits for the play screen to mount, never for its transition:** Android draws nothing under a held splash, so the transition wouldn't run.
 - The saved game is read once, as the provider mounts. A play screen that unmounts while the app isn't active keeps it, because iOS unmounts everything as it closes the app.
 - **On a slow phone, Text is the dear part.** Draw a long page through `Staged`, and give its idle callback no timeout.
@@ -254,7 +255,7 @@ Every section title this file had before 2026-12-29, by the file in `.claude/not
 - **`architecture-and-tests.md`:** Architecture; Testing; Code Style; No splash warning in a pack's tests
 - **`home.md`:** Home's tabs; Home's row blurbs wrap to three lines; Home grows on a big screen; Home's trophy and cog scroll away with the games; Home's scrollers don't fade; Home builds nothing while it scrolls; Home's grid in the middle of its pane; A drag on Home opens nothing; Home's grid on a wide screen: no lone card, whole corners, even rows
 - **`how-to-play.md`:** How to Play over the board; How to Play from Settings, in the loadout and in a match; Home's rules buttons off by default, and a Rules row in Settings
-- **`launch-and-speed.md`:** Home's launch and tab switch on a slow phone; A resume showed Home first (0.21.0), and the fix; The stats screen on a slow phone: `Staged`; One icon set, not the whole barrel
+- **`launch-and-speed.md`:** Home's launch and tab switch on a slow phone; A resume showed Home first (0.21.0), and the fix; The stats screen on a slow phone: `Staged`; One icon set, not the whole barrel; A link to one game's setup went back into another
 - **`loadout.md`:** The loadout on a felt; The loadout's header, and Ready a game's own; Every seat button names its seat; The options as a list with one person; Ready stays put while a menu is open; CONTINUE and NEW beside each other; A game's backdrop behind its loadout; Ready filled over a game's backdrop; The frosted sheet nearer the middle; The controls held back over a solid sheet
 - **`look-and-stage.md`:** A Stage behind the whole stack; A theme from the player's color alone: `createSeatTheme`; A stage dark whatever the theme: `stageDark`; The pack's palette tone: `paletteTone`; The app opening: `HomeIntroProvider` and `HomeIntroPicture`; The pack's own surfaces: `surfaces`; The pack's own dialogs and buttons: `DialogSurface` and `buttons`; The pack's own menus and dials: `menuSurface` and `dialFace`
 - **`match.md`:** The chips over a match; Back mid-match; Edge Guard on Android; Edge Guard on by default for a pack that asks; Keep Awake over every board; The update toast waits for the board

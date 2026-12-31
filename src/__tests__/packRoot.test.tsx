@@ -671,6 +671,30 @@ describe("the app opening (the pack's Provider mounting HomeIntroProvider)", () 
   })
 })
 
+// The resume is Home's too: a Home gone to later, from a link straight to another screen, has none to do.
+describe('the game a launch would go back into', () => {
+  let consume: ReturnType<typeof useLastActiveGame>['consumeResumeGame']
+  const Probe = () => {
+    consume = useLastActiveGame().consumeResumeGame
+    return null
+  }
+  const openWith = async (pathname: string) => {
+    mockPathname = pathname
+    const pack = standInPack([pong, klondike], { Backdrop: Probe })
+    await render(<RootLayout pack={pack} store={standInStore(pack, 'klondike') as never} persistor={{} as Persistor} />)
+  }
+
+  it('waits for Home where the app opens on it', async () => {
+    await openWith('/')
+    expect(consume()).toBe('klondike')
+  })
+
+  it('is dropped where the app opens on another screen', async () => {
+    await openWith('/loadout/pong')
+    expect(consume()).toBeNull()
+  })
+})
+
 // PackDefinition.DialogSurface, TiltTastic's wooden frame (2026-12-23).
 describe("what a pack's dialogs are made of", () => {
   const surfaceSeen = async (overrides: Partial<PackDefinition>) => {

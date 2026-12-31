@@ -292,7 +292,7 @@ What a game can leave out or add, each optional, so a two-seat game sets none of
 | no `'cpu'` in `seatTwo` | A game with no CPU, such as `['nobody', 'person']`. Seat 2's saved choice is the whole pack's and starts on the CPU, so `seatTwoFor` reads a choice a game doesn't offer as the CPU where it has one, and as its first choice where it has none: a fresh install opens this game's loadout on that choice, its How to Play describes it, and `useActiveRound` falls back to it. The saved choice only changes when player 1 picks another. |
 | no `useLoadout` | Nothing to set up first: Home opens its play screen straight away, after its How to Play the first time (where that isn't over its board), and a link to its loadout plays it. Its rule variants go in its play screen's Settings: `<SettingsDialog>` takes `children`. |
 | no `cpuDifficulty` (in `GameLoadout`) | A CPU with no levels: the Players button's menu has no LEVEL rows. |
-| `resumable` | A cold launch drops the player back into its play screen if they left the app there rather than backing out of it, with its loadout (when it has one) and Home beneath it, as if they'd walked there, so every way back is a pop. The shell remembers only which game (`lastActiveGame`); the game saves and restores its own board. |
+| `resumable` | A cold launch drops the player back into its play screen if they left the app there rather than backing out of it, with its loadout (when it has one) and Home beneath it, as if they'd walked there, so every way back is a pop. Only a launch on Home does: one on another screen (a web link to a game's setup) doesn't, and Back from there is Home. The shell remembers only which game (`lastActiveGame`); the game saves and restores its own board. |
 | `Preview` | Drawn on Home in place of the icon (`GamePreviewProps`: `width`, `height`, the seats' colors, `dark`), in a box of `PREVIEW_ASPECT` (360:200), a frame after Home first paints. While any game has one, Home shows tiles: rows upright, and on a wide screen a grid beside the hero and seat 1's button. A game without one keeps its icon. |
 | no `icon` | Only with a `Preview`, which Home draws in its place. |
 | no `Provider` | A game whose stats live in the pack's own `Provider`. |
@@ -548,8 +548,8 @@ export const generateMetadata: GenerateMetadataFunction = (_request, { game }) =
   until they close. The shell's `SettingsDialog` reads it itself; a pack with a Settings dialog of its own
   on a play screen can call it. Undefined outside a play route, over a `<PlayRoute guide={false} />`, for a
   game with no cards to show, and while the first time's cards are up.
-- `useAtComputer()`: true on the web without a touch-first screen (`@tastic/core`'s
-  `useIsTouchPrimaryDevice`), where `sideBySideAtComputer` and `MatchChips` see a computer.
+- `useAtComputer()`: true without a touch-first screen (`@tastic/core`'s `useIsTouchPrimaryDevice`): the web on a
+  computer, and the iOS app running on a Mac (with `@tastic/input`'s native module in the app). It's where `sideBySideAtComputer` and `MatchChips` see a computer.
 - `roundModeFor(seatTwo)`: `'cpu'` is `'vsCpu'`, `'person'` `'twoPlayer'` and `'nobody'` `'solo'`.
   `seatTwoChoices(game, atComputer)` (0.32.0+): a game's `seatTwo` on this device, without `'person'` at a
   computer in a `peopleNeedTouch` game.
@@ -642,8 +642,8 @@ screen right now) and `onBack`/`onSettings`, plus `centerLineY` when the line be
 the window's middle.
 
 - **Where:** the window's top corners; 2 Player face to face, the side edges at the line between the
-  players (the top corners are the far player's end); at a computer (`useAtComputer`: the web without
-  a touch-first screen), the page's top corners always.
+  players (the top corners are the far player's end); at a computer (`useAtComputer`: the web on
+  one, or the iOS app on a Mac), the window's top corners always.
 - **When:** faded out over `MATCH_CHIPS_FADE_MS` (150) and not pressable while `playing`, back the moment
   it stops; up all match at a computer.
 - **Look:** a 24 icon in the theme's full contrast on a translucent chip of the page's color.
@@ -835,7 +835,8 @@ what the shell started using (noted in the table).
 | `expo-splash-screen`, `@rific/splash-gate` | >=58.0.10, >=0.3.0 | holding the splash screen until the theme, fonts and profiles are ready and the first screen is drawn |
 | `expo` | >=58.0.0 | `isRunningInExpoGo`, so the splash screen's fade is set only where it can be |
 | `expo-constants` | >=58.0.12 | the web tab title |
-| `expo-blur`, `@react-native-masked-view/masked-view` | >=58.0.4, >=0.3.2 | auto-paper's blur and its scroll fade, Home's fading scrollers |
+| `expo-blur` | >=58.0.4 | auto-paper's blur |
+| `@rific/scroll-view`, `@react-native-masked-view/masked-view` | >=1.3.0, >=0.3.2 | the scroll fade (`FadingScrollView`, from `@rific/scroll-view/fading`, which needs no `react-native-keyboard-controller`) on the setup screens, Settings, Stats and Profiles |
 | `expo-haptics`, `expo-keep-awake` | >=58.0.7, >=58.0.3 | the toaster's haptics, Keep Awake |
 | `expo-audio` | >=58.0.11 | the UI sounds, through `@rific/feedback-press/audio` |
 | `react-native-gesture-handler`, `react-native-reanimated`, `react-native-safe-area-context` | >=3.3.0, >=4.7.1, >=5.11.0 | the gesture root, auto-paper's dialogs and the loadout's fades, insets (with room for iPadOS's window controls) |

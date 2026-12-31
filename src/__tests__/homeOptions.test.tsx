@@ -28,11 +28,11 @@ const mockIconColors: Record<string, string> = {}
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ ...mockWindow, scale: 1, fontScale: 1 }) }))
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => mockInsets }))
 const mockFadingScrollers = jest.fn()
-jest.mock('@rific/auto-paper', () => {
+jest.mock('@rific/scroll-view/fading', () => {
   const { View: RNView } = require('react-native')
   // Counted, so Home can be checked for none (see "Home's scrollers").
   return {
-    ...jest.requireActual('@rific/auto-paper'),
+    ...jest.requireActual('@rific/scroll-view/fading'),
     FadingScrollView: ({ children }: { children: unknown }) => {
       mockFadingScrollers()
       return <RNView>{children}</RNView>

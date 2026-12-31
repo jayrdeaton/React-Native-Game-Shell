@@ -39,3 +39,14 @@ Jay, in CardTastic: its Stats screen was slow to open. On his LG Stylo 6 it took
 ## One icon set, not the whole barrel (2026-11-30, released in 0.23.1)
 
 `Fonts.tsx` took `MaterialCommunityIcons` from `@expo/vector-icons`' barrel, which requires every icon set it has, so each pack carried all of their fonts and glyph tables for the one it loads. It imports `@expo/vector-icons/MaterialCommunityIcons` now, the entry Paper's own icons come from, so nothing else in a pack pulled the barrel in. Measured in PuckTastic's Android bundle (the same tree, this line alone swapped): 58 assets to 40 and 4.65 MB of them to 1.88, the JavaScript 4.71 MB to 4.43 and the Hermes bytecode 6.57 to 6.39. Six cold launches each on the LG Stylo 6: the longest JS stall 970 ms to 630 (median), the JavaScript thread's total the same. Pinned by `iconImports.test.ts` (a source scan). `@expo/vector-icons` stays a peer.
+
+## A link to one game's setup went back into another (2026-12-30, not released yet)
+
+Found playing the live packs in Chrome. With a Jumble unfinished, open AlphaTastic's `/loadout/cryptogram` (the games site links to each game's setup) and press Back: it went into the Jumble, not Home. Four of four tries on the live site, CardTastic's Klondike and FreeCell the same.
+
+- **The cause:** the resume was dropped only by entering or leaving a play screen. A setup screen opened from a link left it waiting, and Back from there mounts the launch's first Home, which took it and pushed the unfinished game.
+- **The fix:** `useDropResumeOffHome` (`useLastActiveGame.tsx`), beside `useSkipIntroOffHome` in `RootLayout`. Where the app opens on another screen than Home, the pending resume is consumed in a layout effect, before any Home can mount. The store keeps the game, so a later launch on Home still goes back to it.
+- **Checked** on AlphaTastic's web export, without and with the fix: the setup link from a blank tab and from another page, the same game's setup, `/stats`, a reload mid-game, and a plain resume. Every Back ends on Home. Not run on a device (only a deep link would show it there).
+- **Tests:** `resumeStack` (the real router) and `packRoot` (the root layout uses it). One in each fails with the fix taken out.
+
+**What isn't a bug here:** a resume's two pushes do make two entries in the browser's history. Back looped (board, setup, board, setup, Home) or left the site only in a tab already at Chrome's limit of 50 entries, where Chrome drops the Home entry the resume pushed over. A plain page that pushes twice as it loads loses its first entry the same way, with up to a second between the pushes, so timing them apart doesn't help. Opening a game by hand at the limit was fine. Left alone.

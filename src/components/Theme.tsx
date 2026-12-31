@@ -1,5 +1,6 @@
 import MaskedView from '@react-native-masked-view/masked-view'
 import { Provider as AutoPaperProvider, themeActions, ThemeSettings, useThemeBridgeProps } from '@rific/auto-paper'
+import { FadingScrollConfigProvider } from '@rific/scroll-view/fading'
 import { isRunningInExpoGo } from 'expo'
 import * as ExpoBlur from 'expo-blur'
 import * as SplashScreen from 'expo-splash-screen'
@@ -60,9 +61,9 @@ export function Theme({ children }: Props) {
   // expoBlur is what lets auto-paper's BlurView actually blur (the settings sheet, Paper menus and
   // @tastic/hud's overlay cards) while the player's Blur setting is on. Without it they paint the
   // theme's solid surface instead, and hud's Settings hides the Blur row.
-  // maskedView is what lets auto-paper's FadingScrollView fade scrolling rows out at their edges on
-  // iOS/Android (the Settings sheet's and Rules' rows above Done, @tastic/profile's dropdown lists
-  // above Manage); without it they just scroll with a hard edge. Web needs nothing.
+  // maskedView is what lets scroll-view's FadingScrollView fade scrolling rows out at their edges on
+  // iOS (the Settings sheet's and Rules' rows above Done, @tastic/profile's dropdown lists
+  // above Manage); without it they just scroll with a hard edge. Android and web need nothing.
   // statusBar={false}: auto-paper renders no React Native StatusBar (here or in Appbar.Header). The
   // status bar is set through the stack's screen options (RootLayout's AppStack), and with
   // UIViewControllerBasedStatusBarAppearance on (each app's ios.infoPlist), a mounted StatusBar logs an
@@ -73,8 +74,8 @@ export function Theme({ children }: Props) {
   // Paper typography variant; unset, Paper keeps its own. paletteTone and surfaces are
   // the pack's too (PackDefinition's of the same names).
   return (
-    <AutoPaperProvider {...bridgeProps} expoBlur={ExpoBlur} maskedView={MaskedView} statusBar={false} reanimated={Reanimated} fontFamily={fontFamily} paletteTone={paletteTone} surfaces={surfaces}>
-      {children}
+    <AutoPaperProvider {...bridgeProps} expoBlur={ExpoBlur} statusBar={false} reanimated={Reanimated} fontFamily={fontFamily} paletteTone={paletteTone} surfaces={surfaces}>
+      <FadingScrollConfigProvider maskedView={MaskedView}>{children}</FadingScrollConfigProvider>
     </AutoPaperProvider>
   )
 }

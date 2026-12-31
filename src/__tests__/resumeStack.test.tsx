@@ -1,7 +1,8 @@
-import { router, Stack } from 'expo-router'
+import { router, Stack, usePathname } from 'expo-router'
 import { act, renderRouter, screen } from 'expo-router/testing-library'
 import { AppState, BackHandler, Text } from 'react-native'
 
+import { useDropResumeOffHome } from '../hooks/useLastActiveGame'
 import { safeBack } from '../navigation'
 import { PlayRoute } from '../screens/GameRoute'
 import { HomeScreen, RESUME_SHOWN_MAX_MS } from '../screens/HomeScreen'
@@ -40,16 +41,19 @@ const solitaire = standInGame('solitaire', { resumable: true, seatTwo: undefined
 const bare = standInGame('bare', { resumable: true, seatTwo: undefined, useLoadout: undefined })
 
 const ROUTES = {
-  _layout: () => <Stack />,
+  _layout: function Layout() {
+    useDropResumeOffHome(usePathname())
+    return <Stack />
+  },
   index: HomeScreen,
   'loadout/[game]': () => <Text>Setup screen</Text>,
   'play/[game]': PlayRoute
 }
 
-async function launch(lastActiveGameId: string, overrides: Partial<PackDefinition> = {}) {
+async function launch(lastActiveGameId: string, overrides: Partial<PackDefinition> = {}, initialUrl = '/') {
   const pack = standInPack([solitaire, bare], { HeroTitle, ...overrides })
   const store = standInStore(pack, lastActiveGameId)
-  const rendered = await renderRouter(ROUTES, { initialUrl: '/', wrapper: shellWrapper(pack, store) })
+  const rendered = await renderRouter(ROUTES, { initialUrl, wrapper: shellWrapper(pack, store) })
   return { ...rendered, store }
 }
 
@@ -137,5 +141,26 @@ describe('a cold launch back into a game', () => {
 
     expect(rendered.getPathnameWithParams()).toBe('/play/solitaire?daily=2026-11-21')
     expect(stack(rendered).map((route) => route.name)).toEqual(['index', 'loadout/[game]', 'play/[game]'])
+  })
+})
+
+// A web link straight to a game's setup screen, with another game left unfinished (the games site links to them): Back
+// mounts the first Home there, which went on into the unfinished game (2026-12-30, on the live AlphaTastic and CardTastic).
+describe('a launch on another screen than Home, with a game left unfinished', () => {
+  it.each(['/loadout/solitaire', '/play/solitaire'])("goes back from %s to Home's menu, not into the other game", async (url) => {
+    const rendered = await launch('bare', {}, url)
+    expect(rendered.getPathname()).toBe(url)
+
+    await act(async () => safeBack())
+    expect(rendered.getPathname()).toBe('/')
+    expect(stack(rendered).map((route) => route.name)).toEqual(['index'])
+    expect(screen.getByText('Home menu')).toBeTruthy()
+  })
+
+  it('leaves the unfinished game the one a later launch goes back to', async () => {
+    const rendered = await launch('bare', {}, '/loadout/solitaire')
+    await act(async () => safeBack())
+
+    expect(rendered.store.getState().lastActiveGame.gameId).toBe('bare')
   })
 })

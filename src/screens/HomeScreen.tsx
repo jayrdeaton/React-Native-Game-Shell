@@ -506,7 +506,7 @@ function useClampOnShrink(motion: ScrollMotion) {
 }
 
 // Both of Home's scrollers are plain, with no fade at their edges (Jay, 2026-12-15: scrolling Home was
-// jittery on his iPhone). auto-paper's FadingScrollView fades a list by masking it, and on iOS a mask
+// jittery on his iPhone). scroll-view's FadingScrollView fades a list by masking it, and on iOS a mask
 // draws everything under it again in a pass of its own on every frame the list moves. Home's list is the
 // whole screen of previews, rows and their shadows, with the hero's wave running in it, so that pass ran
 // on every frame, scrolling or not. Its 24pt bands sat in the status bar's and the home indicator's

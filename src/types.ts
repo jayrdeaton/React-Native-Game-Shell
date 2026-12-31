@@ -390,8 +390,8 @@ export interface GameDefinition {
   sideBySideWhenWide?: boolean
   // The 2 Player loadout seats its players side by side (P1 on the left) at a computer, whatever the
   // window's shape: two people at one keyboard sit side by side, where the game's match seats them the
-  // same way. A computer is the web without a touch-first screen (@tastic/core's
-  // useIsTouchPrimaryDevice). On a phone or
+  // same way. A computer is anything without a touch-first screen (useAtComputer): the web on one, or the
+  // iOS app on a Mac. On a phone or
   // tablet, natively or in its browser, sideBySideWhenWide decides as before. Only read in 2 Player.
   sideBySideAtComputer?: boolean
   // The store keys this game mounts (settings, achievements, guide), merged into the pack's store.

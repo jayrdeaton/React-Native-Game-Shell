@@ -1,4 +1,5 @@
-import { defaultColors, FadingScrollView, getRgb, useAutoPaperTheme } from '@rific/auto-paper'
+import { defaultColors, getRgb, useAutoPaperTheme } from '@rific/auto-paper'
+import { FadingScrollView } from '@rific/scroll-view/fading'
 import { useOrientationState } from '@tastic/core'
 import { CornerActionButtons, PopoverBoundsProvider, type PopoverHost, PressAwayOverlay, useLettering, usePopoverHost, type ViewInstance } from '@tastic/hud/chrome'
 import { OptionGroup, PlayerSetupPanel, ReadyButton, SharedActionBand } from '@tastic/hud/lobby'
@@ -693,7 +694,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
           <DualZoneLayout panelLayout={panelLayout} panelFadeStyle={twoPlayerFollowsWindow ? panelFadeStyle : undefined} p1={seatOne} p2={p2Panel} shared={sharedControls} sideBySideGap={sideBySideGap} {...elevated} />
         ) : (
           // One person: the options as a full-width list, then player 1's controls as its last row, scrolling
-          // where they don't fit with their edges fading (auto-paper's FadingScrollView, as Home's), over a
+          // where they don't fit with their edges fading (scroll-view's FadingScrollView, as Home's), over a
           // footer that keeps the seat buttons and Ready on screen and clear of the home indicator (Jay,
           // 2026-12-05: Ready rested under it, and nothing said the list scrolled). Every menu in the list
           // keeps within the scroll view, which cuts off what hangs past it, and a tap on its empty space

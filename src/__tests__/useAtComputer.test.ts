@@ -4,7 +4,7 @@ import { Platform } from 'react-native'
 
 import { useAtComputer } from '../hooks/useAtComputer'
 
-// A computer is the web without a touch-first screen (Jay, 2026-11-07: 2 Player is face to face only on
+// A computer is anything without a touch-first screen, the iOS app on a Mac included (Jay, 2026-11-07: 2 Player is face to face only on
 // a phone or tablet, natively or in its browser). core's own reading is a stand-in here.
 jest.mock('@tastic/core', () => ({ ...jest.requireActual('@tastic/core'), useIsTouchPrimaryDevice: jest.fn() }))
 const mockTouchPrimary = jest.mocked(useIsTouchPrimaryDevice)
@@ -22,6 +22,11 @@ describe('useAtComputer', () => {
     jest.replaceProperty(Platform, 'OS', 'web')
     mockTouchPrimary.mockReturnValue(true)
     expect((await renderHook(() => useAtComputer())).result.current).toBe(false)
+  })
+
+  it('is a computer in the iOS app on a Mac', async () => {
+    mockTouchPrimary.mockReturnValue(false)
+    expect((await renderHook(() => useAtComputer())).result.current).toBe(true)
   })
 
   it("isn't on a device", async () => {
