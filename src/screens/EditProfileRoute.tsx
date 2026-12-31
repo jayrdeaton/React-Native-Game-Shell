@@ -1,5 +1,6 @@
 import { defaultColors } from '@rific/auto-paper'
-import { ScreenFrame } from '@tastic/hud/chrome'
+import { ScreenFrame } from '@rific/dialogs'
+import { hasGameCenter } from '@tastic/achievements/game-center'
 import { EditProfileScreen } from '@tastic/profile'
 import { useLocalSearchParams } from 'expo-router'
 
@@ -18,7 +19,8 @@ import { seatParam } from '../routes'
 // in the window's corners in the wide layout (@tastic/profile 0.30). A new profile starts on the
 // pack's newProfileColor, or auto-paper's first swatch. Over a pack's Backdrop the screen is
 // transparent, drawn in the pack's foreground. A saved profile's screen also draws the pack's own
-// ProfileSections (its online play's, say) under Color.
+// ProfileSections (its online play's, say) under Color. In a pack with Game Center on, in a build that has it, the screen has
+// the Owner switch: whose achievements go there (useGameCenter).
 //
 // A new profile is picked for the seat that went to make it (the `seat` param, which Profiles passes on
 // when a seat opened it): seat 1's Manage on Home or in a loadout, or Settings' Profiles row for seat
@@ -29,7 +31,7 @@ export function EditProfileRoute() {
   const { id, seat } = useLocalSearchParams<{ id: string; seat?: string }>()
   const opener = seatParam(seat)
   const { profiles, createProfile, updateProfile, deleteProfile, selectProfile } = useProfiles()
-  const { Backdrop, foreground, newProfileColor, ProfileSections } = usePack()
+  const { Backdrop, foreground, gameCenter, newProfileColor, ProfileSections } = usePack()
 
   return (
     <ScreenFrame portalHost>
@@ -46,6 +48,7 @@ export function EditProfileRoute() {
         onBack={safeBack}
         fg={foreground}
         bg={Backdrop ? 'transparent' : undefined}
+        ownerCaption={gameCenter && hasGameCenter() ? 'Earns Game Center achievements' : undefined}
         sections={ProfileSections ? (profile) => <ProfileSections profile={profile} /> : undefined}
       />
     </ScreenFrame>

@@ -1,4 +1,4 @@
-import { ScreenFrame } from '@tastic/hud/chrome'
+import { ScreenFrame } from '@rific/dialogs'
 import { NEW_PROFILE_ID, ProfilesScreen } from '@tastic/profile'
 import { router, useLocalSearchParams } from 'expo-router'
 

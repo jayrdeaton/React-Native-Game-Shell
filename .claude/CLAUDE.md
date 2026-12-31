@@ -53,8 +53,8 @@ Notes: `notes/architecture-and-tests.md`, `notes/pack-options.md`.
 | `types.ts` | `PackDefinition`, `GameDefinition` and all a game hands the shell, with the seat types and helpers. |
 | `PackContext.tsx` | `usePack`, `usePackGame`: how the shell reaches the pack without importing it. |
 | `RootLayout.tsx` | Every provider in order, the stack and its options, the splash's `screen` gate, the toaster. |
-| `components/` | `Providers`, `Theme`, `Fonts`, How to Play (`GuideHost`, `StartGuide`, `GuideCards`), `RulesSheet`, `SettingsDialog`, `PlayersButton` with `SeatRing`, `TableSeats`, `LoadoutSheet`, `MatchChips`, `Staged`, `ToastHeader`, `WindowControlsInsets`. |
-| `hooks/` | What games and screens read: the active round, seating, seat colors, profiles, the table, back mid-match, unlock toasts. |
+| `components/` | `Providers`, `Theme`, `Fonts`, How to Play (`GuideHost`, `StartGuide`, `GuideCards`), `RulesSheet`, `SettingsDialog`, `PlayersButton` with `SeatRing`, `TableSeats`, `LoadoutSheet`, `MatchChips`, `Staged`, `ToastHeader`, `WindowControlsInsets`, and since 2026-12-30 `PlayerSetupPanel` (a seat's button and its menu, not exported) and `AchievementUnlockList`, both hud's before. |
+| `hooks/` | What games and screens read: the active round, seating, seat colors, profiles, the table, back mid-match, unlock toasts, and the window's background (`useThemedRootBackground`, `@tastic/core`'s before 2026-12-30). |
 | `redux/` | `createPackStore`, `createShellReducers`, and the shell's slices. |
 | `screens/` | Home (`homeLayout.ts` has its geometry), the two loadouts (`LoadoutScreen`, `TableLoadoutScreen`), the routes, stats. |
 | `seo.tsx` | The packs' web pages. |
@@ -63,7 +63,7 @@ Notes: `notes/architecture-and-tests.md`, `notes/pack-options.md`.
 - **The layering:** nothing here imports a game or a pack. A game reaches the shell only through the `PackDefinition` an app hands `RootLayout`.
 - **Every option is optional.** A pack that doesn't set one builds the same store and draws the same screens as before it existed, and a test says so. Use an option only where packs really differ: what every pack should do is the shell's, with no option to turn it off. Ask Jay before adding one that lets packs look different.
 - **Never import hud's main entry.** Only `@tastic/hud/chrome`, `/guide` and `/lobby`: the main one brings in Skia, which AlphaTastic and CardTastic don't have. `hudImports.test.ts` checks it, test mocks included. For the same reason the seat ring is `react-native-svg`.
-- **Nothing reads expo-router's themes or the pack as a module loads.** A pack's tests load the barrel with expo-router stood in by its `router` alone (`barrelImport.test.ts`). Only `navigation.ts` and `Theme.tsx` do work on import, and `sideEffects` in `package.json` lists them.
+- **Nothing reads expo-router's themes or the pack as a module loads.** A pack's tests load the barrel with expo-router stood in by its `router` alone (`barrelImport.test.ts`). Only `navigation.ts`, `Theme.tsx` and `useThemedRootBackground.ts` do work on import, and `sideEffects` in `package.json` lists them: one left out is dropped from an app's production bundle.
 - **A pack's hooks** (`useScreenOptions`, `useFeedbackSounds`, `useSettingsRules`, `useTable`) are called on every render, through a default for a pack without one. The pack never changes while the app runs.
 - **Routes:** `routes.ts` hands expo-router plain `Href`s, so an app with typed routes can type-check this source. The game id comes second in a route, never first, or the web's base path can swallow it.
 - **Icons** come from `@expo/vector-icons/MaterialCommunityIcons`, never the package's barrel, which carries every icon font (`iconImports.test.ts`).
@@ -201,6 +201,7 @@ Notes: `notes/settings.md`, `notes/profiles.md`, `notes/stats.md`.
 - **A new profile is picked for the seat that went to make it.** The seat rides in the link (`/profiles?seat=1`), not in module state.
 - Every app needs its own `src/app/profile/[id].tsx`: expo-router only reads routes in the app.
 - **A deleted profile takes its stats and unlocks with it, in every app**, through `onProfileRemoved`. Forget one only on an explicit record of the deletion. A profile that's only missing from the roster keeps its data.
+- **Game Center gets the device owner's achievements alone**, or the device's while it has no profiles, in a pack with `gameCenter` on, and only once the shared roster is read (`useGameCenter`): Apple keeps whatever was sent for the wrong person. Never change a `createGameStats` key once its app's achievements are in App Store Connect (`notes/profiles.md`, "Game Center").
 - **The stats screen opens on seat 1's profile.** Its game picker groups by Home's tabs.
 - **Planned, not started:** a Guest entry in every pack's stats, done here, with `guestStats` gone (`notes/stats.md`, "Guest stats in every game").
 
@@ -262,7 +263,7 @@ Every section title this file had before 2026-12-29, by the file in `.claude/not
 - **`pack-options.md`:** What a pack can leave out or add; What CardTastic needs; A pack whose every game opens a loadout
 - **`package-and-releases.md`:** Overview as it stood; Commands; Release; Public API; Peer Dependencies; Released as 0.32.0; Local development: a packed tarball, never yalc (in Release)
 - **`parties-and-table.md`:** Parties: three and four people; Pass and play: up to eight on one device; One table page for AlphaTastic and AtlasTastic; A game passed around keeps one page; The seats at the bottom on every table; The Players button above the seats; A press on another seat only shows it; One scroll on the table
-- **`profiles.md`:** A profile's own Edit Profile screen; A new profile is picked for the seat that went to make it; Profiles and Edit Profile have no header band in the wide layout; Favorite profiles; Deleted profiles are forgotten in every app, a splash limit, and shadows on the table's pills
+- **`profiles.md`:** A profile's own Edit Profile screen; A new profile is picked for the seat that went to make it; Profiles and Edit Profile have no header band in the wide layout; Favorite profiles; Deleted profiles are forgotten in every app, a splash limit, and shadows on the table's pills; Game Center: the owner's achievements, and the Owner switch
 - **`screens-and-navigation.md`:** The stack follows the app's theme; The OS turns, the shell reads the window; Room for iPadOS's window controls; Every back is a pop
 - **`settings.md`:** The game's rules lead its Settings sheet; Settings opens your profile, and a pack's sections on Edit Profile; Settings links to the web, and is a full page: `links`
 - **`shared-screen.md`:** 2 Player face to face: each player at their own edge; 2 Player lands at once, and fits a narrow window side by side; A press away closes every menu; Each player's menu stays open on its own; Remove in a seat's menu; Each player's controls beside their seat button; 2 Player in a short or narrow window

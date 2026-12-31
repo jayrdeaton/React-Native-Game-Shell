@@ -1,6 +1,7 @@
 import { getRgb, useAutoPaperTheme } from '@rific/auto-paper'
+import { ConfirmDialog, useLettering } from '@rific/dialogs'
 import { FadingScrollView } from '@rific/scroll-view/fading'
-import { ConfirmDialog, CornerActionButtons, PopoverBoundsProvider, PressAwayOverlay, useLettering, usePopoverHost, type ViewInstance, WELL_SHADOW } from '@tastic/hud/chrome'
+import { CornerActionButtons, PopoverBoundsProvider, PressAwayOverlay, usePopoverHost, type ViewInstance, WELL_SHADOW } from '@tastic/hud/chrome'
 import { ReadyButton } from '@tastic/hud/lobby'
 import { router, useFocusEffect, useIsFocused } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'

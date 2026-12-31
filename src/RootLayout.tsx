@@ -1,9 +1,9 @@
 import { useAutoPaperTheme } from '@rific/auto-paper'
+import { DialogHeaderStyleProvider, DialogSurfaceProvider, LetteringProvider, ScreenFrame } from '@rific/dialogs'
 import { Pressable } from '@rific/feedback-press'
 import { Toaster, ToastProvider } from '@rific/toaster'
-import { useThemedRootBackground } from '@tastic/core'
 import { edgeGuardScreenOptions } from '@tastic/edge-guard'
-import { DialFaceProvider, DialogHeaderStyleProvider, DialogSurfaceProvider, LetteringProvider, MenuSurfaceProvider, ScreenFrame } from '@tastic/hud/chrome'
+import { DialFaceProvider, MenuSurfaceProvider } from '@tastic/hud/chrome'
 import { ProfileColorProvider } from '@tastic/profile'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider, usePathname } from 'expo-router'
 import { type ReactElement, ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
@@ -26,6 +26,7 @@ import { useAppSettings } from './hooks/useAppSettings'
 import { LastActiveGameProvider, useDropResumeOffHome, useLastActiveGame } from './hooks/useLastActiveGame'
 import { ProfilesProvider, useProfiles } from './hooks/useProfiles'
 import { useStageDark } from './hooks/useStageDark'
+import { useThemedRootBackground } from './hooks/useThemedRootBackground'
 import { PackProvider, usePack } from './PackContext'
 import type { PackStore } from './redux/createPackStore'
 import { useSettingsPageOpen } from './settingsPage'
@@ -37,7 +38,7 @@ import type { PackDefinition, PackGameDefinition } from './types'
 // src/app/_layout.tsx hands it the pack (pack.ts) and its store, so nothing in shell/ imports a
 // game or the pack itself.
 
-// Sits below Theme so it can read the live theme. useThemedRootBackground (@tastic/core) keeps both
+// Sits below Theme so it can read the live theme. useThemedRootBackground keeps both
 // the screens' contentStyle and the OS root window's own background on the live theme, which is what
 // stops white flashing through the display's rounded corners during a push/pop transition. Passing
 // false disables iOS's swipe-back gesture: otherwise it competes with the game's own pan gestures on

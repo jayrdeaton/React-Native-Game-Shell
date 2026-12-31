@@ -143,7 +143,7 @@ package ecosystem, on [`@tastic/hud`](https://github.com/jayrdeaton/react-native
   `usePack` and `usePackGame`, `useActiveRound`, `useProfiles`, `useSeatColors`, `useOpponent`,
   `useAppSettings`, `useGameGuide`, `useGuideCovering`, `useAtComputer`, `roundModeFor`, `humanSeatsFor`, `seatTwoFor`, `seatTwoChoices`,
   `useParty`, `useSeating`, `useRoomForParty`, `usePartySeatColors`, `partySeatsFor`, `colorDistance`, `createSeatTheme`,
-  `useUnlockToasts` (a toast per achievement unlocked), `useProfileId` and `useRecordGame` (who's playing a game for one person, and recording it), `HomeIntroProvider`, `HomeIntroPicture` and `useHomeIntro` (the app opening on the splash's picture),
+  `useUnlockToasts` (a toast per achievement unlocked), `AchievementUnlockList` (the same unlocks as rows on a game's own result card), `useProfileId` and `useRecordGame` (who's playing a game for one person, and recording it), `useGameCenter` (a pack's own stats in Game Center), `HomeIntroProvider`, `HomeIntroPicture` and `useHomeIntro` (the app opening on the splash's picture),
   `MatchChips`, `SettingsDialog`, `safeBack`, `useBackBlock` (Android's and the browser's back
   mid-match open Quit Match?), `Staged` (a long page a few parts at a time) and `imageGameIcon` (see [Hooks and helpers](#hooks-and-helpers)).
 
@@ -218,13 +218,13 @@ the front of an in-app link, so a route starting with a game id equal to the bas
 | `HeroTitle` | Home's wordmark, drawn by the pack (`HeroTitleProps`: `words`, `color`, `p1Color`, `p2Color`, `active`, false while Home is covered or the app is in the background, and `fit`, the box it has beside the preview grid on a wide screen, undefined at its own size, and `scale`, how many times that size to draw it: more than 1 where a big screen has room for all of Home to be bigger, in a pack without previews). |
 | `fonts?` | Fonts the pack's own art needs, loaded behind the splash screen beside the icon font. |
 | `fontFamily?` | The typeface on every Paper text variant, and on every toast (`@rific/toaster` 0.14.0+ takes the theme's font). Unset is Paper's own. |
-| `titleStyle?` | The lettering of the pack's titles alone (a title font, AlphaTastic's), laid over each title's own type: Home's game cards, each loadout's header, the stats screen's title and game headings, every hud dialog's title (the shell mounts hud's `DialogHeaderStyleProvider` in the standard tone, so the big icon and accent color stay), each How to Play card's title (`@tastic/hud` 0.38.0+) and the Profiles and Edit Profile titles (`@tastic/profile` 0.27.0+). Needs `@tastic/hud` with `titleStyle` in the standard tone and on `BaseStatsScreen`. |
-| `labelStyle?` | The lettering of the pack's small labels alone, laid over each one's own type: the stats screen's and Home's tabs, the stats screen's section headings (the Achievements tab's too, `@tastic/hud` 0.38.0+), the Settings sheet's sections, every `@tastic/profile` picker pill, a loadout's READY? (`@tastic/hud` 0.38.0+) and Edit Profile's headings (`@tastic/profile` 0.28.0+). The shell mounts hud's `LetteringProvider` with it and `titleStyle`. Needs `@tastic/hud` with `LetteringProvider` and `@tastic/profile` reading it. |
+| `titleStyle?` | The lettering of the pack's titles alone (a title font, AlphaTastic's), laid over each title's own type: Home's game cards, each loadout's header, the stats screen's title and game headings, every dialog's title (the shell mounts `@rific/dialogs`' `DialogHeaderStyleProvider` in the standard tone, so the big icon and accent color stay), each How to Play card's title (`@tastic/hud` 0.38.0+) and the Profiles and Edit Profile titles (`@tastic/profile` 0.27.0+). |
+| `labelStyle?` | The lettering of the pack's small labels alone, laid over each one's own type: the stats screen's and Home's tabs, the stats screen's section headings (the Achievements tab's too, `@tastic/hud` 0.38.0+), the Settings sheet's sections, every `@tastic/profile` picker pill, a loadout's READY? (`@tastic/hud` 0.38.0+) and Edit Profile's headings (`@tastic/profile` 0.28.0+). The shell mounts `@rific/dialogs`' `LetteringProvider` with it and `titleStyle`. |
 | `otaVersion` | The version label in Settings. |
 | `seo?` | (0.47.0+) What its web pages say in search results, link previews and the browser's tab (`PackSeo`). See [The web pages](#the-web-pages-seo-0470). |
 | `useSettingsRules?` | A hook returning what goes first in every Settings dialog, above the shell's rows: the rules of the game it's opened in. Null where there's nothing (Home). |
-| `SettingsSections?` | The pack's own Settings sections, in every Settings dialog, under the shell's rows and any a play screen adds. Settings is a full page in every pack (0.47.0+, hud's `presentation='page'`), and the status bar follows it while it's up, over a `Backdrop` or a dark `Stage` too. A test that closes Settings presses its Back, not Done. |
-| `links?` | (0.47.0+) The web pages Settings' ABOUT section opens, hud's `SettingsLinks` (`moreGames`, `support`, `privacy`). Unset is the games hub's (games.infinitetoken.com, its support page and its privacy policy), which every Tastic game shares. A pack's own replace all three, and one left out has no row. |
+| `SettingsSections?` | The pack's own Settings sections, in every Settings dialog, under the shell's rows and any a play screen adds. Settings is a full page in every pack (0.47.0+), and the status bar follows it while it's up, over a `Backdrop` or a dark `Stage` too. A test that closes Settings presses its Back, not Done. |
+| `links?` | (0.47.0+) The web pages Settings' ABOUT section opens, `@rific/dialogs/settings`' `SettingsLinks` (`moreGames`, `support`, `privacy`). Unset is the games hub's (games.infinitetoken.com, its support page and its privacy policy), which every Tastic game shares. A pack's own replace all three, and one left out has no row. |
 | `reducers?` | The pack's own store keys (what `SettingsSections` saves), beside the shell's and the games'. Never a key either already mounts. |
 | `StatsSections?` | A section across the pack's games (a calendar of play), first on the stats screen's Stats tab, handed its two filters (`PackStatsSectionsProps`: `profileId`, null for Everyone; `gameId`, the one game picked, else null; and `gameIds`, the games picked: null for All Games, a Home tab's games, or `[gameId]`). |
 | `AchievementSections?` | The same on the Achievements tab, above each game's own list, for achievements of the pack's rather than a game's. Not drawn in a pack with one `AchievementList`. |
@@ -240,7 +240,7 @@ PuckTastic and DuelTastic draw what they always did:
 | `stageDark?` | (0.39.0+) With a `Stage` only: the stage is dark whatever the theme (AtlasTastic's globe in space, the same in light mode). Home (with `stageBehindHome`) and every loadout then draw what's straight on it in white: the hero's `color`, the corner buttons, the header and the status bar. In light mode a loadout's sheet and `MatchChips`' buttons are all but solid, so the dark behind them doesn't show through under their dark text. The stats screen and Profiles, which cover the stage, follow the theme, and `foreground` wins over the white. |
 | `paletteTone?` | (0.39.0+) How the theme draws each of its three colors, handed to auto-paper's Provider (`paletteTone`, a module-level function). How Big's and AtlasTastic's darken a pale color in light mode so it reads as text and icons on the surface. Unset, the colors are drawn as picked. A pack that draws a player's color on a map of its own reads it untoned there. |
 | `surfaces?` | (0.41.0+) The pack's own surface colors, `{ light?, dark? }`, each a `surface`, an `onSurface` and an `onSurfaceVariant`, handed to auto-paper's Provider (`surfaces`, 0.19.0+, a module-level constant): Home's game cards, every dialog, sheet, menu and pill, and the text on them. For a pack whose `Backdrop` has a strong color of its own. What's drawn straight on the background is `foreground`. Unset is Material's near white and near black. |
-| `DialogSurface?` | (0.43.0+) What every dialog and card is made of, in place of the theme's plain surface: a component (`DialogSurfaceProps`: `radius`, the card's corner radius) handed to hud's `DialogSurfaceProvider`, drawn behind what's on Settings, every confirmation, How to Play and the pack's own `OverlayCard`s. It takes no touches and changes no layout, so a frame goes in the 24pt a card keeps clear round its edge, and it should paint the whole card, which doesn't blur under it. It's inside the store. Unset is the theme's surface. |
+| `DialogSurface?` | (0.43.0+) What every dialog and card is made of, in place of the theme's plain surface: a component (`DialogSurfaceProps`: `radius`, the card's corner radius) handed to `@rific/dialogs`' `DialogSurfaceProvider`, drawn behind what's on Settings, every confirmation, How to Play and the pack's own `OverlayCard`s. It takes no touches and changes no layout, so a frame goes in the 24pt a card keeps clear round its edge, and it should paint the whole card, which doesn't blur under it. It's inside the store. Unset is the theme's surface. |
 | `menuSurface?` | (0.44.0+) What every popover menu is made of (the options' dials', the seat buttons', the Players button's and the stats screen's pickers'), in place of black or white with a border: hud's `MenuSurface`, a module-level constant handed to its `MenuSurfaceProvider`. `Surface` draws the box behind the rows, `edgeWidth` (5 at most) keeps them clear of its edge, `fontFamily?` replaces the menus' monospace, and `light` and `dark` are the colors that read on it. Drawn inside the store. Unset is hud's own. |
 | `dialFace?` | (0.44.0+) What the options' dials are, in place of the gauge ring round a bare icon: hud's `DialFace`, a module-level constant handed to its `DialFaceProvider`. `Face` draws a mark per option with the picked ones lit, under an icon in `iconColor?`, on a dial, at the front of a list row, and round the Players button's glyph, a mark a seat. Unset is hud's ring. |
 | `buttons?` | (0.43.0+) The pack's own `Button` and `IconButton` in place of Paper's, either or both, a module-level constant: every button in the shell, hud, the profile screens and the pack's games is drawn with them, keeping its sounds and haptics, since all of them draw through `@rific/feedback-press`. They're given Paper's props. A screen's corner buttons (back, Settings, the trophy, `MatchChips`) have a `size` of 24, and the small ones among a panel's rows less, so an `IconButton` can treat them differently. |
@@ -263,6 +263,7 @@ PuckTastic and DuelTastic draw what they always did:
 | `resetStats?` | The stats screen's Reset where the pack resets stats itself (`PackStatsReset`: a `useReset` hook returning `(profileId) => void`, and the `labels` for a player's name, Guest, or `null` for Everyone). It follows the player picker, not the game picker. |
 | `statsGameTitles?` | `false` leaves each game's name off its sections on All Games, where the sections name it. |
 | `newProfileColor?` | A new profile's starting color on its Edit Profile screen. Unset is auto-paper's first swatch. |
+| `gameCenter?` | `true` reports the device owner's achievements (the device's own while it has no profiles) to Apple's Game Center on iPhone and iPad, and adds the Owner switch that picks them to Edit Profile (0.50.0+). Set the app up first: see [Game Center](#game-center-gamecenter-0500). |
 | `ProfileSections?` | `ComponentType<{ profile }>`: the pack's own sections on a saved profile's Edit Profile screen, under Color and above Delete Profile, drawn with `@tastic/profile`'s `EditProfileSection` and `EditProfileRow`. A pack with online play puts its `ProfileOnlineSection` (`@tastic/profile/online`) there. |
 | `resumeHref?` | `(gameId) => Href \| null`: where a cold launch goes back into a resumable game, for a pack with more than one way to be playing it. Null, or unset, is the game's play screen. |
 | `homePlayerPicker?` | `false` leaves seat 1's button off Home, for a pack whose every game opens a loadout, where the player is picked anyway. |
@@ -399,7 +400,8 @@ actions and defaults are exported for a pack's own code and its tests.
   `unlockedAchievements`, `record(update, profileIds)`, which applies a result and returns what it
   unlocked (`RecordResult`: `device`, and `profiles` by seat for each seat the optional `profileIds`
   maps to a profile), and
-  `resetAll()`.
+  `resetAll()`. In a pack with `gameCenter` on, its `Provider` also reports the device owner's unlocks to
+  [Game Center](#game-center-gamecenter-0500).
 - `createGameGuideSlice(mountKey)`: which version of a game's How to Play a player has finished or
   skipped, under the game's own key: `{ actions: { markSeen }, reducer, selectVersionSeen }`, for its
   `GameGuide`. Unlike hud's `createGuideSlice`, a saved store without the key reads as not seen, so a
@@ -471,6 +473,8 @@ export const generateMetadata: GenerateMetadataFunction = (_request, { game }) =
   that's missing from `profiles` and not listed there wasn't deleted: keep its data.
 - `useProfileId()` (0.47.0+): seat 1's profile id, or null for the guest. It reads the store alone, so it also works in the
   pack's `SettingsSections`, where `useProfiles` throws: Settings draws outside `ProfilesProvider`.
+- `useGameCenter({ achievements, unlocked, idPrefix })` (0.50.0+): reports the device owner's unlocks in a pack with
+  `gameCenter` on. `createGameStats` calls it already: it's for stats a pack keeps another way ([Game Center](#game-center-gamecenter-0500)).
 - `useRecordGame(record)` (0.47.0+): for a game one person plays, a function that records a finished game with the game's own
   `record` (`createGameStats`' `useStats().record`) for whoever is in seat 1, and shows a toast for each achievement it
   unlocks (`useUnlockToasts`), named for the profile that played.
@@ -548,8 +552,8 @@ export const generateMetadata: GenerateMetadataFunction = (_request, { game }) =
   until they close. The shell's `SettingsDialog` reads it itself; a pack with a Settings dialog of its own
   on a play screen can call it. Undefined outside a play route, over a `<PlayRoute guide={false} />`, for a
   game with no cards to show, and while the first time's cards are up.
-- `useAtComputer()`: true without a touch-first screen (`@tastic/core`'s `useIsTouchPrimaryDevice`): the web on a
-  computer, and the iOS app running on a Mac (with `@tastic/input`'s native module in the app). It's where `sideBySideAtComputer` and `MatchChips` see a computer.
+- `useAtComputer()`: true without a touch-first screen (`@rific/core`'s `useIsTouchPrimaryDevice`): the web on a
+  computer, and the iOS app running on a Mac (once the app has loaded `@tastic/input/keys` 0.7.0+, whose native code can tell). It's where `sideBySideAtComputer` and `MatchChips` see a computer.
 - `roundModeFor(seatTwo)`: `'cpu'` is `'vsCpu'`, `'person'` `'twoPlayer'` and `'nobody'` `'solo'`.
   `seatTwoChoices(game, atComputer)` (0.32.0+): a game's `seatTwo` on this device, without `'person'` at a
   computer in a `peopleNeedTouch` game.
@@ -615,7 +619,7 @@ scroller, so a press on a row played the game), seat 1's menu closes on every ch
 Home's scrollers are plain, with no fade at their edges (a masked list made scrolling Home jittery on an iPhone), a press
 anywhere on the stats screen (its header and margins too) closes a picker's menu, the stats screen's
 column is capped at 640pt in the wide layout, with Back in the window's corner and no header band, the tabs
-beside Back (hud 0.41's `BaseStatsScreen`), and Profiles' roster is capped at 640pt in the wide
+beside Back (`@rific/dialogs`' `Page`), and Profiles' roster is capped at 640pt in the wide
 layout, it and Edit Profile with no header band there either (profile 0.30). Every hud import goes through `@tastic/hud/chrome`,
 `/guide` or `/lobby`, so an app with no Skia can install the shell; a pack's own imports don't change.
 The shell's routes are handed to expo-router as plain `Href`s, so an app with typed routes type-checks
@@ -666,7 +670,7 @@ of its own moves with it.
   under the inset (`12 + height` for a block 12 under it). It never sits higher than the corner buttons'
   line.
 - **How:** one toast at a time (a newer one takes the older one's place), no history or clear buttons,
-  Paper's cards and icons, laid over the stack in hud's pass-through `ScreenFrame`, so only the toast takes
+  Paper's cards and icons, laid over the stack in `@rific/dialogs`' pass-through `ScreenFrame`, so only the toast takes
   a touch. A toast is swiped away sideways or upward.
 - **A pack's own `Toaster`** (its own card, say) lays its stack the same way:
   `toastStackFrame(width, insets, useToastHeaderBottom())` returns the `wrapperStyle` (`left`, `right`,
@@ -709,6 +713,63 @@ const seat = { 1: profileId }
 const unlocked = record(update, seat)
 showUnlocks(broadcastDeviceUnlocks([1], unlocked.profiles, unlocked.device, seat), [1], { 1: profileName })
 ```
+
+### Achievement unlocks on a result card (`AchievementUnlockList`)
+
+(0.50.0+, `@tastic/hud`'s until its 0.57.0.) What a match just unlocked, on a game's own result card: a row per
+achievement with whose it is, its icon on its tier's color, and its title. It draws nothing when nobody unlocked
+anything.
+
+```tsx
+<AchievementUnlockList
+  unlocks={unlocked}
+  seats={[1, 2]}
+  owners={{ 1: { profile: playerOne, color: colorOne }, 2: { profile: null, color: colorTwo } }}
+/>
+```
+
+| Prop | |
+| --- | --- |
+| `unlocks` | Seat to the achievements it unlocked (`UnlockedAchievement[]`), as `useUnlockToasts` takes them. A seat left out has none. |
+| `seats` | The row order: every unlock of the first seat, then the next. |
+| `owners` | Seat to its `AchievementUnlockOwner`: a `profile`, drawn as its chip, or null for a guest, who gets a plain avatar in the seat's `color`. |
+| `tierColors?` | The badges' colors. Unset is `@tastic/achievements`' `ACHIEVEMENT_TIER_COLORS`. |
+| `fg?` | The titles' color. Unset is black or white by appearance. |
+| `style?` | On the list. |
+
+### Game Center (`gameCenter`, 0.50.0+)
+
+`gameCenter: true` on the pack reports achievements to Apple's Game Center. A device has one Game Center player and can have
+many profiles, so one profile reports, the device's owner, and everyone else's unlocks stay in the app. Edit Profile gets an
+Owner switch (a crown) to pick them, shared with every other Tastic app on the device. What the owner had already unlocked goes too.
+
+A device with no profiles reports its own unlocks, so a player who never makes one has Game Center all the same. Apple's
+sign-in screen can come up as they open the app. Once there's a profile, nobody is asked to sign in and nothing more is sent
+until one is the owner.
+
+On Android, on the web, and in an iOS build made before `@tastic/achievements` 0.7.0, there's no switch and nothing happens.
+
+To set an app up, before turning it on:
+
+1. Add the entitlement to `app.json`, and make a new native build. An over-the-air update can't add it.
+
+   ```json
+   { "expo": { "ios": { "entitlements": { "com.apple.developer.game-center": true } } } }
+   ```
+
+2. In App Store Connect, add each game's achievements. An achievement's id there is its game's `createGameStats` key, a period
+   and its id in the catalog (`rallyAchievements.first_win`), and can't be changed once made. Leave out `scope: 'device'`
+   ones, which are never reported. Apple takes 100 an app.
+
+A pack that keeps its stats without `createGameStats` calls `useGameCenter` itself, once, beside its `useAchievements` (in the
+pack's `Provider`, say, which is inside the roster's):
+
+```tsx
+useGameCenter({ achievements: ACHIEVEMENT_CATALOG, unlocked: unlockedAchievements, idPrefix: 'solitaire.' })
+```
+
+A report Game Center doesn't take (offline, or an id that isn't in App Store Connect) is a console warning in development and
+nothing to the player. It's sent again on the next launch.
 
 ### Back mid-match (`useBackBlock`)
 
@@ -843,15 +904,18 @@ what the shell started using (noted in the table).
 | `react-native-paper` | >=5.15.3 | text, icons, the toaster and feedback-press |
 | `@reduxjs/toolkit`, `redux`, `react-redux`, `redux-persist`, `@react-native-async-storage/async-storage` | >=2.13.0, >=5.0.1, >=9.3.0, >=6.0.0, >=2.2.0 | the store and where it's saved |
 | `@rific/auto-paper` | >=0.19.0 | the theme (0.19.0's `surfaces`) |
-| `@rific/core` | >=0.5.0 | settings slices, Keep Awake, `safeBack` |
-| `@rific/feedback-press` | >=0.15.0 | haptic and sound settings, the UI sounds |
+| `@rific/core` | >=0.6.0 | settings slices, Keep Awake, `safeBack`, and the test for a computer behind `useAtComputer` (0.6.0's `useIsTouchPrimaryDevice`) |
+| `@rific/dialogs` | >=0.1.0 | every confirmation, the stats screen's `Page`, `ScreenFrame` around the stats screen, Profiles, Edit Profile and the toaster, and a pack's own dialog surface, titles and labels |
+| `@rific/updater` | >=0.10.0 | the update toast and a failed update's (its `./toast` entry) |
+| `@rific/feedback-press` | >=0.16.0 | haptic and sound settings, the UI sounds |
 | `@rific/toaster` | >=0.13.0 | toasts, the update toast's own time among them (0.13.0's `duration`) |
-| `@tastic/core` | >=0.16.0 | the seat mode from the window's shape, the root background, the test for a computer behind `useAtComputer` (0.16.0's `useIsTouchPrimaryDevice`) |
+| `@tastic/core` | >=0.16.0 | the seat mode from the window's shape |
+| `expo-system-ui` | >=58.0.7 | the window's own background, kept with the theme's |
 | `react-native-sortables`, `@rific/gestures` | >=1.10.1, >=0.1.5 | a pass and play table's seats dragged into a new order and swiped away |
 | `react-native-svg` | >=15.16.0 | the Players button's seat ring (hud's own dials are Skia, which a pack may not have) |
-| `@tastic/hud` | >=0.55.0 | the update toast (0.55.0's `UpdateToast`), Settings, the stats screen, the loadout's panels (its Skia-free `/lobby` entry, new in 0.26.0; 0.27.1's options for a pack drawn on its own backdrop; 0.28.0's Ready pill; 0.29.0's leading Settings sections), How to Play, and `ScreenFrame` around the stats screen, Profiles, Edit Profile and the toaster (0.34.0, where `RotatedFrame` became `ScreenFrame`), a pack's lettering (0.35.0's `LetteringProvider`), Settings' Profile row (0.37.0's `profilesRow`), the stats screen with no header band in a landscape window (0.41.0's `tabs` and `maxContentWidth`), a party's seats taken by several others (0.42.0's `takenColors` and `takenProfileIds`), a game's options as a list with one person and every dialog's header compact (0.44.0's `OptionGroup`, `OptionActions` and `DialogHeader`), Remove in a seat's menu (0.45.0's `PlayerSetupPanel` `onRemove` and `removeLabel`, and its dial measurements, `DIAL_SIZE` and the rest, which size the Players button beside the dials), a pack's own dialog surface (0.51.0's `DialogSurfaceProvider`), menus and dials (0.52.0's `MenuSurfaceProvider` and `DialFaceProvider`), Settings' web links and full page (0.54.0's `links` and `presentation`) |
-| `@tastic/profile` | >=0.37.0 | profiles and the shared roster, menus on a pack's own surface (0.36.0), the seat buttons, seat colors, the dividers in the stats screen's player picker (0.18.0's `dividerBefore`), and each profile's Edit Profile screen (0.22.0's `EditProfileScreen`, behind `EditProfileRoute`, with a pack's sections from 0.25.0), the seat buttons' captions (0.29.0), Profiles and Edit Profile with no header band in a landscape window (0.30.0's `maxContentWidth`), favorites (0.31.0's `groupProfiles` and Edit Profile's Favorite switch), a party's colors (0.32.0's `avoidSeatColorClash` for any number of seats), the menus' headings and profile rows (0.33.0's option `heading` and `profile`), the Players button (0.34.0's `SegmentedPicker`, its rows, faded counts and note, its `relayoutKey`, and its `ring` and `accessibilityDetail` for the seat ring and the CPUs' level; `ProfilePicker`'s `onRemove` and `removeLabel` for a seat's Remove row, and the guest row's Guest default), and a seat menu slid back into a party's quarter (0.35.0's `shift`, with hud 0.45.0) |
-| `@tastic/achievements` | >=0.6.0 | `createGameStats`, `forgetProfileAchievements` |
+| `@tastic/hud` | >=0.57.0 | Settings, the loadout's panels (its Skia-free `/lobby` entry, new in 0.26.0; 0.27.1's options for a pack drawn on its own backdrop; 0.28.0's Ready pill; 0.29.0's leading Settings sections), How to Play, Settings' Profile row (0.37.0's `profilesRow`), a game's options as a list with one person (0.44.0's `OptionGroup` and `OptionActions`), the dials' measurements (0.45.0's `DIAL_SIZE` and the rest, which size the Players button beside them), a pack's own menus and dials (0.52.0's `MenuSurfaceProvider` and `DialFaceProvider`), Settings' web links (0.54.0's `links`) |
+| `@tastic/profile` | >=0.38.0 | profiles and the shared roster, menus on a pack's own surface (0.36.0), the seat buttons, seat colors, the dividers in the stats screen's player picker (0.18.0's `dividerBefore`), and each profile's Edit Profile screen (0.22.0's `EditProfileScreen`, behind `EditProfileRoute`, with a pack's sections from 0.25.0), the seat buttons' captions (0.29.0), Profiles and Edit Profile with no header band in a landscape window (0.30.0's `maxContentWidth`), favorites (0.31.0's `groupProfiles` and Edit Profile's Favorite switch), a party's colors (0.32.0's `avoidSeatColorClash` for any number of seats), the menus' headings and profile rows (0.33.0's option `heading` and `profile`), the Players button (0.34.0's `SegmentedPicker`, its rows, faded counts and note, its `relayoutKey`, and its `ring` and `accessibilityDetail` for the seat ring and the CPUs' level; `ProfilePicker`'s `onRemove` and `removeLabel` for a seat's Remove row, and the guest row's Guest default), and a seat menu slid back into a party's quarter (0.35.0's `shift`, with hud 0.45.0) |
+| `@tastic/achievements` | >=0.7.0 | `createGameStats`, `forgetProfileAchievements`, and Game Center (0.7.0's `./game-center`, native on iOS) |
 | `@tastic/split-screen` | >=0.7.2 | the 2 Player loadout's two halves, each player's column at their own edge (0.7.1), the gaps beside the shared band giving way in a short window and the halves brought closer in a narrow one (0.7.2's `sideBySideGap` and `SIDE_BY_SIDE_GAP`), a party's quarters (0.7.0's `FourZoneLayout`), each at its own edge (0.7.2), and which open menu draws on top (0.7.2's numbered `*Elevated`) |
 | `@tastic/edge-guard` | >=0.2.0 | Edge Guard during play (`useEdgeGestureGuard` on iOS, `edgeGuardScreenOptions` on Android) |
 

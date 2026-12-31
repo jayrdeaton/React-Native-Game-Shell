@@ -49,17 +49,22 @@ const mockCorner = jest.fn()
 const mockCornerSettings: { current?: () => void } = {}
 const mockBand = jest.fn()
 const mockBandOpen = jest.fn()
-jest.mock('@tastic/hud/lobby', () => {
+jest.mock('../components/PlayerSetupPanel', () => {
   const { Pressable: RNPress, View: RNView } = require('react-native')
   const { useEffect: useReactEffect } = require('react')
   return {
-    ...jest.requireActual('@tastic/hud/lobby'),
-    // Remove stands in for the row at the end of the seat's own menu (hud's and @tastic/profile's own, tested there).
+    // Remove stands in for the row at the end of the seat's own menu (@tastic/profile's own, tested there).
     PlayerSetupPanel: (props: Record<string, unknown>) => {
       mockPanel(props)
       useReactEffect(() => mockPanelMounts(props.idPrefix), [])
       return <RNView testID={props.idPrefix === 'p1' ? 'seat-1' : 'seat-2'}>{props.onRemove ? <RNPress accessibilityLabel={props.removeLabel as string} onPress={props.onRemove as () => void} /> : null}</RNView>
-    },
+    }
+  }
+})
+jest.mock('@tastic/hud/lobby', () => {
+  const { View: RNView } = require('react-native')
+  return {
+    ...jest.requireActual('@tastic/hud/lobby'),
     ReadyButton: (props: { color: string }) => {
       mockReady(props)
       return <RNView testID='ready-button' />
@@ -392,7 +397,7 @@ describe('who sits in seat 2', () => {
   it('gives a person in seat 2 their own button in their half, with the profiles and never the CPU', async () => {
     await renderLoadout({}, 'person')
 
-    expect(panelFor('p2')).toEqual(expect.objectContaining({ isHuman: true, profiles: [ADA], selectedProfileId: null, takenProfileId: null, guestLabel: 'P2', color: '#f44336', takenColor: '#2196f3', onColorChange: expect.any(Function) }))
+    expect(panelFor('p2')).toEqual(expect.objectContaining({ profiles: [ADA], selectedProfileId: null, takenProfileId: null, guestLabel: 'P2', color: '#f44336', takenColor: '#2196f3', onColorChange: expect.any(Function) }))
     expect(panelFor('p2').cpuDifficulty).toBeUndefined()
     expect(panelFor('p2').onManageProfiles).toBeUndefined()
     expect(panelFor('p2').host).not.toBe(lastPanel().host)

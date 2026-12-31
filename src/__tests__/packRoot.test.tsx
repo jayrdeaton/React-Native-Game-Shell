@@ -1,4 +1,5 @@
-import { type DialFace, type MenuSurface, useDialFace, useDialogSurface, useMenuLook } from '@tastic/hud/chrome'
+import { useDialogSurface } from '@rific/dialogs'
+import { type DialFace, type MenuSurface, useDialFace, useMenuLook } from '@tastic/hud/chrome'
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { type ReactElement, type ReactNode, useLayoutEffect, useState } from 'react'
 import { Dimensions, Platform, StyleSheet, Text, View } from 'react-native'
@@ -87,28 +88,30 @@ jest.mock('@rific/toaster', () => {
     Toaster: (props: Parameters<typeof mockToaster>[0]) => {
       mockToaster(props)
       return <RNView testID='shell-toaster' />
-    },
-    useUpdateErrorToast: () => () => {}
-  }
-})
-jest.mock('@tastic/core', () => ({
-  ...jest.requireActual('@tastic/core'),
-  useThemedRootBackground: (dark: boolean) => mockRootBackground(dark)
-}))
-jest.mock('@tastic/hud/chrome', () => {
-  const { View: RNView } = require('react-native')
-  return {
-    ...jest.requireActual('@tastic/hud/chrome'),
-    ScreenFrame: ({ children, ...props }: { children: ReactNode }) => {
-      mockFrame(props)
-      return <RNView testID='screen-frame'>{children}</RNView>
-    },
-    BaseSettingsDialog: (props: object) => {
-      mockBaseSettings(props)
-      return null
     }
   }
 })
+jest.mock('@rific/updater/toast', () => ({ ...jest.requireActual('@rific/updater/toast'), useUpdateErrorToast: () => () => {} }))
+jest.mock('../hooks/useThemedRootBackground', () => ({
+  useThemedRootBackground: (dark: boolean) => mockRootBackground(dark)
+}))
+jest.mock('@rific/dialogs', () => {
+  const { View: RNView } = require('react-native')
+  return {
+    ...jest.requireActual('@rific/dialogs'),
+    ScreenFrame: ({ children, ...props }: { children: ReactNode }) => {
+      mockFrame(props)
+      return <RNView testID='screen-frame'>{children}</RNView>
+    }
+  }
+})
+jest.mock('@tastic/hud/chrome', () => ({
+  ...jest.requireActual('@tastic/hud/chrome'),
+  BaseSettingsDialog: (props: object) => {
+    mockBaseSettings(props)
+    return null
+  }
+}))
 jest.mock('@tastic/profile', () => ({
   ...jest.requireActual('@tastic/profile'),
   ProfileColorProvider: ({ children, preview }: { children: ReactNode; preview: (hex: string) => string }) => {

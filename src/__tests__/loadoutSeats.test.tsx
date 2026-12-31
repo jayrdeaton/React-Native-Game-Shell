@@ -53,15 +53,17 @@ jest.mock('../components/GuideHost', () => ({ ...jest.requireActual('../componen
 jest.mock('../components/SettingsDialog', () => ({ SettingsDialog: () => null }))
 jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: [], lastSelected: mockLastSelected, selectProfile: mockSelectProfile }) }))
 jest.mock('../hooks/useSeatColors', () => ({ useSeatColors: () => ({ p1Color: '#2196f3', p2Color: '#f44336', handleP1ColorChange: jest.fn(), handleP2ColorChange: jest.fn() }) }))
-// Remove, standing in for the row at the end of the seat's own menu (hud's PlayerSetupPanel hands `onRemove` and
+// Remove, standing in for the row at the end of the seat's own menu (PlayerSetupPanel hands `onRemove` and
 // `removeLabel` to @tastic/profile's picker, whose tests press the row itself).
-jest.mock('@tastic/hud/lobby', () => ({
-  ...jest.requireActual('@tastic/hud/lobby'),
+jest.mock('../components/PlayerSetupPanel', () => ({
   PlayerSetupPanel: (props: { onRemove?: () => void; removeLabel?: string }) => {
     mockPlayerPanels(props)
     const { Pressable: Press } = require('react-native')
     return props.onRemove ? <Press accessibilityLabel={props.removeLabel} onPress={props.onRemove} /> : null
-  },
+  }
+}))
+jest.mock('@tastic/hud/lobby', () => ({
+  ...jest.requireActual('@tastic/hud/lobby'),
   ReadyButton: (props: Record<string, unknown>) => {
     mockReadyButtons(props)
     return null
@@ -105,7 +107,7 @@ jest.mock('../components/PlayersButton', () => ({
     return null
   }
 }))
-jest.mock('@tastic/core', () => ({ ...jest.requireActual('@tastic/core'), useIsTouchPrimaryDevice: () => mockTouchPrimary }))
+jest.mock('@rific/core', () => ({ ...jest.requireActual('@rific/core'), useIsTouchPrimaryDevice: () => mockTouchPrimary }))
 
 async function renderLoadout(game: LoadoutGame, seatTwo: SeatTwo, window: typeof PORTRAIT) {
   mockWindow = window

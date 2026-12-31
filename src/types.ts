@@ -1,6 +1,8 @@
 import type { PaletteTone, Surfaces, ThemeAppearance, ThemeSettings } from '@rific/auto-paper'
+import type { DialogSurfaceProps } from '@rific/dialogs'
+import type { SettingsLinks } from '@rific/dialogs/settings'
 import type { PaperModuleShape } from '@rific/feedback-press'
-import type { DialFace, DialogSurfaceProps, MenuSurface, PopoverHost, SettingsLinks } from '@tastic/hud/chrome'
+import type { DialFace, MenuSurface, PopoverHost } from '@tastic/hud/chrome'
 import type { GuideStep, HowToPlayDialogProps } from '@tastic/hud/guide'
 import type { MenuOption } from '@tastic/hud/lobby'
 import type { Profile } from '@tastic/profile'
@@ -709,6 +711,11 @@ export interface PackDefinition {
   statsGameTitles?: boolean
   // A new profile's starting color on its Edit Profile screen. Unset is auto-paper's first swatch.
   newProfileColor?: string
+  // Reports achievements to Apple's Game Center, on iPhone and iPad: only those of the profile marked as the device's owner, by a
+  // switch this adds to Edit Profile (Game Center has one player a device, and a device can have many profiles), or the device's
+  // own while it has no profiles. Turn it on once the app has the Game Center entitlement in its app.json, and its achievements
+  // in App Store Connect (README, "Game Center").
+  gameCenter?: boolean
   // The pack's own sections on a saved profile's Edit Profile screen (EditProfileRoute), under Color and above Delete Profile: its
   // online play's, say (@tastic/profile/online's ProfileOnlineSection), which is where a profile's online life lives (Jay,
   // 2026-11-20). Drawn in the screen's own colors (@tastic/profile's EditProfileSection and EditProfileRow).

@@ -1,12 +1,12 @@
-import { useIsTouchPrimaryDevice } from '@tastic/core'
+import { useIsTouchPrimaryDevice } from '@rific/core'
 import { renderHook } from '@testing-library/react-native'
 import { Platform } from 'react-native'
 
 import { useAtComputer } from '../hooks/useAtComputer'
 
 // A computer is anything without a touch-first screen, the iOS app on a Mac included (Jay, 2026-11-07: 2 Player is face to face only on
-// a phone or tablet, natively or in its browser). core's own reading is a stand-in here.
-jest.mock('@tastic/core', () => ({ ...jest.requireActual('@tastic/core'), useIsTouchPrimaryDevice: jest.fn() }))
+// a phone or tablet, natively or in its browser). @rific/core's own reading is a stand-in here.
+jest.mock('@rific/core', () => ({ ...jest.requireActual('@rific/core'), useIsTouchPrimaryDevice: jest.fn() }))
 const mockTouchPrimary = jest.mocked(useIsTouchPrimaryDevice)
 
 afterEach(() => jest.restoreAllMocks())

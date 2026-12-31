@@ -155,6 +155,9 @@ export function ProfilesProvider({ children }: Props) {
   return <ProfilesContext.Provider value={{ profiles, lastSelected, loaded, deletedProfileIds, createProfile, updateProfile, deleteProfile, selectProfile }}>{children}</ProfilesContext.Provider>
 }
 
+// The same where there is one: null in a component drawn outside ProfilesProvider (a game's tests).
+export const useOptionalProfiles = (): ProfilesContextValue | null => useContext(ProfilesContext)
+
 export function useProfiles() {
   const ctx = useContext(ProfilesContext)
   if (!ctx) throw new Error('useProfiles must be used within a ProfilesProvider')

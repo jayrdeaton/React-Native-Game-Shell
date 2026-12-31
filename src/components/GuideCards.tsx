@@ -1,4 +1,4 @@
-import { useIsTouchPrimaryDevice } from '@tastic/core'
+import { useIsTouchPrimaryDevice } from '@rific/core'
 import { HowToPlayDialog } from '@tastic/hud/guide'
 import { useCallback, useMemo } from 'react'
 import { shallowEqual, useDispatch, useSelector } from 'react-redux'

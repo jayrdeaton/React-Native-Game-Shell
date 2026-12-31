@@ -2,6 +2,8 @@
 
 Detail and history behind `.claude/CLAUDE.md`, moved here word for word on 2026-12-29. When two entries disagree, the later date wins.
 
+The dialogs, `ScreenFrame`, the lettering and surface providers and the stats page (`BaseStatsScreen`, now `Page`) named here as hud's are `@rific/dialogs`' since 2026-12-30. `PlayerSetupPanel` and `useThemedRootBackground` are this package's own, the update toast is `@rific/updater/toast`'s and `useIsTouchPrimaryDevice` is `@rific/core`'s.
+
 ## A Stage behind the whole stack (2026-12-19, released in 0.37.0)
 
 Jay, in AtlasTastic: "what it would take for it to be one constant component in the background, animating, from the main page, to loadout, to selected regions in loadout, then to gameplay for puzzle, or fading out for games like compare", then "Yes, start there" (the loadout into the games first; Home's globe later). `PackDefinition.Stage` is drawn once behind the stack where a `Backdrop` would be (`RootLayout`'s `AppStack`, inside the pack's `Provider`, so a context of the pack's own can hand it what to show), and a `Backdrop` wins over it. What differs from a `Backdrop`, which is CardTastic's felt under transparent screens with pills:

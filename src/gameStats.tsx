@@ -1,6 +1,7 @@
 import { type AchievementDefinition, type AchievementsState, createAchievementsSlice, mapUnlocksBySeat, type UnlockedAchievementsState, useAchievements } from '@tastic/achievements'
 import { createContext, ReactNode, useCallback, useContext, useMemo } from 'react'
 
+import { useGameCenter } from './hooks/useGameCenter'
 import { forgetProfileAchievements, onProfileRemoved } from './redux/onProfileRemoved'
 import type { TableSeat } from './types'
 
@@ -25,7 +26,8 @@ interface GameStatsContextValue<TStats> {
 }
 
 interface GameStatsOptions<TStats, TBucket> {
-  // The store key, which is also where the stats are saved.
+  // The store key, which is also where the stats are saved, and what the game's achievement ids start with in App Store
+  // Connect (`<key>.<achievement id>`) in a pack with Game Center on (PackDefinition.gameCenter).
   key: string
   defaultStats: TStats
   isValidStats?: (value: unknown) => boolean
@@ -67,6 +69,7 @@ export function createGameStats<TStats extends { profiles: Record<string, TBucke
       actions,
       profileViews
     })
+    useGameCenter({ achievements: catalog, unlocked: unlockedAchievements, idPrefix: `${key}.` })
 
     const record = useCallback(
       (update: (prev: TStats) => TStats, profileIds?: Partial<Record<TableSeat, string>>): RecordResult<TStats> => {

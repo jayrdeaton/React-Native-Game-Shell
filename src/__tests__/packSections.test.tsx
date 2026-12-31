@@ -9,12 +9,12 @@ import type { PackDefinition, PackStatsSectionsProps } from '../types'
 
 // What a pack adds to every game's screens: its own Settings sections (PackDefinition.SettingsSections,
 // under the rows a play screen adds itself) and its own section on the stats screen
-// (PackDefinition.StatsSections). hud's Settings sheet and stats page are stand-ins that draw what
+// (PackDefinition.StatsSections). hud's Settings and @rific/dialogs' page are stand-ins that draw what
 // they're handed; @tastic/profile's filter buttons record their props so a test can pick a filter.
 
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }))
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true } }))
-jest.mock('@rific/toaster', () => ({ ...jest.requireActual('@rific/toaster'), useUpdateErrorToast: () => () => {} }))
+jest.mock('@rific/updater/toast', () => ({ ...jest.requireActual('@rific/updater/toast'), useUpdateErrorToast: () => () => {} }))
 const mockSettingsProps = jest.fn()
 jest.mock('@tastic/hud/chrome', () => {
   const { View: RNView } = require('react-native')
@@ -28,8 +28,14 @@ jest.mock('@tastic/hud/chrome', () => {
           {children}
         </RNView>
       )
-    },
-    BaseStatsScreen: ({ children, tabs }: { children: ReactNode; tabs?: ReactNode }) => (
+    }
+  }
+})
+jest.mock('@rific/dialogs', () => {
+  const { View: RNView } = require('react-native')
+  return {
+    ...jest.requireActual('@rific/dialogs'),
+    Page: ({ children, tabs }: { children: ReactNode; tabs?: ReactNode }) => (
       <RNView testID='stats'>
         {tabs}
         {children}
@@ -220,19 +226,17 @@ describe("Settings' Profile row", () => {
   })
 })
 
-// Jay, 2026-12-29: the games link to the hub, which links to every one of them, and a pack with a lot of settings can have them on a
-// page of their own.
-describe("Settings' links and page", () => {
-  const settingsProps = () => mockSettingsProps.mock.lastCall![0] as { links?: object; presentation?: string }
+// Jay, 2026-12-29: the games link to the hub, which links to every one of them.
+describe("Settings' links", () => {
+  const settingsProps = () => mockSettingsProps.mock.lastCall![0] as { links?: object }
 
-  it("is a full page with the games hub's links, with nothing asked of the pack", async () => {
+  it("are the games hub's, with nothing asked of the pack", async () => {
     await renderIn(standInPack([standInGame('pong')]), <SettingsDialog visible onDismiss={() => {}} />)
 
     expect(settingsProps().links).toEqual({ moreGames: 'https://games.infinitetoken.com', support: 'https://games.infinitetoken.com/support', privacy: 'https://games.infinitetoken.com/privacy' })
-    expect(settingsProps().presentation).toBe('page')
   })
 
-  it("opens a pack's own pages in their place (PackDefinition.links)", async () => {
+  it("are a pack's own pages in their place (PackDefinition.links)", async () => {
     const links = { privacy: 'https://example.com/privacy' }
     await renderIn(standInPack([standInGame('pong')], { links }), <SettingsDialog visible onDismiss={() => {}} />)
 

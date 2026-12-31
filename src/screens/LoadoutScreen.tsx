@@ -1,8 +1,9 @@
 import { defaultColors, getRgb, useAutoPaperTheme } from '@rific/auto-paper'
+import { useLettering } from '@rific/dialogs'
 import { FadingScrollView } from '@rific/scroll-view/fading'
 import { useOrientationState } from '@tastic/core'
-import { CornerActionButtons, PopoverBoundsProvider, type PopoverHost, PressAwayOverlay, useLettering, usePopoverHost, type ViewInstance } from '@tastic/hud/chrome'
-import { OptionGroup, PlayerSetupPanel, ReadyButton, SharedActionBand } from '@tastic/hud/lobby'
+import { CornerActionButtons, PopoverBoundsProvider, type PopoverHost, PressAwayOverlay, usePopoverHost, type ViewInstance } from '@tastic/hud/chrome'
+import { OptionGroup, ReadyButton, SharedActionBand } from '@tastic/hud/lobby'
 import type { Profile } from '@tastic/profile'
 import { DualZoneLayout, FourZoneLayout, needsSharedNeutralZone, SIDE_BY_SIDE_GAP, useDualZoneLayout } from '@tastic/split-screen'
 import { router, useFocusEffect, useIsFocused } from 'expo-router'
@@ -18,6 +19,7 @@ import { replaySubject } from '../components/GuideCards'
 import { useGameGuide } from '../components/GuideHost'
 import { LoadoutSheet, useControlsShown, useLoadoutSheet } from '../components/LoadoutSheet'
 import { hasPlayersButton, PLAYERS_BUTTON_ID, PlayersButton } from '../components/PlayersButton'
+import { PlayerSetupPanel } from '../components/PlayerSetupPanel'
 import { useRulesSheet } from '../components/RulesSheet'
 import { SettingsDialog } from '../components/SettingsDialog'
 import { hasCpuColors } from '../cpuColors'
@@ -55,7 +57,7 @@ const NOT_READY: Record<TableSeat, boolean> = { 1: false, 2: false, 3: false, 4:
 // Whose Ready starts the round where one person sets it up for everyone: player 1's.
 const SEAT_ONE: readonly TableSeat[] = [1]
 
-// The header's title, placed as the stats screen's (hud's BaseStatsScreen): beside the corner Back
+// The header's title, placed as the stats screen's (@rific/dialogs' Page): beside the corner Back
 // button (8pt from the edge, Paper's 6pt IconButton margin, its 40pt box, 6pt margin, 4pt gap), clear
 // of the Settings button on the right, and centered on the buttons' 52pt row.
 const HEADER_TOP = 8
@@ -463,7 +465,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   const nameOf = (seat: TableSeat) => profiles.find((profile) => profile.id === lastSelected[seat])?.name ?? `Player ${seat}`
   // Player 1's seat button, its menu ending in Remove whenever there's someone else to play on (leave, above): the
   // seats' x went into their menus (Jay, 2026-12-12, "Yes, move it"), once the Players button set the count.
-  const p1Panel = <PlayerSetupPanel key={`p1-${layoutKey}`} idPrefix='p1' caption={p1Caption} host={controlsHost} color={p1Color} onColorChange={handleP1ColorChange} swatches={defaultColors} takenColor={p2Exists && (together || !cpuColors) ? p2Color : undefined} takenColors={takenColorsFor(1)} allowSwapTaken={!together && p2Exists} colorCaption={pack.colorCaption} isHuman dark={dark} showReadyButton={false} profiles={profiles} selectedProfileId={lastSelected[1]} takenProfileId={together ? lastSelected[2] : null} takenProfileIds={takenProfilesFor(1)} guestLabel='P1' onProfileSelect={handleP1ProfileSelect} onManageProfiles={() => router.push(profilesHref(1))} previewValue={seatPreview} triggerStyle={triggerStyle} onRemove={people > 1 ? () => leave(1) : undefined} removeLabel={`Remove ${nameOf(1)}`} />
+  const p1Panel = <PlayerSetupPanel key={`p1-${layoutKey}`} idPrefix='p1' caption={p1Caption} host={controlsHost} color={p1Color} onColorChange={handleP1ColorChange} swatches={defaultColors} takenColor={p2Exists && (together || !cpuColors) ? p2Color : undefined} takenColors={takenColorsFor(1)} allowSwapTaken={!together && p2Exists} colorCaption={pack.colorCaption} dark={dark} profiles={profiles} selectedProfileId={lastSelected[1]} takenProfileId={together ? lastSelected[2] : null} takenProfileIds={takenProfilesFor(1)} guestLabel='P1' onProfileSelect={handleP1ProfileSelect} onManageProfiles={() => router.push(profilesHref(1))} previewValue={seatPreview} triggerStyle={triggerStyle} onRemove={people > 1 ? () => leave(1) : undefined} removeLabel={`Remove ${nameOf(1)}`} />
   const p1Seat = (
     <View testID='seat-one-seat' onLayout={handleP1SeatLayout} style={[seatGivesWay && styles.givesWay, p1PickerOpen && !p1ControlOpen && styles.raised]}>
       {p1Panel}
@@ -474,7 +476,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   // others' colors and profiles taken and ending in Remove. The seats are the people's alone: CPUs have none.
   const passedSeatButton = (seat: 2 | 3 | 4) => {
     const color = seat === 2 ? p2Color : partyColors[seat]!
-    const panel = <PlayerSetupPanel idPrefix={`p${seat}`} caption={`Player ${seat}`} host={controlsHost} color={color} onColorChange={seat === 2 ? handleP2ColorChange : (next: string) => handlePartyColorChange(seat, next)} swatches={defaultColors} takenColor={seat === 2 ? p1Color : undefined} takenColors={takenColorsFor(seat)} colorCaption={pack.colorCaption} isHuman dark={dark} showReadyButton={false} profiles={profiles} selectedProfileId={lastSelected[seat] ?? null} takenProfileId={seat === 2 ? lastSelected[1] : undefined} takenProfileIds={takenProfilesFor(seat)} guestLabel={`P${seat}`} onProfileSelect={seat === 2 ? handleP2ProfileSelect : (profile: Profile | null) => selectProfile(seat, profile?.id ?? null)} onRemove={() => leave(seat)} removeLabel={`Remove ${nameOf(seat)}`} previewValue={seatPreview} triggerStyle={triggerStyle} />
+    const panel = <PlayerSetupPanel idPrefix={`p${seat}`} caption={`Player ${seat}`} host={controlsHost} color={color} onColorChange={seat === 2 ? handleP2ColorChange : (next: string) => handlePartyColorChange(seat, next)} swatches={defaultColors} takenColor={seat === 2 ? p1Color : undefined} takenColors={takenColorsFor(seat)} colorCaption={pack.colorCaption} dark={dark} profiles={profiles} selectedProfileId={lastSelected[seat] ?? null} takenProfileId={seat === 2 ? lastSelected[1] : undefined} takenProfileIds={takenProfilesFor(seat)} guestLabel={`P${seat}`} onProfileSelect={seat === 2 ? handleP2ProfileSelect : (profile: Profile | null) => selectProfile(seat, profile?.id ?? null)} onRemove={() => leave(seat)} removeLabel={`Remove ${nameOf(seat)}`} previewValue={seatPreview} triggerStyle={triggerStyle} />
     return (
       <View key={seat} testID={`seat-${seat}-button`} style={seatOpen(seat) && styles.raised}>
         {panel}
@@ -614,7 +616,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   }
 
   const p2Control = shared ? loadout.seatControl(2, p2Host, { ...controlLook, seatColor: p2Drawn }) : undefined
-  const p2SetupPanel = <PlayerSetupPanel key='p2-zones' idPrefix='p2' caption='Player 2' host={p2Host} color={p2Color} onColorChange={handleP2ColorChange} swatches={defaultColors} takenColor={p1Color} takenColors={takenColorsFor(2)} colorCaption={pack.colorCaption} isHuman dark={dark} showReadyButton={false} profiles={profiles} selectedProfileId={lastSelected[2]} takenProfileId={lastSelected[1]} takenProfileIds={takenProfilesFor(2)} guestLabel='P2' onProfileSelect={handleP2ProfileSelect} onRemove={() => leave(2)} removeLabel={`Remove ${nameOf(2)}`} previewValue={seatPreview} triggerStyle={triggerStyle} />
+  const p2SetupPanel = <PlayerSetupPanel key='p2-zones' idPrefix='p2' caption='Player 2' host={p2Host} color={p2Color} onColorChange={handleP2ColorChange} swatches={defaultColors} takenColor={p1Color} takenColors={takenColorsFor(2)} colorCaption={pack.colorCaption} dark={dark} profiles={profiles} selectedProfileId={lastSelected[2]} takenProfileId={lastSelected[1]} takenProfileIds={takenProfilesFor(2)} guestLabel='P2' onProfileSelect={handleP2ProfileSelect} onRemove={() => leave(2)} removeLabel={`Remove ${nameOf(2)}`} previewValue={seatPreview} triggerStyle={triggerStyle} />
   // Player 2's half is turned, so the bottom of their column is the top of the screen: its padding clears the
   // Dynamic Island. Side by side it's measured, so player 1's half knows how much the window leaves it (p1HalfMax).
   const p2Column = shared && personColumn(2, p2Host, p2SetupPanel, p2Control, p2Drawn, atEdges && farEdge)
@@ -631,7 +633,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
     const drawn = seatPreview ? seatPreview(color) : color
     const onColorChange = (next: string) => handlePartyColorChange(seat, next)
     const control = loadout.partySeatControl?.(seat, host, { ...controlLook, seatColor: drawn })
-    const panel = <PlayerSetupPanel key={`p${seat}-zones`} idPrefix={`p${seat}`} caption={`Player ${seat}`} host={host} color={color} onColorChange={onColorChange} swatches={defaultColors} takenColors={takenColorsFor(seat)} colorCaption={pack.colorCaption} isHuman dark={dark} showReadyButton={false} profiles={profiles} selectedProfileId={lastSelected[seat] ?? null} takenProfileIds={takenProfilesFor(seat)} guestLabel={`P${seat}`} onProfileSelect={(profile: Profile | null) => selectProfile(seat, profile?.id ?? null)} onRemove={() => leave(seat)} removeLabel={`Remove ${nameOf(seat)}`} previewValue={seatPreview} triggerStyle={triggerStyle} />
+    const panel = <PlayerSetupPanel key={`p${seat}-zones`} idPrefix={`p${seat}`} caption={`Player ${seat}`} host={host} color={color} onColorChange={onColorChange} swatches={defaultColors} takenColors={takenColorsFor(seat)} colorCaption={pack.colorCaption} dark={dark} profiles={profiles} selectedProfileId={lastSelected[seat] ?? null} takenProfileIds={takenProfilesFor(seat)} guestLabel={`P${seat}`} onProfileSelect={(profile: Profile | null) => selectProfile(seat, profile?.id ?? null)} onRemove={() => leave(seat)} removeLabel={`Remove ${nameOf(seat)}`} previewValue={seatPreview} triggerStyle={triggerStyle} />
     return personColumn(seat, host, panel, control, drawn, atEdges && (seat === 4 ? farEdge : nearEdge))
   }
   const p3Panel = crowd && partyPanel(3, p3Host)
@@ -880,7 +882,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     maxWidth: '100%'
   },
-  // hud's BaseStatsScreen title: the stats screen's header, in the pack's title lettering.
+  // @rific/dialogs' Page's title: the stats screen's header, in the pack's title lettering.
   title: {
     fontWeight: 'bold'
   },

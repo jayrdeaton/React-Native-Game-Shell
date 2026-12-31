@@ -2,6 +2,8 @@
 
 Detail and history behind `.claude/CLAUDE.md`, moved here word for word on 2026-12-29. When two entries disagree, the later date wins.
 
+The dialogs, `ScreenFrame`, the lettering and surface providers and the stats page (`BaseStatsScreen`, now `Page`) named here as hud's are `@rific/dialogs`' since 2026-12-30. `PlayerSetupPanel` and `useThemedRootBackground` are this package's own, the update toast is `@rific/updater/toast`'s and `useIsTouchPrimaryDevice` is `@rific/core`'s.
+
 ## 2 Player face to face: each player at their own edge (2026-12-05)
 
 Jay, on PuckTastic's 2 Player loadout (each player's buttons floated in the middle of their half): "I'm thinking that in two player head to head, these should be in the same spot, so the player 2 would also get a 'footer' for theirs in their orientation. But then idk what to do about the play controls, unless maybe that was just right above or inline with the player dropdown." Built as recommended: each player's column at their own edge, top to bottom in their own frame their controls (Box Hockey's Shot style, `seatControl`), their seat buttons, then Ready nearest the edge, the dials in the band between. Controls above rather than inline: player 1's row of two seat buttons is about 270pt, tight on a 375pt phone with a third control beside it, and above matches the one-person list, which ends with Shot style just over the footer. (Inline since 2026-12-12, once the Players button left each player one seat button: see "Each player's controls beside their seat button".)

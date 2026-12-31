@@ -1,6 +1,7 @@
 import { useAutoPaperTheme } from '@rific/auto-paper'
+import { Page, ScreenFrame } from '@rific/dialogs'
 import { SegmentedButtons } from '@rific/feedback-press'
-import { BaseStatsScreen, type PopoverHost, PressAwayOverlay, ScreenFrame, usePopoverHost } from '@tastic/hud/chrome'
+import { type PopoverHost, PressAwayOverlay, usePopoverHost } from '@tastic/hud/chrome'
 import { groupProfiles, OptionPicker, type OptionPickerOption, type Profile } from '@tastic/profile'
 import { router } from 'expo-router'
 import { type ReactNode, useCallback, useMemo, useState } from 'react'
@@ -61,8 +62,8 @@ const STATS_MAX_WIDTH = 640
 // can't be told apart. A pack for one player at a time (PackDefinition.guestStats) keeps a guest's
 // stats under GUEST_PLAYER_ID, offers Guest in the picker and opens on whoever is in seat 1.
 //
-// In hud's ScreenFrame, which hosts the reset confirm's portal inside the frame. The page caps its own column in the wide layout
-// (BaseStatsScreen's maxContentWidth), leaving Back in the window's corner, where every screen's is, and no header above it: the
+// In @rific/dialogs' ScreenFrame, which hosts the reset confirm's portal inside the frame. The page caps its own column in the wide layout
+// (Page's maxContentWidth), leaving Back in the window's corner, where every screen's is, and no header above it: the
 // tabs are beside Back (Jay, 2026-11-30).
 export function StatsScreen() {
   const pickerHost = usePopoverHost()
@@ -165,8 +166,8 @@ function StatsContent({ pickerHost }: { pickerHost: PopoverHost }) {
   const PackTabContent = packTab?.Content
 
   return (
-    <BaseStatsScreen title={title} titleStyle={pack.titleStyle} onBack={safeBack} insets={insets} maxContentWidth={STATS_MAX_WIDTH} tabs={<SegmentedButtons value={tab} onValueChange={selectTab} buttons={tabButtons} theme={SEGMENT_THEME} style={[styles.tabs, surface]} />} onReset={reset.onReset} resetLabel={reset.label} resetConfirmTitle={reset.title} resetConfirmBody={reset.body} fg={pack.foreground} bg={pack.Backdrop ? 'transparent' : undefined}>
-      {/* Inside the page, not before it: BaseStatsScreen paints an opaque full-screen container that
+    <Page title={title} titleStyle={pack.titleStyle} onBack={safeBack} insets={insets} maxContentWidth={STATS_MAX_WIDTH} tabs={<SegmentedButtons value={tab} onValueChange={selectTab} buttons={tabButtons} theme={SEGMENT_THEME} style={[styles.tabs, surface]} />} onReset={reset.onReset} resetLabel={reset.label} resetConfirmTitle={reset.title} resetConfirmBody={reset.body} fg={pack.foreground} bg={pack.Backdrop ? 'transparent' : undefined}>
+      {/* Inside the page, not before it: Page paints an opaque full-screen container that
       would hide a tap catcher placed underneath it. Over the stat sections and under the open
       filters (pressAway's zIndex sits below filtersOpen's), so a tap anywhere on the page but a
       menu closes it. Off the page (the header, below a short page) StatsPressAway closes it. */}
@@ -199,7 +200,7 @@ function StatsContent({ pickerHost }: { pickerHost: PopoverHost }) {
           </Staged>
         )
       )}
-    </BaseStatsScreen>
+    </Page>
   )
 }
 

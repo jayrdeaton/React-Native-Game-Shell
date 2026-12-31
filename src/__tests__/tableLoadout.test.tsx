@@ -63,12 +63,11 @@ const mockUseSeatColors = jest.fn((_p2IsHuman: boolean) => ({ p1Color: '#2196f3'
 jest.mock('../hooks/useSeatColors', () => ({ useSeatColors: (p2IsHuman: boolean) => mockUseSeatColors(p2IsHuman) }))
 // How Ready is drawn: its color, and what it's filled with.
 const mockReadyLook = jest.fn((_look: { color: string; surfaceColor?: string; dark?: boolean; style?: unknown }): void => undefined)
-// Remove, standing in for the row at the end of the seat's own menu (hud's PlayerSetupPanel hands `onRemove` and
+// Remove, standing in for the row at the end of the seat's own menu (PlayerSetupPanel hands `onRemove` and
 // `removeLabel` to @tastic/profile's picker, whose tests press the row itself).
-jest.mock('@tastic/hud/lobby', () => {
+jest.mock('../components/PlayerSetupPanel', () => {
   const { Pressable: Press, Text: Label } = require('react-native')
   return {
-    ...jest.requireActual('@tastic/hud/lobby'),
     PlayerSetupPanel: (props: { idPrefix: string; host: { toggle: (id: string) => void }; guestLabel: string; selectedProfileId: string | null; profiles: { id: string; name: string }[]; onRemove?: () => void; removeLabel?: string }) => {
       // The bounds its menu is placed in (hud's popover bounds context), for the seat menus' room test.
       mockPanels({ ...props, bounds: jest.requireActual('@tastic/hud/chrome').usePopoverBounds() })
@@ -81,7 +80,13 @@ jest.mock('@tastic/hud/lobby', () => {
           {props.onRemove ? <Press accessibilityLabel={props.removeLabel} onPress={props.onRemove} /> : null}
         </>
       )
-    },
+    }
+  }
+})
+jest.mock('@tastic/hud/lobby', () => {
+  const { Pressable: Press, Text: Label } = require('react-native')
+  return {
+    ...jest.requireActual('@tastic/hud/lobby'),
     ReadyButton: ({ onToggleReady, label, accessibilityHint, ...look }: { onToggleReady: () => void; label?: string; accessibilityHint?: string; color: string; surfaceColor?: string; dark?: boolean }) =>
       mockReadyLook(look) === undefined && (
         <Press testID='ready' accessibilityHint={accessibilityHint} onPress={onToggleReady}>
@@ -91,15 +96,21 @@ jest.mock('@tastic/hud/lobby', () => {
   }
 })
 jest.mock('@tastic/hud/chrome', () => {
-  const { Pressable: Press, Text: Label, View } = require('react-native')
+  const { Pressable: Press, Text: Label } = require('react-native')
   return {
     ...jest.requireActual('@tastic/hud/chrome'),
     CornerActionButtons: ({ onSettings }: { onSettings: () => void }) => (
       <Press onPress={onSettings}>
         <Label>Settings</Label>
       </Press>
-    ),
-    // hud's draws Cancel only when it's given a cancelLabel.
+    )
+  }
+})
+jest.mock('@rific/dialogs', () => {
+  const { Pressable: Press, Text: Label, View } = require('react-native')
+  return {
+    ...jest.requireActual('@rific/dialogs'),
+    // The real one draws Cancel only when it's given a cancelLabel.
     ConfirmDialog: ({ visible, title, message, confirmLabel, cancelLabel, onConfirm, onCancel, destructive }: { visible: boolean; title: string; message: string; confirmLabel: string; cancelLabel?: string; onConfirm: () => void; onCancel: () => void; destructive?: boolean }) =>
       visible && mockConfirms({ title, destructive: destructive ?? false }) === undefined ? (
         <View testID='confirm'>

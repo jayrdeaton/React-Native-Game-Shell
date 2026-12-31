@@ -2,6 +2,8 @@
 
 Detail and history behind `.claude/CLAUDE.md`, moved here word for word on 2026-12-29. When two entries disagree, the later date wins.
 
+The dialogs, `ScreenFrame`, the lettering and surface providers and the stats page (`BaseStatsScreen`, now `Page`) named here as hud's are `@rific/dialogs`' since 2026-12-30. `PlayerSetupPanel` and `useThemedRootBackground` are this package's own, the update toast is `@rific/updater/toast`'s and `useIsTouchPrimaryDevice` is `@rific/core`'s.
+
 ## Quieter button sounds, and every press through feedback-press (2026-12-16, released in 0.32.6)
 
 Jay, from AtlasTastic: "The sounds for my games need a revisit. They're too loud. They should be much more subtle", and every pressable should be feedback-press's "so that they follow the sound and haptic settings". HexFleet's button sounds, already taken 10 dB down there, were the level he liked ("more subtle"), though their sci-fi tone doesn't fit every game.

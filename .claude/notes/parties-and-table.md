@@ -2,6 +2,8 @@
 
 Detail and history behind `.claude/CLAUDE.md`, moved here word for word on 2026-12-29. When two entries disagree, the later date wins.
 
+The dialogs, `ScreenFrame`, the lettering and surface providers and the stats page (`BaseStatsScreen`, now `Page`) named here as hud's are `@rific/dialogs`' since 2026-12-30. `PlayerSetupPanel` and `useThemedRootBackground` are this package's own, the update toast is `@rific/updater/toast`'s and `useIsTouchPrimaryDevice` is `@rific/core`'s.
+
 ## Parties: three and four people (2026-11-30, released in 0.26.0)
 
 For DuelTastic's 2 to 4 player rounds (its FOUR_PLAYER.md). Opt-in per game (`GameDefinition.maxPlayers`), so a pack that sets none of it builds the same store and draws the same screens (pinned by `createPackStore.test.ts` and `loadoutSeats.test.tsx`; PuckTastic's 841 tests and typecheck passed against this build, 2026-11-30).

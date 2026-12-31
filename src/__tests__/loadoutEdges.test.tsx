@@ -36,23 +36,18 @@ jest.mock('../components/GuideHost', () => ({ ...jest.requireActual('../componen
 jest.mock('../components/SettingsDialog', () => ({ SettingsDialog: () => null }))
 jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: [], lastSelected: { 1: null, 2: null }, selectProfile: jest.fn() }) }))
 jest.mock('../hooks/useSeatColors', () => ({ useSeatColors: () => ({ p1Color: '#2196f3', p2Color: '#f44336', handleP1ColorChange: jest.fn(), handleP2ColorChange: jest.fn() }) }))
-jest.mock('@tastic/hud/lobby', () => {
+jest.mock('../components/PlayerSetupPanel', () => {
   const { Text: MockText } = require('react-native')
   return {
-    ...jest.requireActual('@tastic/hud/lobby'),
-    // The seat button, the second picker it was handed, and its own Ready, in the panel's order
-    PlayerSetupPanel: (props: { caption: string; secondPicker?: ReactNode; showReadyButton?: boolean }) => {
+    PlayerSetupPanel: (props: { caption: string }) => {
       mockPanels(props)
-      return (
-        <>
-          <MockText>{`seat ${props.caption}`}</MockText>
-          {props.secondPicker}
-          {props.showReadyButton !== false && <MockText>{`ready ${props.caption}`}</MockText>}
-        </>
-      )
-    },
-    ReadyButton: () => <MockText>ready</MockText>
+      return <MockText>{`seat ${props.caption}`}</MockText>
+    }
   }
+})
+jest.mock('@tastic/hud/lobby', () => {
+  const { Text: MockText } = require('react-native')
+  return { ...jest.requireActual('@tastic/hud/lobby'), ReadyButton: () => <MockText>ready</MockText> }
 })
 jest.mock('@tastic/hud/chrome', () => ({ ...jest.requireActual('@tastic/hud/chrome'), CornerActionButtons: () => null }))
 jest.mock('@tastic/split-screen', () => ({

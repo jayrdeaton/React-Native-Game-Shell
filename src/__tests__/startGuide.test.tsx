@@ -41,7 +41,7 @@ jest.mock('@tastic/hud/chrome', () => ({
 function mockSettings(props: SettingsProps) {
   settingsProps = props
 }
-jest.mock('@rific/toaster', () => ({ ...jest.requireActual('@rific/toaster'), useUpdateErrorToast: () => () => {} }))
+jest.mock('@rific/updater/toast', () => ({ ...jest.requireActual('@rific/updater/toast'), useUpdateErrorToast: () => () => {} }))
 jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: [], lastSelected: { 1: null, 2: null } }) }))
 let mockFocused = true
 let mockGame = 'speed'

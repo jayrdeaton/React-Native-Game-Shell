@@ -22,8 +22,8 @@ const mockSelectProfile = jest.fn()
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => mockParams }))
 jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: [], createProfile: mockCreateProfile, updateProfile: jest.fn(), deleteProfile: jest.fn(), selectProfile: mockSelectProfile }) }))
-jest.mock('@tastic/hud/chrome', () => ({
-  ...jest.requireActual('@tastic/hud/chrome'),
+jest.mock('@rific/dialogs', () => ({
+  ...jest.requireActual('@rific/dialogs'),
   ScreenFrame: ({ children, ...props }: { children: ReactNode }) => {
     mockFrame(props)
     return children

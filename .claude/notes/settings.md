@@ -2,6 +2,8 @@
 
 Detail and history behind `.claude/CLAUDE.md`, moved here word for word on 2026-12-29. When two entries disagree, the later date wins.
 
+The dialogs, `ScreenFrame`, the lettering and surface providers and the stats page (`BaseStatsScreen`, now `Page`) named here as hud's are `@rific/dialogs`' since 2026-12-30. `PlayerSetupPanel` and `useThemedRootBackground` are this package's own, the update toast is `@rific/updater/toast`'s and `useIsTouchPrimaryDevice` is `@rific/core`'s.
+
 ## The game's rules lead its Settings sheet (2026-11-10)
 
 Jay, in Solitaire (CardTastic): a game's rules, drawn at the top of the pack's `SettingsSections`, still sat under every one of hud's own rows (Keep Awake, Sound, How to Play, Appearance), where they went unfound. `PackDefinition.useSettingsRules?: () => ReactNode` is a hook `SettingsDialog` calls on every render (a pack without one gets null) and hands to `BaseSettingsDialog` as `leading` (`@tastic/hud` 0.29.0), which draws it first and labels its own rows GENERAL under it. Solitaire's finds the game from the route and returns its rules section, or null on Home, where the dialog is unchanged. A minor release; DuelTastic and PuckTastic pass nothing and see no change. **Needs `@tastic/hud` 0.29.0** (`leading`), as the peer floor and dev dependency. Tests: `packSections.test.tsx`'s two cases (the rules leading, the pack's sections under them; nothing leading when the hook returns null). Seen on Solitaire's web build with this package's build copied into its `node_modules`; not on a device. Released in 0.8.0, with `@infinitetoken/tsconfig` brought to 0.7.

@@ -32,12 +32,17 @@ jest.mock('../components/GuideHost', () => ({ ...jest.requireActual('../componen
 jest.mock('../components/SettingsDialog', () => ({ SettingsDialog: () => null }))
 jest.mock('../hooks/useProfiles', () => ({ useProfiles: () => ({ profiles: [], lastSelected: { 1: null, 2: null }, selectProfile: jest.fn() }) }))
 jest.mock('../hooks/useSeatColors', () => ({ useSeatColors: () => ({ p1Color: '#2196f3', p2Color: '#f44336', handleP1ColorChange: jest.fn(), handleP2ColorChange: jest.fn() }) }))
-jest.mock('@tastic/hud/lobby', () => {
+jest.mock('../components/PlayerSetupPanel', () => {
   const { Pressable: RNPressable, View: RNView } = require('react-native')
   return {
+    // Remove stands in for the row at the end of the seat's own menu (@tastic/profile's own, tested there).
+    PlayerSetupPanel: ({ onRemove, removeLabel }: { onRemove?: () => void; removeLabel?: string }) => <RNView testID='seat-1'>{onRemove ? <RNPressable accessibilityLabel={removeLabel} onPress={onRemove} /> : null}</RNView>
+  }
+})
+jest.mock('@tastic/hud/lobby', () => {
+  const { Pressable: RNPressable } = require('react-native')
+  return {
     ...jest.requireActual('@tastic/hud/lobby'),
-    // Remove stands in for the row at the end of the seat's own menu (hud's and @tastic/profile's own, tested there).
-    PlayerSetupPanel: ({ onRemove, removeLabel }: { onRemove?: () => void; removeLabel?: string }) => <RNView testID='seat-1'>{onRemove ? <RNPressable accessibilityLabel={removeLabel} onPress={onRemove} /> : null}</RNView>,
     ReadyButton: ({ onToggleReady }: { onToggleReady: () => void }) => <RNPressable testID='ready' onPress={onToggleReady} />
   }
 })

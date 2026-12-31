@@ -2,7 +2,6 @@ import { defaultColors } from '@rific/auto-paper'
 import { IconButton, useHapticSettings } from '@rific/feedback-press'
 import { SwipeToDismiss, type SwipeToDismissHandle } from '@rific/gestures'
 import { type PopoverHost, WELL_SHADOW } from '@tastic/hud/chrome'
-import { PlayerSetupPanel } from '@tastic/hud/lobby'
 import type { Profile } from '@tastic/profile'
 import * as Haptics from 'expo-haptics'
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
@@ -13,6 +12,7 @@ import Sortable, { type SortableFlexDragEndParams } from 'react-native-sortables
 
 import type { TableLoadout, TableSeatEntry } from '../types'
 import { PLAYERS_BUTTON_ID } from './PlayersButton'
+import { PlayerSetupPanel } from './PlayerSetupPanel'
 
 // Every seat's menus open under this prefix and the seat's id (@tastic/profile's ProfilePicker as `${prefix}-profile`).
 export const TABLE_SEAT_PREFIX = 'seat-'
@@ -106,7 +106,7 @@ type SeatProps = Omit<TableSeatsProps, 'seats' | 'names' | 'focusedId' | 'badge'
 
 // One seat: hud's seat button (who sits there and their color), with no caption (a guest reads as Player and its
 // place, a profile as its name), ringed in its color while it's the seat the page shows, with its standing in a
-// badge on the top-right corner. Once there are two, its own menu ends in Remove (hud's PlayerSetupPanel `onRemove`,
+// badge on the top-right corner. Once there are two, its own menu ends in Remove (PlayerSetupPanel's `onRemove`,
 // named "Remove <name>" for a screen reader), where an x on its top-left corner used to be (Jay, 2026-12-12, "Yes,
 // move it": the Players button sets the count, so an x on every seat was mostly clutter, but it was the one way to
 // remove a seat in the middle, and the one a screen reader could use). Any seat can be swiped away once there are
@@ -145,7 +145,7 @@ const TableSeat = memo(({ seat, name, place, profiles, host, opens, ringed, remo
     wasConfirming.current = confirming
   }, [confirming])
   const drawn = previewValue ? previewValue(seat.color) : seat.color
-  const button = <PlayerSetupPanel idPrefix={tableSeatIdPrefix(seat.id)} host={seatHost} color={seat.color} onColorChange={handleColor} swatches={defaultColors} takenColors={takenColors} colorCaption={colorCaption} isHuman dark={dark} showReadyButton={false} profiles={profiles as Profile[]} selectedProfileId={seat.profileId} takenProfileIds={takenProfileIds} guestLabel={`Player ${place}`} onProfileSelect={handleSelect} onManageProfiles={onManageProfiles} onRemove={removable && opens ? handleRemove : undefined} removeLabel={`Remove ${name}`} previewValue={previewValue} triggerStyle={triggerStyle} />
+  const button = <PlayerSetupPanel idPrefix={tableSeatIdPrefix(seat.id)} host={seatHost} color={seat.color} onColorChange={handleColor} swatches={defaultColors} takenColors={takenColors} colorCaption={colorCaption} dark={dark} profiles={profiles as Profile[]} selectedProfileId={seat.profileId} takenProfileIds={takenProfileIds} guestLabel={`Player ${place}`} onProfileSelect={handleSelect} onManageProfiles={onManageProfiles} onRemove={removable && opens ? handleRemove : undefined} removeLabel={`Remove ${name}`} previewValue={previewValue} triggerStyle={triggerStyle} />
   return (
     <Sortable.Handle style={styles.seat}>
       <SwipeToDismiss ref={swipeRef} onDismiss={removable ? handleSwipedAway : undefined} testID={`seat-${seat.id}`} style={styles.seat}>

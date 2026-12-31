@@ -2,6 +2,8 @@
 
 Detail and history behind `.claude/CLAUDE.md`, moved here word for word on 2026-12-29. When two entries disagree, the later date wins.
 
+The dialogs, `ScreenFrame`, the lettering and surface providers and the stats page (`BaseStatsScreen`, now `Page`) named here as hud's are `@rific/dialogs`' since 2026-12-30. `PlayerSetupPanel` and `useThemedRootBackground` are this package's own, the update toast is `@rific/updater/toast`'s and `useIsTouchPrimaryDevice` is `@rific/core`'s.
+
 ## A profile's own Edit Profile screen (2026-11-20, released in 0.15.0)
 
 Jay made a profile's edit screen a real route in `@tastic/profile` (its CLAUDE.md, "The Edit Profile screen"): `ProfilesManager` is the list and calls `onEdit(id)`, and the new `EditProfileScreen` takes the id (or `NEW_PROFILE_ID`, `'new'`) and the roster callbacks, saving on the back arrow, Done, a swipe back and a back button. The shell's half:
@@ -43,3 +45,16 @@ Jay has 20 nieces and nephews on his phone and wants his own family at the top (
 - **The table page's pills over a `Backdrop`** (each picker's trigger, Ready and the second action) have the wells' shadow (`WELL_SHADOW`), as the seats' New session button had. In AlphaTastic's light mode they were white on near white. The two-seat loadout, Home and Stats are unchanged. AlphaTastic's Stats pickers have the same fault in light mode (seen on the web, 2026-12-27; not changed, for Jay to decide).
 - **Tests:** `profiles` (deleted here, in another app before a launch and in the background, only missing), `splashCeiling`, `tableLoadout` (the shadow over a Backdrop and none without).
 - **Peer floors:** `@tastic/profile` 0.37.0 (`readDeletedProfiles`) and `@rific/splash-gate` 0.3.0 (`ceilingMs`).
+
+## Game Center: the owner's achievements, and the Owner switch (2026-12-30, not released, needs @tastic/achievements 0.7.0 and @tastic/profile 0.38.0)
+
+Jay, 2026-12-30: one profile a device reports to Game Center, its owner, picked with a crown on Edit Profile ("Yes, one profile"), and every game with achievements is to have it. The native half and the reporting are `@tastic/achievements/game-center`'s (its CLAUDE.md, "2026-12-30 - Game Center"); the owner is `@tastic/profile`'s (`getOwner`, `ownerCaption`).
+
+- **One switch, `PackDefinition.gameCenter`,** for the whole pack. It can't be on by itself wherever the native module is: every pack gets the module with `@tastic/achievements` 0.7.0, and only one with the entitlement and its achievements in App Store Connect should ask anyone to sign in.
+- **An achievement's id is `<createGameStats key>.<catalog id>`,** with nothing for a game to set. The key is unique in the store, which an app's one list of ids needs, and already can't change, since the stats are saved under it.
+- **`useGameCenter`** is what `createGameStats` calls, exported for CardTastic, whose stats are its own (`stores/gameStats.tsx`, in the pack's `Provider`). It reads the pack and the roster where there are any, so a game's tests that mount its `Provider` alone need neither.
+- **A device with no profiles reports its own unlocks** (Jay, 2026-12-30, "Yes, report those too"): there's nobody to mark there, and in a game for one person that's many players. With profiles and no owner it's off. An empty roster can be trusted once `loaded`: `@tastic/profile` tells a failed read (null, which keeps the saved roster) from an empty one. The device's totals are everyone's who played on it, so deleting the last profile reports those too.
+- **It waits for `loaded`.** Every game's `Provider` mounts above the splash gate, on the roster this app last saved, where the owner can be someone another app has since taken the mark from, or an empty one though someone has since made a first profile in another app. Reporting then would put the wrong person's unlocks on the player's Game Center account for good.
+- **`EditProfileRoute` passes `ownerCaption`** only with `gameCenter` on and `hasGameCenter()`: iOS, in a build with the module.
+- **Not decided:** a pack with more than 100 achievements (PuckTastic) has to leave some out of App Store Connect. What Apple does with a report that names one it doesn't have, alone or among others, isn't in its docs and hasn't been seen.
+- **Tests:** `gameCenter` (the owner's alone and their ids; no sign-in with profiles and no owner, and the real switch setting one; a mark moved, and a first profile made, in another app; the device's own with no profiles; no module; a pack without it). **Not seen on a device.**

@@ -1,5 +1,6 @@
-import { useUpdateErrorToast } from '@rific/toaster'
-import { BaseSettingsDialog, type SettingsLinks } from '@tastic/hud/chrome'
+import type { SettingsLinks } from '@rific/dialogs/settings'
+import { useUpdateErrorToast } from '@rific/updater/toast'
+import { BaseSettingsDialog } from '@tastic/hud/chrome'
 import { router } from 'expo-router'
 import type { ReactNode } from 'react'
 
@@ -39,13 +40,13 @@ const noSettingsRules = () => null
 const HUB = 'https://games.infinitetoken.com'
 export const HUB_LINKS: SettingsLinks = { moreGames: HUB, support: `${HUB}/support`, privacy: `${HUB}/privacy` }
 
-// The pack-wide Settings, a full page (hud's `presentation`): any game whose settings would scroll in a card gets one (Jay, 2026-12-29,
+// The pack-wide Settings, a full page: any game whose settings would scroll in a card gets one (Jay, 2026-12-29,
 // "the bar should be low"), and the shell's own rows alone are taller than a card on every iPhone. A round under it is held as it is
 // under a card. Everything the shell puts in it applies to every game (Edge Guard,
 // theme, sound, haptics, Keep Awake), so it reads and writes the app
 // settings itself. Above those, the rules of the game it's opened in (PackDefinition.useSettingsRules);
 // under them, a play screen's own rows and then the pack's own sections
-// (PackDefinition.SettingsSections), in every Settings dialog the pack opens. A pack with edgeGuard
+// (PackDefinition.SettingsSections), in every Settings the pack opens. A pack with edgeGuard
 // false gets no Edge Guard row: hud draws it on iOS whenever its props are passed.
 export function SettingsDialog({ visible, onDismiss, onShowHowToPlay, onShowRules, showProfile = false, children }: SettingsDialogProps) {
   const onUpdateError = useUpdateErrorToast()
@@ -63,7 +64,7 @@ export function SettingsDialog({ visible, onDismiss, onShowHowToPlay, onShowRule
   const edgeGuardProps = edgeGuard ? { deferBottomEdgeGestures: settings.deferBottomEdgeGestures, onDeferBottomEdgeGestures: (value: boolean) => setSettings({ deferBottomEdgeGestures: value }) } : {}
 
   return (
-    <BaseSettingsDialog visible={visible} onDismiss={onDismiss} presentation='page' links={links} version={otaVersion} {...edgeGuardProps} onUpdateError={onUpdateError} onShowHowToPlay={onShowHowToPlay ?? replay} onShowRules={onShowRules ?? rulesReplay} {...profileRow} leading={rules}>
+    <BaseSettingsDialog visible={visible} onDismiss={onDismiss} links={links} version={otaVersion} {...edgeGuardProps} onUpdateError={onUpdateError} onShowHowToPlay={onShowHowToPlay ?? replay} onShowRules={onShowRules ?? rulesReplay} {...profileRow} leading={rules}>
       {children}
       {SettingsSections && <SettingsSections />}
     </BaseSettingsDialog>

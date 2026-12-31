@@ -7,7 +7,7 @@ import type { PackDefinition } from '../types'
 
 const mockWindow = { width: 400, height: 800 }
 let mockTouchPrimary = true
-jest.mock('@tastic/core', () => ({ ...jest.requireActual('@tastic/core'), useIsTouchPrimaryDevice: () => mockTouchPrimary }))
+jest.mock('@rific/core', () => ({ ...jest.requireActual('@rific/core'), useIsTouchPrimaryDevice: () => mockTouchPrimary }))
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ ...mockWindow, scale: 1, fontScale: 1 }) }))
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 40, right: 2, bottom: 30, left: 4 }) }))
 let mockDark = true
