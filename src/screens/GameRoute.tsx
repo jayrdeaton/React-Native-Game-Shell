@@ -6,6 +6,7 @@ import { AppState } from 'react-native'
 import { useBoardShown } from '../boardUp'
 import { StartGuide } from '../components/StartGuide'
 import { useLastActiveGame } from '../hooks/useLastActiveGame'
+import { useNoPageZoom } from '../hooks/useNoPageZoom'
 import { usePackGame } from '../PackContext'
 import { playHref } from '../routes'
 import type { PackGameDefinition } from '../types'
@@ -47,6 +48,8 @@ export function PlayRoute({ guide = true }: { guide?: boolean } = {}) {
   useKeepAwake(undefined, { active: !!game && game.keepAwake !== false })
   // The update toast waits for the player to leave (components/UpdateToast.tsx).
   useBoardShown(!!game)
+  // Two fingers over a match are two players, never a pinch (hooks/useNoPageZoom.ts).
+  useNoPageZoom(!!game)
   if (!game) return <Redirect href='/' />
   const { PlayScreen } = game
   return (

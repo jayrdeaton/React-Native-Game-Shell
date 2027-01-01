@@ -68,6 +68,15 @@ Every game's play screen called core's `useKeepAwake('game')` itself: 35 calls i
 - **Tests:** `keepAwake.test.tsx` (the real route and core's real hook over a stand-in expo-keep-awake: held and let go, the setting off, a game opted out, an id the pack doesn't have, one board replacing another).
 - Not checked on a device. The packs' own calls come out as each takes the release (`TODO.md`).
 
+## Two fingers don't zoom the page over a board (2026-12-31, 0.51.2)
+
+Found in PuckTastic's pass of the package round, in a phone's browser: a game's touch layer sets `touch-action: none` over its board, and nothing else on a play page did. So two players pressing Ready together, or two fingers on How to Play, the coin flip or a result card, zoomed the page (to 5x in Chrome), and the board then refused the pinch that would zoom it back out.
+
+- **`useNoPageZoom`** sets `touch-action: pan-x pan-y` on the page's root for as long as a board is up, and puts back what was there. The root, because dialogs are drawn outside the screen that opens them, and a browser goes by what every element above the touch allows. A finger can still scroll a board longer than the window.
+- **Only over a board.** Home, setup, Stats and Settings still zoom, for anyone who needs them larger.
+- **Counted,** as `boardUp.ts` is, for one board replacing another.
+- **Tests:** `noPageZoom.test.tsx`. Checked in PuckTastic's web build in Chrome with touch on (`~/.claude/rounds/tools/pinch.mjs`). Not on a phone's Safari.
+
 ## The update toast waits for the board (2026-12-29, unreleased)
 
 Jay: an over-the-air update's Restart/Later dialog was "blocking and annoying if youre in a game". hud 0.55.0 replaces it with a toast, "Update Ready", whose tap restarts the app (hud's `notes/dialogs.md`, "The update prompt is a toast"). A tap that lands on it mid-match would end the match, so hud's `hold` keeps it quiet.

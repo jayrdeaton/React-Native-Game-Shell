@@ -128,6 +128,8 @@ package ecosystem, on [`@tastic/hud`](https://github.com/jayrdeaton/react-native
   grid of preview tiles on a wide screen, split into tabs where the pack has them), `LoadoutRoute` and `PlayRoute` (`loadout/[game]`,
   `play/[game]`), `ProfilesRoute`, `EditProfileRoute` (`profile/[id]`, one profile's Edit Profile
   screen, which Profiles pushes with the profile's id or `new`; a profile made there is picked for the seat whose Manage opened Profiles) and `StatsScreen`.
+- **On a phone's browser**, two fingers don't zoom the page while a game's board is up (`PlayRoute`), dialogs and
+  cards over it included: with two players they're two people pressing. Every other page still zooms.
 - **The web pages** those routes export: `homeMetadata`, `gameMetadata` and `screenMetadata` for each route's
   `generateMetadata`, and `PageTitle` and `GamePageTitle` for the tab (see [The web pages](#the-web-pages-seo-0470)).
 - **The store**: `createPackStore(pack, { keyPrefix, migrate, blacklist, serializableIgnoredPaths,

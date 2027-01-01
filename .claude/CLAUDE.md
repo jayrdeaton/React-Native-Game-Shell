@@ -178,6 +178,7 @@ Notes: `notes/match.md`, `notes/how-to-play.md`.
 - `<PlayRoute guide={false} />` opens none, for a Daily Deal whose clock can't stop.
 - hud's own `useGuide()` always reads closed under the shell, since hud's `GuideProvider` isn't mounted.
 - **Keep Awake is `PlayRoute`'s:** it keeps the screen on over every game's board, and `keepAwake: false` on a game opts it out. A play screen never calls `useKeepAwake` itself, and the call here has no tag on purpose (`notes/match.md`, "Keep Awake over every board").
+- **Two fingers never zoom the page over a board** (`hooks/useNoPageZoom.ts`, called by `PlayRoute`), in a phone's browser. Everywhere else they still can.
 - **The update toast waits for the board to go** (`boardUp.ts`, set by `PlayRoute`): its tap restarts the app. Never hold it on `activelyPlaying`, which goes false on pause and which half the games don't set.
 - **Edge Guard:** iOS follows the live round. Android hides both bars for the whole play screen, since a bar coming and going would resize the board.
 
