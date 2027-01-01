@@ -1,9 +1,10 @@
 import { useAutoPaperTheme } from '@rific/auto-paper'
+import { useBackButton } from '@rific/core'
 import { Page, ScreenFrame, useDialogAccent } from '@rific/dialogs'
 import { SegmentedButtons } from '@rific/feedback-press'
 import { type PopoverHost, PressAwayOverlay, usePopoverHost } from '@tastic/hud/chrome'
 import { groupProfiles, OptionPicker, type OptionPickerOption, type Profile } from '@tastic/profile'
-import { router } from 'expo-router'
+import { router, useIsFocused } from 'expo-router'
 import { type ReactNode, useCallback, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Text } from 'react-native-paper'
@@ -67,6 +68,9 @@ const STATS_MAX_WIDTH = 640
 // tabs are beside Back (Jay, 2026-11-30).
 export function StatsScreen() {
   const pickerHost = usePopoverHost()
+  // Android's back closes an open menu before it leaves, as on the setup pages (HexFleet's pass, 2027-01-01).
+  const isFocused = useIsFocused()
+  useBackButton(pickerHost.close, { active: isFocused && pickerHost.openId !== null })
   return (
     <StatsPressAway host={pickerHost}>
       <ScreenFrame portalHost>

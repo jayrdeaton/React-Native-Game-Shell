@@ -13,7 +13,7 @@ import type { PackDefinition, PackStatsSectionsProps } from '../types'
 // they're handed; @tastic/profile's filter buttons record their props so a test can pick a filter.
 
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }))
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true } }))
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }, useIsFocused: () => true }))
 jest.mock('@rific/updater/toast', () => ({ ...jest.requireActual('@rific/updater/toast'), useUpdateErrorToast: () => () => {} }))
 const mockSettingsProps = jest.fn()
 jest.mock('@tastic/hud/chrome', () => {

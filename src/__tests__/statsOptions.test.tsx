@@ -2,7 +2,7 @@ import { DialogAccentProvider } from '@rific/dialogs'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native'
 import { router } from 'expo-router'
 import { type ReactNode } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { BackHandler, StyleSheet, Text, View } from 'react-native'
 
 import { StatsScreen } from '../screens/StatsScreen'
 import { shellWrapper, standInGame, standInPack, standInStore } from '../testUtils/pack'
@@ -24,9 +24,10 @@ const mockPicker = jest.fn()
 const mockTabs = jest.fn()
 // Whether the games' sections come a few at a time, as they do, or all at once, for the tests about anything else
 let mockStages = false
+let mockFocused = true
 
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }))
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true } }))
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }, useIsFocused: () => mockFocused }))
 jest.mock('@rific/dialogs', () => {
   const { View: RNView } = require('react-native')
   return {
@@ -333,6 +334,30 @@ describe("closing a picker's menu", () => {
 
     await act(async () => pressAway.props.onResponderRelease())
     expect(screen.queryByLabelText('Dismiss')).toBeNull()
+  })
+
+  // HexFleet's pass on Android, 2027-01-01: back with a menu open left the page.
+  it("closes the open menu with Android's back, then leaves the next one to the router, and hears none under another screen", async () => {
+    const listeners: (() => boolean | null | undefined)[] = []
+    const spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      listeners.push(handler as () => boolean)
+      return { remove: () => void listeners.splice(listeners.indexOf(handler as () => boolean), 1) }
+    })
+    await renderStats()
+    expect(listeners).toHaveLength(0)
+
+    await act(async () => fireEvent.press(screen.getByTestId('stats-player')))
+    expect(listeners).toHaveLength(1)
+    await act(async () => void expect(listeners[0]()).toBe(true))
+    expect(screen.queryByLabelText('Dismiss')).toBeNull()
+    expect(listeners).toHaveLength(0)
+
+    mockFocused = false
+    await act(async () => fireEvent.press(screen.getByTestId('stats-player')))
+    expect(screen.getByLabelText('Dismiss')).toBeTruthy()
+    expect(listeners).toHaveLength(0)
+    mockFocused = true
+    spy.mockRestore()
   })
 })
 

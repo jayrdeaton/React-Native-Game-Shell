@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native'
 import { router } from 'expo-router'
-import { Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native'
+import { BackHandler, Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 
 import { HomeIntroProvider, useHomeIntro } from '../homeIntro'
 import { computeHomeLayout, HOME_WIDE_PANE_GAP } from '../screens/homeLayout'
@@ -228,6 +228,24 @@ describe("seat 1's menu placement", () => {
 describe("closing seat 1's menu", () => {
   const dismiss = () => screen.queryByLabelText('Dismiss')
   const zIndexOf = (element: ReturnType<typeof screen.getByLabelText>) => StyleSheet.flatten(element.props.style).zIndex
+
+  // HexFleet's pass on Android, 2027-01-01: back with a menu open left the app.
+  it("closes on Android's back, which the router has again once it's closed", async () => {
+    const listeners: (() => boolean | null | undefined)[] = []
+    const spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      listeners.push(handler as () => boolean)
+      return { remove: () => void listeners.splice(listeners.indexOf(handler as () => boolean), 1) }
+    })
+    await renderHome()
+    expect(listeners).toHaveLength(0)
+
+    await act(async () => fireEvent.press(screen.getByTestId('seat-1')))
+    expect(listeners).toHaveLength(1)
+    await act(async () => void expect(listeners[0]()).toBe(true))
+    expect(dismiss()).toBeNull()
+    expect(listeners).toHaveLength(0)
+    spy.mockRestore()
+  })
 
   it('takes a press on a row: upright, the overlay is in the scroller, over the rows and under the button', async () => {
     await renderHome()

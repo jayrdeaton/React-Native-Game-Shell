@@ -1,4 +1,5 @@
 import { defaultColors, useAutoPaperTheme } from '@rific/auto-paper'
+import { useBackButton } from '@rific/core'
 import { IconButton, Pressable, SegmentedButtons } from '@rific/feedback-press'
 import { PressAwayOverlay, usePopoverHost, useWellColors, WELL_SHADOW } from '@tastic/hud/chrome'
 import { type Profile, ProfilePicker, type ProfilePickerColorSection } from '@tastic/profile'
@@ -186,6 +187,9 @@ function HomeMenu() {
   useEffect(() => {
     closePicker()
   }, [isWide, layout.windowWidth, layout.windowHeight, closePicker])
+  // Android's back closes the open menu before it leaves the app, as on the setup pages (HexFleet's pass, 2027-01-01). Only while
+  // Home is what's shown: it stays mounted under every screen it opens.
+  useBackButton(closePicker, { active: isFocused && pickerHost.openId !== null })
 
   // Over the pack's Backdrop Home draws nothing of its own behind the menu, nor over a Stage it shows
   // (PackDefinition.stageBehindHome).
