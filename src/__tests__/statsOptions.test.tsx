@@ -1,3 +1,4 @@
+import { DialogAccentProvider } from '@rific/dialogs'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native'
 import { router } from 'expo-router'
 import { type ReactNode } from 'react'
@@ -465,5 +466,25 @@ describe('the pickers', () => {
       expect(screen.queryByTestId('stats-klondike')).toBeNull()
       expect(packStats.mock.lastCall![0]).toEqual({ profileId: null, gameId: null, gameIds: ['war'] })
     })
+  })
+})
+
+// 2026-12-31: a theme whose colors are its text too (auto-paper's readableTone) has a yellow player's primary darkened, and the
+// pickers' fills turned mustard with it
+describe("the pickers' color", () => {
+  it("is the color as picked where the pack gives one, and the theme's without", async () => {
+    const pack = standInPack(games)
+    const Shell = shellWrapper(pack, standInStore(pack))
+    await render(
+      <Shell>
+        <DialogAccentProvider color='#fdd835'>
+          <StatsScreen />
+        </DialogAccentProvider>
+      </Shell>
+    )
+    for (const id of ['stats-player', 'stats-game']) expect(lastPicker(id).color).toBe('#fdd835')
+    await cleanup()
+    await renderStats()
+    for (const id of ['stats-player', 'stats-game']) expect(lastPicker(id).color).not.toBe('#fdd835')
   })
 })

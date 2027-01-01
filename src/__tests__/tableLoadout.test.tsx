@@ -210,6 +210,15 @@ describe("a game's backdrop on the table", () => {
     expect(backdrop.mock.lastCall![0].sheetHeight).toBe(412)
   })
 
+  // What can move the options without changing their size, which the web wouldn't tell (useLoadoutSheet's onMoved)
+  it('has the seats and the footer tell the sheet of a change, over a backdrop only', async () => {
+    await renderTable(tableGame({ backdrop: () => <View testID='game-backdrop' /> }))
+    for (const id of ['table-seats-block', 'loadout-footer']) expect(screen.getByTestId(id).props.onLayout).toEqual(expect.any(Function))
+    await screen.unmount()
+    await renderTable(tableGame({}))
+    for (const id of ['table-seats-block', 'loadout-footer']) expect(screen.getByTestId(id).props.onLayout).toBeUndefined()
+  })
+
   it('lets the backdrop hold the controls back where the sheet is solid, on Android', async () => {
     const backdrop = jest.fn((_props: LoadoutBackdropProps) => <View testID='game-backdrop' />)
     const android = jest.replaceProperty(Platform, 'OS', 'android')

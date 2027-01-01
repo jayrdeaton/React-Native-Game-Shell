@@ -252,7 +252,7 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
   const listBounds = useRef<ViewInstance>(null)
   // Over a game's backdrop the options and seats rest at the bottom on a frosted sheet, the room above it the backdrop's.
   const sheetOn = !!loadout.backdrop
-  const sheet = useLoadoutSheet(sheetOn)
+  const { holdOptions, ...sheet } = useLoadoutSheet(sheetOn)
   const controls = useControlsShown(sheetOn)
   const seatsRef = useRef<ViewInstance>(null)
   // The room the seats' and the Players button's menus open into: the list as it shows, down to the seats' top. So
@@ -278,7 +278,7 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
   // is open the other seats and New session let touches through to it (TableSeats), so a tap on them only closes
   // the menu too.
   const seatsBlock = (
-    <View ref={seatsRef} testID='table-seats-block' collapsable={false} onStartShouldSetResponder={menuOpen ? claimTap : undefined} onResponderRelease={menuOpen ? host.close : undefined} style={[styles.seats, seatMenuOpen && styles.raised]}>
+    <View ref={seatsRef} testID='table-seats-block' collapsable={false} onLayout={sheetOn ? sheet.onMoved : undefined} onStartShouldSetResponder={menuOpen ? claimTap : undefined} onResponderRelease={menuOpen ? host.close : undefined} style={[styles.seats, seatMenuOpen && styles.raised]}>
       <TableSeats seats={seats} names={names} profiles={profiles} host={host} perPlayer={perPlayer} focusedId={table.focusedId} motion={motion} badge={tableLoadout?.badge} removingId={confirm?.kind === 'remove' ? confirm.id : null} onFocus={handleFocus} onPick={handlePick} onRemove={handleRemove} onReorder={table.reorder} onColorChange={table.setColor} onNewSession={handleNewSession} playersButton={playersButton} onManageProfiles={() => router.push(profilesHref(1))} wrapSeat={table.wrapSeat} dark={dark} colorCaption={pack.colorCaption} previewValue={seatPreview} triggerStyle={triggerStyle} surfaceColor={themeColors.surface} />
     </View>
   )
@@ -337,14 +337,14 @@ export function TableLoadoutScreen({ game }: { game: LoadoutGame }) {
                     make a game's own layers (a card lifted to zIndex 1 inside its cell) siblings of this catcher. */}
                 <PressAwayOverlay active={host.openId !== null} onPress={host.close} style={styles.pressAway} />
                 {/* The room over the seats, the options centered in it while it all fits. */}
-                <View testID='table-options' collapsable={false} onLayout={sheetOn ? sheet.onOptionsLayout : undefined} style={[styles.optionsList, sheetOn && styles.optionsAtBottom, optionsOpen && styles.raised]}>
+                <View ref={holdOptions} testID='table-options' collapsable={false} onLayout={sheetOn ? sheet.onOptionsLayout : undefined} style={[styles.optionsList, sheetOn && styles.optionsAtBottom, optionsOpen && styles.raised]}>
                   {options}
                 </View>
                 <PopoverBoundsProvider value={seatMenuBounds}>{seatsBlock}</PopoverBoundsProvider>
               </FadingScrollView>
             </PopoverBoundsProvider>
           </View>
-          <View testID='loadout-footer' style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <View testID='loadout-footer' onLayout={sheetOn ? sheet.onMoved : undefined} style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
             <PressAwayOverlay active={host.openId !== null} onPress={host.close} style={styles.pressAway} />
             {/* Ready, and a game's second way to start beside it (AlphaTastic's CONTINUE and NEW), in one row, the same
             width, each dimmed and inert on its own. */}

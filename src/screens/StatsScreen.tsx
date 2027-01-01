@@ -1,5 +1,5 @@
 import { useAutoPaperTheme } from '@rific/auto-paper'
-import { Page, ScreenFrame } from '@rific/dialogs'
+import { Page, ScreenFrame, useDialogAccent } from '@rific/dialogs'
 import { SegmentedButtons } from '@rific/feedback-press'
 import { type PopoverHost, PressAwayOverlay, usePopoverHost } from '@tastic/hud/chrome'
 import { groupProfiles, OptionPicker, type OptionPickerOption, type Profile } from '@tastic/profile'
@@ -98,6 +98,9 @@ const useNoStatsPlayer = (): string | null => null
 function StatsContent({ pickerHost }: { pickerHost: PopoverHost }) {
   const pack = usePack()
   const { dark, colors } = useAutoPaperTheme()
+  // What's filled with the player's color takes it as picked, as the dialogs' buttons do: the theme's own is a shade for text,
+  // which turned a yellow player's menus mustard (AtlasTastic, 2026-12-31)
+  const { fill } = useDialogAccent()
   const insets = useSafeAreaInsets()
   const { profiles, lastSelected } = useProfiles()
   const dispatch = useDispatch()
@@ -176,8 +179,8 @@ function StatsContent({ pickerHost }: { pickerHost: PopoverHost }) {
       {/* Takes a press on its own blank parts (the gap, an open menu's padding) while a menu is open, so
       it never reaches StatsPressAway. */}
       <View style={[styles.filters, pickerHost.openId !== null && styles.filtersOpen]} onStartShouldSetResponder={() => pickerHost.openId !== null}>
-        <OptionPicker id={PLAYER_PICKER_ID} host={pickerHost} options={playerOptions} value={profileId ?? EVERYONE} onChange={(value) => (value === MANAGE ? router.push(PROFILES_HREF) : setSelectedProfileId(value === EVERYONE ? null : value))} color={colors.primary} dark={dark} icon={profileId ? 'account' : 'account-group'} caption='Player' triggerStyle={triggerStyle} />
-        {showGamePicker && <OptionPicker id={GAME_PICKER_ID} host={pickerHost} options={gameOptions} value={gameId} onChange={setGameId} color={colors.primary} dark={dark} icon='view-grid-outline' caption='Game' triggerStyle={triggerStyle} />}
+        <OptionPicker id={PLAYER_PICKER_ID} host={pickerHost} options={playerOptions} value={profileId ?? EVERYONE} onChange={(value) => (value === MANAGE ? router.push(PROFILES_HREF) : setSelectedProfileId(value === EVERYONE ? null : value))} color={fill} dark={dark} icon={profileId ? 'account' : 'account-group'} caption='Player' triggerStyle={triggerStyle} />
+        {showGamePicker && <OptionPicker id={GAME_PICKER_ID} host={pickerHost} options={gameOptions} value={gameId} onChange={setGameId} color={fill} dark={dark} icon='view-grid-outline' caption='Game' triggerStyle={triggerStyle} />}
       </View>
 
       {/* The pack's own section across its games (a calendar of play), first on the Stats tab, and on the

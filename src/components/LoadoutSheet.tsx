@@ -1,5 +1,6 @@
 import { BlurView, useAutoPaperTheme, useBlur } from '@rific/auto-paper'
-import { useCallback, useEffect, useState } from 'react'
+import type { ViewInstance } from '@tastic/hud/chrome'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { type LayoutChangeEvent, Platform, StyleSheet } from 'react-native'
 import { type SharedValue, useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
 
@@ -27,14 +28,31 @@ export const sheetSurface = (dark: boolean, stageDark: boolean): number => (dark
 // Where a loadout's sheet starts in its column and how much of the screen it covers. The column (the list over the
 // footer) runs to the bottom of the screen, and the options rest at the bottom of the list over a game's backdrop, so
 // the sheet runs from just above the options to the screen's bottom. Undefined, and 0, until both are measured.
+// The web tells a view's layout only when its size changes (react-native-web watches with a ResizeObserver), so options that
+// something below them pushed up, or a shorter window moved, said nothing and the sheet stayed where it was (AtlasTastic,
+// 2026-12-31: a second person's seat left the options above it). `onMoved`, for whatever can move them, asks them again
+// (`holdOptions` is their ref).
 export function useLoadoutSheet(on: boolean) {
   const [column, setColumn] = useState<number>()
   const [optionsTop, setOptionsTop] = useState<number>()
-  const onColumnLayout = useCallback((event: LayoutChangeEvent) => setColumn(Math.round(event.nativeEvent.layout.height)), [])
+  const options = useRef<ViewInstance>(null)
+  const holdOptions = useCallback((view: ViewInstance | null) => {
+    options.current = view
+  }, [])
+  const onMoved = useCallback(() => {
+    if (Platform.OS === 'web') options.current?.measure((_x, y) => setOptionsTop(Math.round(y)))
+  }, [])
+  const onColumnLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      setColumn(Math.round(event.nativeEvent.layout.height))
+      onMoved()
+    },
+    [onMoved]
+  )
   const onOptionsLayout = useCallback((event: LayoutChangeEvent) => setOptionsTop(Math.round(event.nativeEvent.layout.y)), [])
   const top = on && optionsTop !== undefined ? Math.max(0, optionsTop - SHEET_GAP) : undefined
   const height = top !== undefined && column !== undefined ? Math.max(0, column - top) : 0
-  return { top, height, onColumnLayout, onOptionsLayout }
+  return { top, height, holdOptions, onColumnLayout, onMoved, onOptionsLayout }
 }
 
 // How much of the controls on the sheet shows (LoadoutBackdropProps.controlsShown), for a backdrop to hold them back until

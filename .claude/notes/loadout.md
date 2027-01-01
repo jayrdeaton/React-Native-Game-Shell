@@ -117,3 +117,11 @@ Jay, on AtlasTastic's Android build: "going back from puzzle blacks for instance
 
 - **`LoadoutBackdropProps.controlsShown`**, a shared value the backdrop may set: 0 as the loadout is come back to, and up to 1 as what it draws gets clear of the sheet. It fades `loadout-column` (the sheet, the options, the seats and Ready), not the header. `useControlsShown` (`src/components/LoadoutSheet.tsx`) gives it only where the sheet is solid (Android, or the player's Blur off), so iOS is as it was, and puts it back to 1 if the sheet goes or turns frosted.
 - Tests: `loadoutOptions.test.tsx` and `tableLoadout.test.tsx`, "a game's backdrop".
+
+## The sheet follows the options on the web (2026-12-31, for 0.51.1)
+
+AtlasTastic's pass found it: with a second person's seat the options sat above the sheet over the globe, and back at one there was a gap. react-native-web calls `onLayout` from a ResizeObserver, so a view that moves without changing size says nothing, and the sheet's `top` was the options' `layout.y`. A shorter browser window did the same.
+
+- **`useLoadoutSheet`'s `onMoved`** measures the options again, on the web only (a phone tells of every move itself). The column calls it, and so do the seats' block and the footer, which are what can push the options. `holdOptions` is the options' ref, a function so React Compiler's lint doesn't take the hook's whole result for a ref.
+- **Something new under the options** needs `onLayout={sheetOn ? sheet.onMoved : undefined}` as well.
+- **Tests:** `loadoutSheet` (the hook), `tableLoadout` (who calls it).

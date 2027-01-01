@@ -644,7 +644,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
   // Ready, raised with player 2's (Jay, 2026-12-12). On the web a half or quarter with nothing open stays under it.
   // One person's controls rest at the bottom on a frosted sheet over a game's backdrop, the room above it the backdrop's.
   const sheetOn = !!loadout.backdrop && !shared
-  const sheet = useLoadoutSheet(sheetOn)
+  const { holdOptions, ...sheet } = useLoadoutSheet(sheetOn)
   const controls = useControlsShown(sheetOn)
   const zoneOrder = useOpenOrder([optionsPopoverOpen ? sharedHost.openId : null, shared ? controlsHost.openId : null, p2Host.openId, p3Host.openId, p4Host.openId])
   const elevated = { sharedElevated: zoneOrder[0], p1Elevated: zoneOrder[1], p2Elevated: zoneOrder[2] }
@@ -709,7 +709,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
                 <FadingScrollView testID='loadout-list' contentContainerStyle={[styles.listContent, sheetOn && styles.listAtBottom]} showsVerticalScrollIndicator={false}>
                   <PressAwayOverlay active={controlsHost.openId !== null} onPress={controlsHost.close} />
                   {/* Stretched, so the list can run the scroll view's width. A menu opening from seat buttons placed in the options has to clear what follows them */}
-                  <View testID='loadout-options' onLayout={sheetOn ? sheet.onOptionsLayout : undefined} style={[styles.optionsList, seatsInOptions && seatMenuOpen && styles.raised]}>
+                  <View ref={holdOptions} testID='loadout-options' onLayout={sheetOn ? sheet.onOptionsLayout : undefined} style={[styles.optionsList, seatsInOptions && seatMenuOpen && styles.raised]}>
                     {sharedControls}
                     {controlInList && p1Control && (
                       <View style={p1ControlOpen && styles.raised}>
@@ -731,7 +731,7 @@ export function LoadoutScreen({ game }: { game: LoadoutGame }) {
             {/* Its own press-away, as the list has: the footer sits over the frame's, so without it a press on
             its empty space (or on Ready, see readyPassesThrough) left an open menu open */}
             {!(seatsInOptions && readyInOptions) && (
-              <View testID='loadout-footer' style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+              <View testID='loadout-footer' onLayout={sheetOn ? sheet.onMoved : undefined} style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
                 <PressAwayOverlay active={controlsHost.openId !== null} onPress={controlsHost.close} />
                 {seatOne}
               </View>
