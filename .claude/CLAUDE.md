@@ -190,7 +190,8 @@ Notes: `notes/screens-and-navigation.md`.
 - **A replace slides as a back everywhere but onto a play screen** (`REPLACE_AS_BACK`, `REPLACE_AS_FORWARD`).
 - **The OS turns the screen and the shell reads the window.** No drawn rotation, and no `rotation` props.
 - **iPad windows:** `WindowControlsInsets` lowers the top inset under iPadOS's window controls, on iPad only. Read insets through `useSafeAreaInsets()` and it's handled.
-- **Wide windows have no header band** on Stats, Profiles and Edit Profile. Cap the width on the screen (`maxContentWidth`), not on `ScreenFrame`, or Back leaves the corner.
+- **Wide windows have no header band** on Stats, Profiles, Edit Profile and Settings, and an iPad held upright is wide. Cap the width on the screen (`maxContentWidth`), not on `ScreenFrame`, or Back leaves the corner.
+- **An address that isn't a page** gets `NotFoundScreen`, through each pack's own `src/app/+not-found.tsx` (the shell can't add a route).
 - `usePreventRemove`, a `Portal` and `useProfiles` each depend on where they're mounted. Settings draws in a portal outside `ProfilesProvider`, so what's in it reads the store (`useProfileId`).
 
 ## Settings, profiles and stats

@@ -10,6 +10,7 @@ export { LoadoutRoute, PlayRoute } from './screens/GameRoute'
 export { HomeScreen } from './screens/HomeScreen'
 // The shape of the box a game's Preview draws in on Home (width / height).
 export { PREVIEW_ASPECT } from './screens/homeLayout'
+export { NotFoundScreen } from './screens/NotFoundScreen'
 export { ProfilesRoute } from './screens/ProfilesRoute'
 export { StatsScreen } from './screens/StatsScreen'
 // The web pages those routes export: each one's metadata, for its generateMetadata, and its title in the tab (PackDefinition.seo).

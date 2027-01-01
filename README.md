@@ -127,7 +127,9 @@ package ecosystem, on [`@tastic/hud`](https://github.com/jayrdeaton/react-native
 - **Screens** for the routes: `HomeScreen` (the pack's hero, seat 1's button, a row per game, or a
   grid of preview tiles on a wide screen, split into tabs where the pack has them), `LoadoutRoute` and `PlayRoute` (`loadout/[game]`,
   `play/[game]`), `ProfilesRoute`, `EditProfileRoute` (`profile/[id]`, one profile's Edit Profile
-  screen, which Profiles pushes with the profile's id or `new`; a profile made there is picked for the seat whose Manage opened Profiles) and `StatsScreen`.
+  screen, which Profiles pushes with the profile's id or `new`; a profile made there is picked for the seat whose Manage opened Profiles), `StatsScreen`, and
+  `NotFoundScreen` (`+not-found`, 0.52.0+), which says there's nothing at the address and has a Home button. Without that
+  route expo-router shows a plain page of its own.
 - **On a phone's browser**, two fingers don't zoom the page while a game's board is up (`PlayRoute`), dialogs and
   cards over it included: with two players they're two people pressing. Every other page still zooms.
 - **The web pages** those routes export: `homeMetadata`, `gameMetadata` and `screenMetadata` for each route's
@@ -184,7 +186,7 @@ export const pack: PackDefinition = {
 export const { store, persistor } = createPackStore(pack, { keyPrefix: 'dueltastic:' })
 ```
 
-and `src/app/` holds seven thin routes:
+and `src/app/` holds eight thin routes:
 
 ```tsx
 // _layout.tsx
@@ -194,6 +196,9 @@ export default function Layout() {
 
 // index.tsx, profiles.tsx, profile/[id].tsx, stats.tsx
 export default HomeScreen // ProfilesRoute, EditProfileRoute, StatsScreen
+
+// +not-found.tsx: an address that isn't a page
+export { NotFoundScreen as default } from '@tastic/shell'
 
 // loadout/[game].tsx and play/[game].tsx (PlayRoute): the web build is a static export
 export function generateStaticParams() {

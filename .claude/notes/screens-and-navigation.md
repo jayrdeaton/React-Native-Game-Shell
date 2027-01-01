@@ -4,6 +4,15 @@ Detail and history behind `.claude/CLAUDE.md`, moved here word for word on 2026-
 
 The dialogs, `ScreenFrame`, the lettering and surface providers and the stats page (`BaseStatsScreen`, now `Page`) named here as hud's are `@rific/dialogs`' since 2026-12-30. `PlayerSetupPanel` and `useThemedRootBackground` are this package's own, the update toast is `@rific/updater/toast`'s and `useIsTouchPrimaryDevice` is `@rific/core`'s.
 
+## Page Not Found, and an upright iPad's pages (2027-01-01, 0.52.0)
+
+Both put to Jay as yes or no after the package round's first passes, and both yes.
+
+- **`NotFoundScreen`** is for a pack's `src/app/+not-found.tsx`, one line in each: a mistyped web address or an old link into the app showed expo-router's "Unmatched Route". AlphaTastic sent such a link Home instead, with no word about it. It carries its own `PageTitle`, so the route needs nothing else, and no metadata: the web build's rewrites serve Home's HTML for an address that isn't a file, so the exported `+not-found.html` is never seen. React logs a hydration mismatch there (error 418) and draws the right page, as it did for expo-router's.
+- **Home is `dismissTo('/')`,** so a back from Home doesn't return to the page.
+- **Stats and Profiles stop at 640pt on an iPad held upright,** where they ran the full width. `@rific/dialogs` 0.3.0 and `@tastic/profile` 0.40.0 count a window with room for the arrow beside the capped page as wide, so there's nothing to do here: Settings and Edit Profile follow, and an iPad's pages are the same both ways up.
+- **Tests:** `notFound.test.tsx`. The widths are tested in the two packages.
+
 ## The stack follows the app's theme (0.3.1, 2026-11-04)
 
 Found in DuelTastic's iOS Simulator Release build (its `TODO.md`, item 7), with the phone set to light

@@ -50,8 +50,8 @@ const GAME_PICKER_ID = 'stats-game'
 const MANAGE = '__manage__'
 const MANAGE_OPTION: OptionPickerOption<string> = { value: MANAGE, label: 'Manage', icon: 'account-cog-outline', dividerBefore: true }
 
-// Widest the column gets in the wide layout (a landscape phone, a desktop window): a list of stat
-// rows stretched across an 874pt-wide screen reads badly. Upright it's never capped.
+// Widest the column gets, on a landscape phone, a desktop window or an iPad held either way: a list of stat
+// rows stretched across an 874pt-wide screen reads badly.
 const STATS_MAX_WIDTH = 640
 
 // Every game's stats and achievements on one screen, filtered by player (Everyone, or one profile, the
@@ -62,7 +62,7 @@ const STATS_MAX_WIDTH = 640
 // can't be told apart. A pack for one player at a time (PackDefinition.guestStats) keeps a guest's
 // stats under GUEST_PLAYER_ID, offers Guest in the picker and opens on whoever is in seat 1.
 //
-// In @rific/dialogs' ScreenFrame, which hosts the reset confirm's portal inside the frame. The page caps its own column in the wide layout
+// In @rific/dialogs' ScreenFrame, which hosts the reset confirm's portal inside the frame. The page caps its own column
 // (Page's maxContentWidth), leaving Back in the window's corner, where every screen's is, and no header above it: the
 // tabs are beside Back (Jay, 2026-11-30).
 export function StatsScreen() {

@@ -7,8 +7,7 @@ import { safeBack } from '../navigation'
 import { usePack } from '../PackContext'
 import { profileHref, seatParam } from '../routes'
 
-// Widest the roster gets in the wide layout (a landscape phone, a desktop window). Upright it's never
-// capped.
+// Widest the roster gets, as the stats screen's column.
 export const ROSTER_MAX_WIDTH = 640
 
 // The Profiles screen (Manage, from either seat 1 button, Settings' Profiles row for a guest and the
@@ -17,8 +16,8 @@ export const ROSTER_MAX_WIDTH = 640
 // (the `seat` param, routes.ts' profilesHref), New Profile carries the seat along, so the profile made
 // there is picked for it.
 //
-// In hud's ScreenFrame: ProfilesManager reads the safe-area insets itself (the header's padding). The
-// wide layout's cap is the screen's own (maxContentWidth), as the stats screen's is, so Back stays in
+// In @rific/dialogs' ScreenFrame: ProfilesManager reads the safe-area insets itself (the header's padding). The
+// cap is the screen's own (maxContentWidth), as the stats screen's is, so Back stays in
 // the window's corner with no header band (@tastic/profile 0.30). Over a pack's Backdrop the screen is
 // transparent, drawn in the pack's foreground.
 export function ProfilesRoute() {
